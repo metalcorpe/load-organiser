@@ -145,3 +145,47 @@ export async function introspect(config: NeonAuthConfig, token: string): Promise
 		expiresAt: result.exp
 	};
 }
+
+export type RefreshOutcome =
+	| { ok: true; access: string; refresh: string | undefined; accessExpiresAt: number }
+	/** The refresh token was refused (revoked, expired, or already used by another request). */
+	| { ok: false; reason: 'refused' | 'unavailable' };
+
+/** A new access token for the refresh token (design section 3.2). */
+export async function refreshTokens(config: NeonAuthConfig, refreshToken: string): Promise<RefreshOutcome> {
+	try {
+		const server = await authorizationServer(config);
+		const response = await oauth.refreshTokenGrantRequest(server, client(config), clientAuth(config), refreshToken, {
+			additionalParameters: { resource: config.resource },
+			signal: AbortSignal.timeout(5000)
+		});
+		const result = await oauth.processRefreshTokenResponse(server, client(config), response);
+		return {
+			ok: true,
+			access: result.access_token,
+			// A rotating provider returns a new refresh token; otherwise keep the old one.
+			refresh: result.refresh_token ?? refreshToken,
+			accessExpiresAt: Math.floor(Date.now() / 1000) + (result.expires_in ?? 0)
+		};
+	} catch (cause) {
+		if (cause instanceof oauth.ResponseBodyError && cause.status >= 400 && cause.status < 500) {
+			return { ok: false, reason: 'refused' };
+		}
+		return { ok: false, reason: 'unavailable' };
+	}
+}
+
+/** RFC 7009: best effort on sign-out; the cookie is cleared whatever the answer. */
+export async function revokeToken(config: NeonAuthConfig, token: string, hint: 'refresh_token' | 'access_token') {
+	try {
+		const server = await authorizationServer(config);
+		const response = await oauth.revocationRequest(server, client(config), clientAuth(config), token, {
+			additionalParameters: { token_type_hint: hint },
+			signal: AbortSignal.timeout(3000)
+		});
+		await oauth.processRevocationResponse(response);
+		return true;
+	} catch {
+		return false;
+	}
+}

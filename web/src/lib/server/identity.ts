@@ -29,6 +29,8 @@ export type Reason =
 	| 'password_too_long'
 	| 'password_confirmation_failed'
 	| 'mail_unavailable'
+	/** The provider has no verified email for this identity, so it cannot be linked. */
+	| 'email_unverified'
 	| 'invalid_input'
 	/** Timed out: the API may or may not have completed the operation. */
 	| 'uncertain'
@@ -45,7 +47,8 @@ const KNOWN = new Set<Reason>([
 	'password_too_short',
 	'password_too_long',
 	'password_confirmation_failed',
-	'mail_unavailable'
+	'mail_unavailable',
+	'email_unverified'
 ]);
 
 async function call(
@@ -106,6 +109,22 @@ function done(outcome: Outcome<unknown>): Outcome<null> {
 
 export async function getViewer(api: ApiTransport, secret: string): Promise<Outcome<Viewer>> {
 	const outcome = await call(api, 'getSession', { bearer: secret });
+	if (!outcome.ok) return outcome;
+	return isViewerOut(outcome.value)
+		? { ok: true, value: toViewer(outcome.value) }
+		: { ok: false, reason: 'unavailable' };
+}
+
+/**
+ * After sign-in through the provider: the viewer for its access token, linking the
+ * identity to its account first if needed (POST /auth/provider-session).
+ */
+export async function linkProviderSession(
+	api: ApiTransport,
+	accessToken: string,
+	clientIp: string
+): Promise<Outcome<Viewer>> {
+	const outcome = await call(api, 'linkProviderSession', { bearer: accessToken, clientIp });
 	if (!outcome.ok) return outcome;
 	return isViewerOut(outcome.value)
 		? { ok: true, value: toViewer(outcome.value) }

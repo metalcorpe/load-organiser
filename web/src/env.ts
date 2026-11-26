@@ -7,6 +7,7 @@ import {
 	parseNeonIssuer,
 	parseNeonResource
 } from './lib/server/neon/config.ts';
+import { parseSessionKey } from './lib/server/neon/sealed.ts';
 
 export const variables = defineEnvVars({
 	API_ORIGIN: {
@@ -45,6 +46,15 @@ export const variables = defineEnvVars({
 	NEON_AUTH_RESOURCE: {
 		description: 'The API the access tokens are for (OAuth resource), e.g. https://load-organiser.fastapicloud.dev.',
 		schema: parseNeonResource
+	},
+	SESSION_ENCRYPTION_KEY: {
+		description:
+			'32 random bytes (base64url) sealing the sign-in session cookie (AES-256-GCM). Private; set as a secret. Needed for sign-in through Neon.',
+		schema: (raw: string | undefined) => parseSessionKey(raw)
+	},
+	SESSION_ENCRYPTION_KEY_PREVIOUS: {
+		description: 'The previous session key, still accepted while sessions sealed with it expire (key rotation). Private.',
+		schema: (raw: string | undefined) => parseSessionKey(raw, 'SESSION_ENCRYPTION_KEY_PREVIOUS')
 	},
 	API_PROXY_KEY: {
 		description:

@@ -56,6 +56,7 @@ export const OPERATIONS = {
 	register: { method: 'POST', path: `${AUTH}/registrations` },
 	createSession: { method: 'POST', path: `${AUTH}/sessions` },
 	getSession: { method: 'GET', path: `${AUTH}/session` },
+	linkProviderSession: { method: 'POST', path: `${AUTH}/provider-session` },
 	deleteSession: { method: 'DELETE', path: `${AUTH}/session` },
 	revokeAllSessions: { method: 'POST', path: `${AUTH}/sessions/revoke-all` },
 	deleteAccount: { method: 'POST', path: `${AUTH}/account/deletion` },

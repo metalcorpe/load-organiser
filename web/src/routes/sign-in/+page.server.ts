@@ -7,6 +7,8 @@ import { field } from '#lib/server/forms.ts';
 import { signIn, signOut } from '#lib/server/identity.ts';
 import { readSessionSecret, storeSession } from '#lib/server/session.ts';
 import { signedAuthorizationQuery } from '#lib/server/neon/flow.ts';
+import { sessionSealingConfigured } from '#lib/server/neon/session.ts';
+import { neonSettings } from '#lib/server/neon/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const NOTICES = new Set([
@@ -27,6 +29,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const notice = url.searchParams.get('notice');
 	return {
 		returnTo,
+		// Sign-in through Neon (Google or an email code), while both ways exist.
+		providerSignIn: Boolean(neonSettings() && sessionSealingConfigured()),
 		notice: notice && NOTICES.has(notice) ? notice : null,
 		sessionUnconfirmed: locals.sessionUnconfirmed
 	};

@@ -68,6 +68,16 @@
 	<p class="lede">Sign in to continue to the page you asked for.</p>
 {/if}
 
+{#if data.providerSignIn}
+	<p>
+		<a
+			class="button"
+			href={data.returnTo ? `/auth/start?returnTo=${encodeURIComponent(data.returnTo)}` : '/auth/start'}
+			data-sveltekit-reload>Continue with Google or an email code</a
+		>
+	</p>
+{/if}
+
 <form method="POST" class="form" novalidate>
 	{#if error}
 		<p class="form-error" role="alert" id="sign-in-error">{error}</p>
