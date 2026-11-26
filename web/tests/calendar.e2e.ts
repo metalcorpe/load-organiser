@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import {
 	PASSWORD,
@@ -30,12 +29,18 @@ async function created(path: string, bearer: string, body: unknown): Promise<{ i
 	return (await response.json()) as { id: string };
 }
 
+/**
+ * The file behind a calendar link, as the browser would get it. Fetched rather than clicked:
+ * Safari on a phone hands an .ics link to the Calendar app instead of downloading it.
+ */
 async function download(page: Page, link: ReturnType<Page['getByRole']>): Promise<string> {
-	const pending = page.waitForEvent('download');
-	await link.click();
-	const file = await pending;
-	expect(file.suggestedFilename()).toMatch(/\.ics$/);
-	return (await readFile(await file.path())).toString('utf8');
+	const href = await link.getAttribute('href');
+	expect(await link.getAttribute('download')).not.toBeNull();
+	const response = await page.request.get(href!);
+	expect(response.status()).toBe(200);
+	expect(response.headers()['content-type']).toBe('text/calendar; charset=utf-8');
+	expect(response.headers()['content-disposition']).toMatch(/^attachment; filename="[a-z0-9-]+\.ics"$/);
+	return response.text();
 }
 
 test('an event and a plan download as calendar files', async ({ page }) => {
