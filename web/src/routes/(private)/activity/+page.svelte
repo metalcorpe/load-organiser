@@ -38,14 +38,28 @@
 <!-- Large screens: the shared jumps in the main column, the people you follow beside them. -->
 <div class="columns">
 	<div class="col-main">
-		<!-- On every screen, before the feed: someone is waiting for an answer. -->
-		{#if data.requests > 0}
-			<p class="requests">
-				<a href="/people"
-					>{data.requests}
-					{data.requests === 1 ? 'follow request' : 'follow requests'} waiting</a
-				>
-			</p>
+		<!-- On every screen, before the feed: someone is waiting for an answer, or an event you
+		     planned changed (#4.5). As things stand now: no chat, nothing to mark as read. -->
+		{#if data.requests > 0 || data.planChanges.length > 0}
+			<section class="changes" aria-labelledby="changes-heading">
+				<h2 id="changes-heading">Changes and requests</h2>
+				<ul>
+					{#if data.requests > 0}
+						<li class="requests">
+							<a href="/people#requests-heading"
+								>{data.requests}
+								{data.requests === 1 ? 'follow request' : 'follow requests'} waiting</a
+							>
+						</li>
+					{/if}
+					{#each data.planChanges as change (change.planId)}
+						<li>
+							<a href="/plans#plan-{change.planId}">Your plan: {change.title}</a>
+							<span class="meta">{change.text}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
 		{#if data.feed === null}
 			<Notice title="Shared jumps could not be loaded" tone="bad">
@@ -230,15 +244,40 @@
 		font-size: 0.9rem;
 	}
 
-	.requests {
+	.changes {
 		margin: 0 0 0.75rem;
 	}
 
-	.requests a {
+	.changes h2 {
+		font-size: 1rem;
+		margin: 0 0 0.25rem;
+	}
+
+	.changes ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	.changes li {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.5rem;
+		align-items: baseline;
+	}
+
+	.changes a {
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
 		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	.changes .meta {
+		flex-basis: 100%;
+		color: var(--muted);
+		margin-bottom: 0.25rem;
 	}
 
 	/* Following no one, on a phone: just the link, no card. */
