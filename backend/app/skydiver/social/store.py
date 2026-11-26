@@ -145,9 +145,11 @@ class SqlSocialStore:
                 )
             self._s.flush()
 
-    def set_invite_code(self, person_id: uuid.UUID, code: str) -> bool:
+    def set_invite_code(self, person_id: uuid.UUID, code: str, now: datetime) -> bool:
         result = self._s.execute(
-            update(P).where(col(P.person_id) == person_id).values(invite_code=code)
+            update(P)
+            .where(col(P.person_id) == person_id)
+            .values(invite_code=code, invite_renewed_at=now)
         )
         return bool(result.rowcount == 1)  # type: ignore[attr-defined]
 

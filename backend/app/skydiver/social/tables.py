@@ -70,6 +70,9 @@ class SkydiverProfile(SQLModel, table=True):
     invite_code: str | None = Field(
         default=None, sa_column=Column(String(32), nullable=True)
     )
+    # When the owner last replaced the code (the old link revoked). Watched by the
+    # erasure ledger instead of the secret; a replay issues a fresh code.
+    invite_renewed_at: datetime | None = Field(default=None, sa_column=_instant(True))
     # Reviewer actions on reports; never set by the owner.
     hidden_at: datetime | None = Field(default=None, sa_column=_instant(True))
     publishing_restricted_at: datetime | None = Field(

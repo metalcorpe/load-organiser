@@ -146,7 +146,7 @@ class SocialStore(Protocol):
     def moderate_profile(
         self, person_id: uuid.UUID, values: dict[str, Any]
     ) -> None: ...
-    def set_invite_code(self, person_id: uuid.UUID, code: str) -> bool:
+    def set_invite_code(self, person_id: uuid.UUID, code: str, now: datetime) -> bool:
         """Replace the invite code without touching the owner's version."""
         ...
 
@@ -286,7 +286,9 @@ class SocialService:
     def renew_invite(self, actor: Actor) -> OwnProfile:
         """A new invite link; the old one stops opening the profile."""
         with self._stores() as store:
-            if not store.set_invite_code(actor.person_id, _invite_code()):
+            if not store.set_invite_code(
+                actor.person_id, _invite_code(), self._clock()
+            ):
                 raise NotFound()
         own = self.own_profile(actor)
         assert own is not None

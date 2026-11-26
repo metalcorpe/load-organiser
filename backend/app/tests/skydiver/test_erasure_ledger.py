@@ -192,6 +192,19 @@ def test_visibility_changes_record_only_the_changed_watched_values(api: Api) -> 
     assert len(entries) == 2
 
 
+def test_a_new_invite_link_records_when_not_the_code(api: Api) -> None:
+    owner = api.accounts.session()
+    person = api.ok("GET", "/auth/session", owner)["person_id"]
+    created = api.ok("PUT", "/me/profile", owner, {"handle": f"i{uuid.uuid4().hex[:12]}", "display_name": "Invite"})  # fmt: skip
+    start = _now()
+    renewed = api.ok("POST", "/me/profile/invite", owner)
+    (entry,) = _mine(_since(start), person)
+    assert (entry["action"], entry["table"], set(entry["values"])) == ("update", "skydiver_profile", {"invite_renewed_at"})  # fmt: skip
+    # The secret itself never reaches the ledger, old or new.
+    for code in (created["invite_code"], renewed["invite_code"]):
+        assert code not in json.dumps(entry)
+
+
 def test_a_new_password_is_recorded_but_a_rehash_is_not(api: Api) -> None:
     email = f"ledger-{uuid.uuid4().hex[:10]}@example.com"
     service = api.accounts.service

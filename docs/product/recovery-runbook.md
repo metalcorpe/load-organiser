@@ -70,10 +70,12 @@ changes before the restored database serves anyone. Built 2026-11-07, local only
     `e8b3d5f1a7c4`; the owner key only, never the weight) and reviewer role grants,
     including rows removed by a cascade
   - new blocks
-  - changes to account `is_active`, profile `discoverable`, `link_access`
-    (migration `c5e2a8f4b1d7`), `hidden_at` and `publishing_restricted_at`, and post
-    `audience`. A replaced invite code is not recorded (it is a secret): after a
-    restore the code from the backup works again until the owner replaces it
+  - changes to account `is_active`, profile `discoverable`, `link_access` and
+    `invite_renewed_at` (migration `c5e2a8f4b1d7`), `hidden_at` and
+    `publishing_restricted_at`, and post `audience`. The invite code itself is a
+    secret and never recorded: replaying a renewal gives the profile a fresh code, so
+    a link revoked after the backup stays revoked (the owner finds the new link on
+    People)
   - a new password (from change or reset; not a rehash at sign-in), recorded by the
     identity store
   Entries hold row keys and the changed values only (ids, flags, times), never notes,
