@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import Color from 'colorjs.io';
-import { PASSWORD, apiCall, createAccount, reviewerSession } from './support/accounts.ts';
+import { apiCall, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -27,10 +27,7 @@ test.describe('layout rule (navigation.ts, pageLayout)', () => {
 		page
 	}) => {
 		await page.setViewportSize({ width: 1440, height: 900 });
-		await page.goto('/sign-in?returnTo=%2Fjumps');
-		await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label: 'frame' }));
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Sign in' }).click();
+		await signInByCode(page, await createAccount({ label: 'frame' }), '/jumps');
 		await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 
 		const first = await edges(page);
@@ -55,10 +52,7 @@ test.describe('layout rule (navigation.ts, pageLayout)', () => {
 
 /** A fresh member, signed in and landed on `path`. */
 async function signInTo(page: Page, path: string, label: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(path)}`);
-	await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label }));
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, await createAccount({ label }), path);
 	await expect(page).toHaveURL(`${ORIGIN}${path}`);
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { PASSWORD, createPasswordAccount } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Account deletion on the production-cookie preview.
@@ -20,7 +20,7 @@ test.describe('account deletion', () => {
 		browser
 	}) => {
 		const tag = randomBytes(4).toString('hex');
-		const email = await createAccount({ label: 'deleting' });
+		const email = await createPasswordAccount({ label: 'deleting' });
 		await signIn(page, email, '/profile/public');
 		await page.getByLabel('Handle').fill(`x${tag}`);
 		await page.getByLabel('Display name').fill(`Leaving ${tag}`);
@@ -66,7 +66,7 @@ test.describe('Me and Account and security', () => {
 	test('Me leads with where things are; the settings are summaries; old deep links still land', async ({
 		page
 	}) => {
-		const email = await createAccount({ label: 'mesplit' });
+		const email = await createPasswordAccount({ label: 'mesplit' });
 		await signIn(page, email);
 		await expect(page).toHaveURL(`${ORIGIN}/profile`);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Me');
@@ -138,7 +138,7 @@ test.describe('Me and Account and security', () => {
 	test('without a destination, signing in lands on the Logbook; a destination is kept', async ({
 		page
 	}) => {
-		const email = await createAccount({ label: 'landing' });
+		const email = await createPasswordAccount({ label: 'landing' });
 		await page.goto('/sign-in');
 		await page.getByLabel('Email', { exact: true }).fill(email);
 		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);

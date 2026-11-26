@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, apiCall, createAccount, reviewerSession } from './support/accounts.ts';
+import { apiCall, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -9,10 +9,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string, returnTo = '/jumps') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -217,22 +214,6 @@ test.describe('private logbook', () => {
 		await page.getByRole('button', { name: 'Save private jump' }).first().click();
 		await expect(page.getByText('Saved privately.')).toBeVisible();
 		await expect(page.getByLabel('Notes (optional, private)')).toHaveValue('Typed with no signal.');
-	});
-
-	test('an unconfirmed account can ask for a new link from any private page', async ({ page }) => {
-		const email = await createAccount({ label: 'unconfirmed', verified: false });
-		await signIn(page, email);
-		const banner = page.getByRole('region', { name: 'Confirm your email' });
-		await expect(banner).toContainText(`Use the link we sent to ${email}.`);
-		// A long address never squeezes the Preview badge onto two lines.
-		const badge = page.locator('header .badge');
-		if (await badge.isVisible()) expect((await badge.boundingBox())!.height).toBeLessThan(30);
-		await expect(page.locator('header .avatar')).toHaveText('U');
-
-		await banner.getByRole('button', { name: 'Send a new link' }).click();
-		// The result shows on Me, under the same banner (once: Me has no second one).
-		await expect(page.getByText('We sent a new confirmation link.')).toBeVisible();
-		await expect(page.getByRole('region', { name: 'Confirm your email' })).toHaveCount(1);
 	});
 
 	test('log a jump at an unlisted place with a new component, without gear setup', async ({

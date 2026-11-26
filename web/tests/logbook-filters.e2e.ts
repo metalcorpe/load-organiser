@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { PASSWORD, apiCall, apiSession, createAccount } from './support/accounts.ts';
+import { apiCall, apiSession, createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the logbook tests.
@@ -8,10 +8,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string, returnTo = '/jumps') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 

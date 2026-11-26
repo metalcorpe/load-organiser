@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, apiCall, createAccount, reviewerSession } from './support/accounts.ts';
+import { apiCall, createPasswordAccount, PASSWORD, reviewerSession } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -188,7 +188,7 @@ test.describe('discover board', () => {
 
 		// Signed in from the sheet, the member is back on /dz with no sheet and no Sign in.
 		await trigger.click();
-		await sheet.getByLabel('Email', { exact: true }).fill(await createAccount({ label: 'sheet' }));
+		await sheet.getByLabel('Email', { exact: true }).fill(await createPasswordAccount({ label: 'sheet' }));
 		await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD);
 		await sheet.getByRole('button', { name: 'Sign in' }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/dz`);
@@ -216,7 +216,7 @@ test.describe('discover board', () => {
 
 	test('sign in to save returns to the listing and saves only on request', async ({ page }) => {
 		const listing = await publishListing(`${token()} Canopy course`);
-		const email = await createAccount({ label: 'saver' });
+		const email = await createPasswordAccount({ label: 'saver' });
 
 		await page.goto(`/events/${listing.id}`);
 		// A tap before the scripts load follows the plain link (the fallback); wait for the sheet.
@@ -270,7 +270,7 @@ test.describe('discover board', () => {
 
 	test('saves are not visible to anyone else', async ({ page, browser }) => {
 		const listing = await publishListing(`${token()} Private check`);
-		const owner = await createAccount({ label: 'owner' });
+		const owner = await createPasswordAccount({ label: 'owner' });
 		await page.goto('/sign-in?returnTo=%2Fsaved');
 		await signInHere(page, owner);
 		await page.goto(`/events/${listing.id}`);
@@ -280,7 +280,7 @@ test.describe('discover board', () => {
 		const other = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const otherPage = await other.newPage();
 		await otherPage.goto('/sign-in?returnTo=%2Fsaved');
-		await signInHere(otherPage, await createAccount({ label: 'other' }));
+		await signInHere(otherPage, await createPasswordAccount({ label: 'other' }));
 		await expect(otherPage).toHaveURL(`${ORIGIN}/plans#saved`);
 		await expect(otherPage.getByText('Nothing saved.')).toBeVisible();
 		await otherPage.goto(`/events/${listing.id}`);
@@ -296,17 +296,6 @@ test.describe('discover board', () => {
 		).toBeVisible();
 		await expect(guestPage.getByText('Saved privately')).toHaveCount(0);
 		await guest.close();
-	});
-
-	test('an unconfirmed account is told why it cannot save', async ({ page }) => {
-		const listing = await publishListing(`${token()} Unconfirmed`);
-		const email = await createAccount({ verified: false, label: 'unconfirmed' });
-		await page.goto(`/sign-in?returnTo=${encodeURIComponent(`/events/${listing.id}`)}`);
-		await signInHere(page, email);
-		await page.getByRole('button', { name: 'Save privately' }).click();
-		await expect(page.getByRole('alert')).toHaveText(
-			'Confirm your email address before saving privately.'
-		);
 	});
 });
 
@@ -376,7 +365,7 @@ test.describe('search context and the filter panel', () => {
 		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
 		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await signInHere(page, await createAccount({ label: 'context' }));
+		await signInHere(page, await createPasswordAccount({ label: 'context' }));
 		await expect(sheet).toHaveCount(0);
 		await expect(page).toHaveURL(/\?save=1&results=/);
 		await page.getByRole('button', { name: 'Save privately' }).click();
@@ -406,7 +395,7 @@ test.describe('search context and the filter panel', () => {
 		expect(returnTo).toMatch(/^\/events\/[0-9a-f-]+\?save=1&ctx=[A-Za-z0-9_-]{16}$/);
 		expect(returnTo).not.toContain('results=');
 
-		const email = await createAccount({ label: 'long-context' });
+		const email = await createPasswordAccount({ label: 'long-context' });
 		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
 		await signIn.click();
 		await signInHere(page, email);
@@ -655,7 +644,7 @@ test.describe('search context and the filter panel', () => {
 test.describe('signing in from the sheet', () => {
 	test('empty, malformed and refused sign-ins stay in the sheet', async ({ page }) => {
 		const listing = await publishListing(`${token()} Errors boogie`);
-		const email = await createAccount({ label: 'sheeterr' });
+		const email = await createPasswordAccount({ label: 'sheeterr' });
 		const url = `${ORIGIN}/events/${listing.id}`;
 		await page.goto(url);
 		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
@@ -761,7 +750,7 @@ test.describe('signing in from the sheet', () => {
 			// The browser has dropped the request by now; continuing may fail, which is fine.
 			await route.continue().catch(() => {});
 		});
-		await email.fill(await createAccount({ label: 'abandon' }));
+		await email.fill(await createPasswordAccount({ label: 'abandon' }));
 		await password.fill(PASSWORD);
 		await sheet.getByRole('button', { name: 'Sign in' }).click();
 		await expect.poll(() => held).toBe(true);
@@ -848,7 +837,7 @@ test('a cross-site enhanced sign-in POST is refused', async ({ playwright }) => 
 
 test('for a member, the sticky apply button sits above the tab bar', async ({ page }) => {
 	await page.goto('/sign-in');
-	await signInHere(page, await createAccount({ label: 'sticky' }));
+	await signInHere(page, await createPasswordAccount({ label: 'sticky' }));
 	await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 	await page.goto('/');
 	await page.locator('summary', { hasText: 'Filters' }).click();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -7,10 +7,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signInTo(page: Page, path: string, label: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(path)}`);
-	await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label }));
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, await createAccount({ label }), path);
 	await expect(page).toHaveURL(`${ORIGIN}${path}`);
 }
 

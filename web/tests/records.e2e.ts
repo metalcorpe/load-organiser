@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createPasswordAccount, PASSWORD } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -8,6 +8,8 @@ import { SECURE_ORIGIN } from './support/origins.ts';
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
+// A password session until restore confirms with an email code (step B); restore re-checks
+// the password, which only a password session can do today.
 async function signIn(page: Page, email: string, returnTo = '/profile/data') {
 	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
 	await page.getByLabel('Email', { exact: true }).fill(email);
@@ -43,7 +45,7 @@ test.describe('your data', () => {
 		page,
 		browser
 	}) => {
-		await signIn(page, await createAccount({ label: 'export' }), '/jumps');
+		await signIn(page, await createPasswordAccount({ label: 'export' }), '/jumps');
 		await logJump(page);
 		const exported = await download(page);
 		expect(exported.name).toMatch(/^load-organiser-records-\d{4}-\d{2}-\d{2}\.json$/);
@@ -55,7 +57,7 @@ test.describe('your data', () => {
 		// A different, empty account restores it.
 		const other = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const target = await other.newPage();
-		await signIn(target, await createAccount({ label: 'restore' }));
+		await signIn(target, await createPasswordAccount({ label: 'restore' }));
 		await expect(target.getByText('You hold: no records.')).toBeVisible();
 		await target.getByLabel('Export file to check').setInputFiles(exported.path);
 		await target.getByRole('button', { name: 'Check file' }).click();
@@ -93,7 +95,7 @@ test.describe('your data', () => {
 	});
 
 	test('a file that is not an export is refused without changes', async ({ page }) => {
-		await signIn(page, await createAccount({ label: 'badfile' }));
+		await signIn(page, await createPasswordAccount({ label: 'badfile' }));
 		await page.getByLabel('Export file to check').setInputFiles({
 			name: 'notes.json',
 			mimeType: 'application/json',

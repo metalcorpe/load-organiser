@@ -2,12 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-	PASSWORD,
 	apiCall,
 	apiSession,
 	createAccount,
-	reviewerCredentials,
-	reviewerSession
+	reviewerEmail,
+	reviewerSession,
+	signInByCode
 } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -224,11 +224,8 @@ async function world(): Promise<World> {
 	};
 }
 
-async function signIn(page: Page, email: string, password = PASSWORD) {
-	await page.goto('/sign-in');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string) {
+	await signInByCode(page, email);
 	await expect(page.getByTestId('current-account')).toBeVisible();
 }
 
@@ -314,8 +311,8 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 			});
 
 			test('maintenance pages', async ({ page }) => {
-				const { email, password } = reviewerCredentials();
-				await signIn(page, email, password);
+				const email = reviewerEmail();
+				await signIn(page, email);
 				await scan(page, shared.paths.reviewer);
 			});
 		});

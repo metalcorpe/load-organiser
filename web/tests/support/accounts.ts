@@ -1,7 +1,8 @@
 /**
- * Test-only account helpers for the isolated backend. Accounts are created through
- * the public API with the test proxy key, so each gets its own client address and
- * the per-IP registration limit applies per account rather than to the whole run.
+ * Test-only account helpers for the isolated backend. Accounts are created by their first
+ * sign-in through the local test identity provider (scripts/verify.sh), linked with the test
+ * proxy key, so each gets its own client address and the per-IP registration limit applies
+ * per account rather than to the whole run.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,7 +62,8 @@ export async function mailedToken(to: string, kind: 'verify-email' | 'reset-pass
 	throw new Error(`no ${kind} mail for ${to}`);
 }
 
-export async function createAccount(
+/** A password account (legacy sign-in, until it is removed). */
+export async function createPasswordAccount(
 	{ verified = true, label = 'jumper' }: { verified?: boolean; label?: string } = {}
 ): Promise<string> {
 	const email = uniqueEmail(label);
@@ -83,21 +85,21 @@ export async function sessionStatus(secret: string): Promise<number> {
 	return response.status;
 }
 
-/** Raw API session for `email`, for direct API setup and probes. */
-export async function apiSession(email: string, password = PASSWORD): Promise<string> {
+/** Raw API session for a password account (legacy sign-in, until it is removed). */
+export async function passwordSession(email: string, password = PASSWORD): Promise<string> {
 	const response = await post('/sessions', { email, password });
 	if (response.status !== 201) throw new Error(`sign-in failed: ${response.status}`);
 	return ((await response.json()) as { session_secret: string }).session_secret;
 }
 
-/** Email and password of the reviewer account that scripts/verify.sh granted the role to. */
-export function reviewerCredentials(): { email: string; password: string } {
-	return { email: required('E2E_REVIEWER_EMAIL'), password: required('E2E_REVIEWER_PASSWORD') };
+/** Email of the reviewer account that scripts/verify.sh granted the role to. */
+export function reviewerEmail(): string {
+	return required('E2E_REVIEWER_EMAIL');
 }
 
-/** Session of the reviewer account that scripts/verify.sh granted the role to. */
+/** An access token of the reviewer account that scripts/verify.sh granted the role to. */
 export async function reviewerSession(): Promise<string> {
-	return apiSession(required('E2E_REVIEWER_EMAIL'), required('E2E_REVIEWER_PASSWORD'));
+	return providerToken(reviewerEmail());
 }
 
 /** Direct call to a beta API path (not the auth namespace). */
@@ -171,4 +173,14 @@ export async function providerAccount(label = 'jumper'): Promise<{ email: string
 	const linked = await post('/provider-session', {}, token);
 	if (linked.status !== 200) throw new Error(`linking failed: ${linked.status}`);
 	return { email, token };
+}
+
+/** A new account (created by its first sign-in through the provider); returns its email. */
+export async function createAccount({ label = 'jumper' }: { label?: string } = {}): Promise<string> {
+	return (await providerAccount(label)).email;
+}
+
+/** An access token for `email`, for direct API setup and probes (the account must exist). */
+export async function apiSession(email: string): Promise<string> {
+	return providerToken(email);
 }

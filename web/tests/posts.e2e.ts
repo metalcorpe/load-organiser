@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, apiCall, createAccount, reviewerSession } from './support/accounts.ts';
+import { apiCall, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -11,10 +11,7 @@ test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 async function newPerson(browser: Browser, label: string) {
 	const context = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 	const page = await context.newPage();
-	await page.goto('/sign-in?returnTo=%2Fjumps');
-	await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label }));
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, await createAccount({ label }), '/jumps');
 	await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 	return { context, page };
 }

@@ -40,3 +40,29 @@ Branch: `feat/neon-auth`. Owner decision 2026-11-26: no separate gate phase; che
    deletion and restore; deletion also deletes the Neon user.
 5. Tests: local test identity provider for e2e; unit tests for each piece; full verify gate; Codex review.
 6. Switch-over (section 8a of the spec).
+
+## Step 4 in three commits (each green)
+
+- **A. Suites on the provider.** Shared e2e helpers sign in by code through the test provider; the
+  reviewer is created through it. Suites that test password features (auth, account, the sign-in sheet in
+  discover, records restore) keep password accounts until B and C replace those features.
+- **B. Fresh email code** (spec 3.4), behind a small account adapter (spec 11) with a Neon implementation
+  and a test-provider double:
+  - `POST /auth/confirmation-code`: the API asks the provider to email a code to the caller's own linked
+    address (throttled per account; never an address from the request).
+  - sign out everywhere, deletion and records restore take `code` instead of `password`. The API checks the
+    code with the provider in the same request (`/sign-in/email-otp`), requires the returned user to be the
+    token's subject, ends the provider session that check created, then acts.
+  - **Sign out everywhere, enforced by us:** Neon has no "revoke every token of a user" call outside its
+    admin plugin, and other devices hold refresh tokens we cannot see. So the account gets
+    `sessions_not_before`; the web server forwards the sign-in time from its sealed cookie
+    (`x-organiser-signed-in-at`, trusted like the bearer) and the API refuses a provider session that
+    started before it. Immediate, provider-independent, testable locally. Neon's browser sessions are also
+    revoked (`/revoke-sessions` with the session the code check made). Cost if wrong: a refresh token on
+    another device stays valid at Neon (useless against this app) until it expires.
+  - **Deletion** deletes the Neon user through Neon's management API (`neon-auth user delete`; key held by
+    the API only), with the spec's `deletion_intent` row and retries.
+- **C. Removal.** `/sign-in` starts the provider flow (a page only for notices); the sheet, `/register`,
+  `/verify-email`, `/forgot-password`, `/reset-password` (redirect to `/sign-in`), the account page's
+  password section, the API's password endpoints and the unconfirmed-email states go; auth/account suites
+  rewritten.

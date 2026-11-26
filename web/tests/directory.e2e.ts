@@ -1,12 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import {
-	PASSWORD,
-	apiCall,
-	createAccount,
-	reviewerCredentials,
-	reviewerSession
-} from './support/accounts.ts';
+import { apiCall, createAccount, reviewerEmail, reviewerSession, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -34,10 +28,7 @@ async function createVenue(
 }
 
 async function signIn(page: Page, email: string) {
-	await page.goto('/sign-in');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email);
 	await expect(page.getByTestId('current-account')).toHaveText(email);
 }
 
@@ -99,11 +90,8 @@ test.describe('public dropzone directory', () => {
 		// The reviewer still has it, in the reviewer tools.
 		const signedIn = await browser.newContext({ ignoreHTTPSErrors: true, baseURL: ORIGIN });
 		const reviewerPage = await signedIn.newPage();
-		const { email, password } = reviewerCredentials();
-		await reviewerPage.goto('/sign-in');
-		await reviewerPage.getByLabel('Email', { exact: true }).fill(email);
-		await reviewerPage.getByLabel('Password', { exact: true }).fill(password);
-		await reviewerPage.getByRole('button', { name: 'Sign in' }).click();
+		const email = reviewerEmail();
+		await signInByCode(reviewerPage, email);
 		await expect(reviewerPage.getByTestId('current-account')).toBeVisible();
 		await reviewerPage.goto(`/review/dropzones/${venue.id}`);
 		await expect(reviewerPage.getByLabel(/Internal note/)).toHaveValue(marker);
@@ -167,11 +155,8 @@ test.describe('public dropzone directory', () => {
 		await expect(page.getByText('April–October, weekends')).toBeVisible();
 		await expect(page.getByText('Pilatus PC-6')).toBeVisible();
 
-		const { email, password } = reviewerCredentials();
-		await page.goto('/sign-in');
-		await page.getByLabel('Email', { exact: true }).fill(email);
-		await page.getByLabel('Password', { exact: true }).fill(password);
-		await page.getByRole('button', { name: 'Sign in' }).click();
+		const email = reviewerEmail();
+		await signInByCode(page, email);
 		await expect(page.getByTestId('current-account')).toBeVisible();
 		await page.goto(`/review/dropzones/${venue.id}`);
 		await page.getByLabel('Operator 1 name').fill('New Operator');
@@ -232,15 +217,5 @@ test.describe('private provisional places', () => {
 			.getByRole('button', { name: 'Remove' })
 			.click();
 		await expect(page.getByText(placeName)).toHaveCount(0);
-	});
-
-	test('an unconfirmed account is told why it cannot save', async ({ page }) => {
-		const owner = await createAccount({ verified: false, label: 'unconfirmed' });
-		await signIn(page, owner);
-		await page.goto('/places');
-		await page.getByLabel('Name', { exact: true }).fill('Somewhere');
-		await page.getByLabel('Country', { exact: true }).selectOption('ES');
-		await page.getByRole('button', { name: 'Save place' }).click();
-		await expect(page.getByRole('alert')).toContainText('Confirm your email address');
 	});
 });

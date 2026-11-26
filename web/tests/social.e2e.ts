@@ -1,17 +1,14 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, reviewerEmail, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
-async function signIn(page: Page, email: string, password = PASSWORD, returnTo = '/people') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string, returnTo = '/people') {
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -179,12 +176,7 @@ test.describe('profiles and follows', () => {
 
 		const review = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const reviewer = await review.newPage();
-		await signIn(
-			reviewer,
-			process.env.E2E_REVIEWER_EMAIL ?? '',
-			process.env.E2E_REVIEWER_PASSWORD ?? '',
-			'/review/social'
-		);
+		await signIn(reviewer, reviewerEmail(), '/review/social');
 		const item = reviewer.getByRole('listitem').filter({ hasText: `@${handle}` });
 		await expect(item).toContainText('Claims to be the DZ.');
 		await item.getByLabel('Decision').selectOption('hide_profile');

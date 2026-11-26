@@ -4,8 +4,8 @@ import {
 	NEW_PASSWORD,
 	PASSWORD,
 	apiCall,
-	apiSession,
-	createAccount,
+	passwordSession,
+	createPasswordAccount,
 	mailedToken,
 	sessionStatus,
 	uniqueEmail
@@ -68,7 +68,7 @@ test.describe('registration and verification', () => {
 	});
 
 	test('duplicate registration gives the same answer', async ({ page }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		await page.goto('/register');
 		await page.getByLabel('Email').fill(email);
 		await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
@@ -175,7 +175,7 @@ test.describe('registration and verification', () => {
 
 test.describe('sessions', () => {
 	test('wrong password and unknown account show the same message', async ({ page }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		await page.goto('/sign-in');
 		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
 		await signIn(page, email, NEW_PASSWORD);
@@ -207,7 +207,7 @@ test.describe('sessions', () => {
 		await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 		await expect(page.getByLabel('Password', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
 		// The return path survives the refusal.
-		await signIn(page, await createAccount());
+		await signIn(page, await createPasswordAccount());
 		await expect(page).toHaveURL(`${ORIGIN}/records`);
 	});
 
@@ -223,7 +223,7 @@ test.describe('sessions', () => {
 	});
 
 	test('sign-in returns to the saved deep link', async ({ page }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		await page.goto('/records');
 		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Frecords`);
 		await signIn(page, email);
@@ -232,7 +232,7 @@ test.describe('sessions', () => {
 	});
 
 	test('unconfirmed accounts see why private writes are blocked', async ({ page }) => {
-		const email = await createAccount({ verified: false });
+		const email = await createPasswordAccount({ verified: false });
 		await page.goto('/sign-in?returnTo=%2Frecords');
 		await signIn(page, email);
 		await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
@@ -243,7 +243,7 @@ test.describe('sessions', () => {
 		context,
 		browserName
 	}) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		await page.goto('/sign-in?returnTo=%2Fprofile');
 		await signIn(page, email);
 		await expect(page.getByTestId('account-email')).toHaveText(email);
@@ -269,8 +269,8 @@ test.describe('sessions', () => {
 	});
 
 	test('switching accounts in one browser never shows the previous account', async ({ page }) => {
-		const first = await createAccount({ label: 'first' });
-		const second = await createAccount({ label: 'second' });
+		const first = await createPasswordAccount({ label: 'first' });
+		const second = await createPasswordAccount({ label: 'second' });
 
 		await page.goto('/sign-in?returnTo=%2Fprofile');
 		await signIn(page, first);
@@ -284,10 +284,10 @@ test.describe('sessions', () => {
 	});
 
 	test('after switching accounts none of the previous records appear anywhere', async ({ page }) => {
-		const first = await createAccount({ label: 'first' });
-		const second = await createAccount({ label: 'second' });
+		const first = await createPasswordAccount({ label: 'first' });
+		const second = await createPasswordAccount({ label: 'second' });
 		const secret = `switch-${randomBytes(5).toString('hex')}`;
-		const bearer = await apiSession(first);
+		const bearer = await passwordSession(first);
 		const created = async (path: string, body: unknown) => {
 			const response = await apiCall('POST', path, { bearer, body });
 			expect(response.status, path).toBeLessThan(300);
@@ -334,7 +334,7 @@ test.describe('sessions', () => {
 
 	test('signed-in private pages and their data are never cached', async ({ page }) => {
 		await page.goto('/sign-in?returnTo=%2Fprofile');
-		await signIn(page, await createAccount({ label: 'cache' }));
+		await signIn(page, await createPasswordAccount({ label: 'cache' }));
 		await expect(page.getByTestId('account-email')).toBeVisible();
 		for (const path of PRIVATE_PATHS) {
 			for (const url of [path, `${path}/__data.json`]) {
@@ -346,8 +346,8 @@ test.describe('sessions', () => {
 	});
 
 	test('two signed-in browsers keep request-local identities', async ({ browser }) => {
-		const alice = await createAccount({ label: 'alice' });
-		const bob = await createAccount({ label: 'bob' });
+		const alice = await createPasswordAccount({ label: 'alice' });
+		const bob = await createPasswordAccount({ label: 'bob' });
 		const [a, b] = await Promise.all([newContext(browser), newContext(browser)]);
 		const [pageA, pageB] = await Promise.all([a.newPage(), b.newPage()]);
 		await pageA.goto('/sign-in?returnTo=%2Fprofile');
@@ -379,7 +379,7 @@ test.describe('sessions', () => {
 
 test.describe('recovery and revocation', () => {
 	test('forgot-password answers identically for known and unknown emails', async ({ page }) => {
-		const known = await createAccount();
+		const known = await createPasswordAccount();
 		const texts: string[] = [];
 		for (const email of [known, uniqueEmail()]) {
 			await page.goto('/forgot-password');
@@ -391,7 +391,7 @@ test.describe('recovery and revocation', () => {
 	});
 
 	test('password reset revokes sessions in other browsers', async ({ browser, page }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		const other = await newContext(browser);
 		const otherPage = await other.newPage();
 		await otherPage.goto('/sign-in?returnTo=%2Fprofile');
@@ -425,7 +425,7 @@ test.describe('recovery and revocation', () => {
 	});
 
 	test('sign out everywhere needs the password and ends every session', async ({ browser, page }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		const other = await newContext(browser);
 		const otherPage = await other.newPage();
 		await otherPage.goto('/sign-in?returnTo=%2Fprofile');
@@ -469,7 +469,7 @@ test.describe('origin enforcement on the production build', () => {
 	}
 
 	test('sign-out POST from another site does not end the session', async ({ page, context, playwright }) => {
-		const email = await createAccount();
+		const email = await createPasswordAccount();
 		await page.goto('/sign-in');
 		await signIn(page, email);
 		const secret = (await sessionCookie(context))!.value;

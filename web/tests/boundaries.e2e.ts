@@ -1,20 +1,17 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, PASSWORD, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // #160 what leaves the server: raw HTML and SvelteKit data payloads of public
 // pages, and cross-site writes to JSON routes, on the production-cookie preview.
 const ORIGIN = SECURE_ORIGIN;
-const COOKIE = '__Host-organiser_session';
+const COOKIE = '__Host-lo_auth';
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string) {
-	await page.goto('/sign-in?returnTo=%2Fjumps');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, '/jumps');
 	await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 }
 
