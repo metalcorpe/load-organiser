@@ -29,6 +29,7 @@ from app.skydiver.history.service import HistoryService
 from app.skydiver.history.store import sql_history_store_factory
 from app.skydiver.identity.api import client_ip_resolver
 from app.skydiver.identity.api import create_router as create_identity_router
+from app.skydiver.identity.federation import IntrospectionVerifier, ProviderConfig
 from app.skydiver.identity.mail import FileOutboxMailer, SmtpMailer
 from app.skydiver.identity.service import IdentityConfig, IdentityService, Mailer
 from app.skydiver.identity.store import sql_store_factory
@@ -87,7 +88,26 @@ def _identity_mailer() -> Mailer | None:
     return None
 
 
+def _federation() -> IntrospectionVerifier | None:
+    issuer = settings.SKYDIVER_AUTH_ISSUER
+    client_id = settings.SKYDIVER_AUTH_CLIENT_ID
+    secret = settings.SKYDIVER_AUTH_CLIENT_SECRET
+    resource = settings.SKYDIVER_AUTH_RESOURCE
+    if not (issuer and client_id and secret and resource):
+        return None
+    return IntrospectionVerifier(
+        ProviderConfig(
+            issuer=issuer.rstrip("/"),
+            client_id=client_id,
+            client_secret=secret,
+            resource=resource.rstrip("/"),
+        ),
+        clock=utc_now,
+    )
+
+
 identity_service = IdentityService(
+    federation=_federation(),
     stores=sql_store_factory(engine),
     hasher=AppPasswordHasher(),
     mailer=_identity_mailer(),

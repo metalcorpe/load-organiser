@@ -151,3 +151,23 @@ class SkydiverRegistrationGate(SQLModel, table=True):
     version: int = Field(
         sa_column=Column(BigInteger, nullable=False, server_default="0")
     )
+
+
+class SkydiverIdentityLink(SQLModel, table=True):
+    """A provider identity (issuer + subject) signing in as an account (design section 8).
+
+    Deleting the account deletes its links (cascade), as with sessions and grants.
+    """
+
+    __tablename__ = "skydiver_identity_link"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_skydiver_identity_link"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(sa_column=_account_fk())
+    issuer: str = Field(max_length=255)
+    subject: str = Field(max_length=255)
+    # The verified address the link was made for (audit; the account email may change later).
+    email_at_link: str = Field(max_length=255)
+    linked_at: datetime = Field(sa_column=_instant())

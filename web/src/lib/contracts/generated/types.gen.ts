@@ -5875,6 +5875,57 @@ export type ResetPasswordResponses = {
 
 export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
 
+export type LinkProviderSessionData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/auth/provider-session';
+};
+
+export type LinkProviderSessionErrors = {
+    /**
+     * Bad Request
+     */
+    400: AppSkydiverIdentityApiProblem;
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverIdentityApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverIdentityApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverIdentityApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverIdentityApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverIdentityApiProblem;
+};
+
+export type LinkProviderSessionError = LinkProviderSessionErrors[keyof LinkProviderSessionErrors];
+
+export type LinkProviderSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ViewerOut;
+};
+
+export type LinkProviderSessionResponse = LinkProviderSessionResponses[keyof LinkProviderSessionResponses];
+
 export type RegisterData = {
     body: RegisterIn;
     path?: never;

@@ -16,6 +16,9 @@ EMAIL_MAX_CHARS = 254
 DISPLAY_NAME_MAX_CHARS = 80
 
 SESSION_LIFETIME = timedelta(days=7)
+# Accounts that sign in only through a provider: never matches any password (the
+# hasher fails closed on it). Goes away with the legacy credential columns.
+NO_PASSWORD = "!provider-only"
 MAX_ACTIVE_SESSIONS = 5
 ACCOUNT_TOKEN_LIFETIME = timedelta(minutes=30)
 

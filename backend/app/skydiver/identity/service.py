@@ -13,6 +13,13 @@ from datetime import datetime
 from typing import Protocol
 
 from app.skydiver.identity import policy
+from app.skydiver.identity.federation import (
+    FederatedToken,
+    ProviderUnavailable,
+    TokenRejected,
+    TokenVerifier,
+    is_federated_token,
+)
 from app.skydiver.identity.policy import ThrottleRule
 
 logger = logging.getLogger(__name__)
@@ -182,6 +189,18 @@ class IdentityStore(Protocol):
         """Run this unit of work SERIALIZABLE; a lost conflict raises `Contended`."""
         ...
 
+    def find_link(self, issuer: str, subject: str) -> uuid.UUID | None: ...
+
+    def create_link(
+        self,
+        *,
+        account_id: uuid.UUID,
+        issuer: str,
+        subject: str,
+        email: str,
+        now: datetime,
+    ) -> bool: ...
+
 
 StoreFactory = Callable[[], AbstractContextManager[IdentityStore]]
 Clock = Callable[[], datetime]
@@ -232,6 +251,24 @@ class PasswordRejected(IdentityError):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+class NotLinked(NotAuthenticated):
+    """A valid provider identity that is not (yet) linked to an account."""
+
+    code = "not_linked"
+
+
+class ProviderUnavailableError(IdentityError):
+    """The sign-in provider could not confirm the token: fail closed, retry later."""
+
+    code = "provider_unavailable"
+
+
+class ProviderEmailUnverified(IdentityError):
+    """The provider has no verified email for this identity, so it cannot be linked."""
+
+    code = "email_unverified"
 
 
 class Throttled(IdentityError):
@@ -291,12 +328,14 @@ class IdentityService:
         mailer: Mailer | None,
         clock: Clock,
         config: IdentityConfig,
+        federation: TokenVerifier | None = None,
     ) -> None:
         self._stores = stores
         self._hasher = hasher
         self._mailer = mailer
         self._clock = clock
         self._config = config
+        self._federation = federation
 
     # -- registration and verification ------------------------------------------
 
@@ -436,13 +475,120 @@ class IdentityService:
             raise InvalidCredentials()
         return result
 
-    def current_viewer(self, *, secret: str) -> Viewer:
+    def current_viewer(self, *, secret: str, live: bool = True) -> Viewer:
+        """The signed-in viewer for our session secret or a provider access token.
+
+        `live=False` (reads) lets a provider token's check be reused for up to 30 s.
+        """
+        if self._federation is not None and is_federated_token(secret):
+            return self._federated_viewer(secret, live=live)
         now = self._clock()
         with self._stores() as store:
             account, profile, session = self._authenticated(store, secret, now)
             return self._viewer(
                 account, profile, session.expires_at, store.roles_for(account.id)
             )
+
+    # -- sign-in through a provider (design section 3.3) --------------------------
+
+    def _verify_token(self, token: str, *, live: bool) -> FederatedToken:
+        if self._federation is None:
+            raise NotAuthenticated()
+        try:
+            return self._federation.verify(token, live=live)
+        except TokenRejected:
+            raise NotAuthenticated() from None
+        except ProviderUnavailable:
+            raise ProviderUnavailableError() from None
+
+    def _federated_viewer(self, token: str, *, live: bool) -> Viewer:
+        verified = self._verify_token(token, live=live)
+        now = self._clock()
+        with self._stores() as store:
+            account_id = store.find_link(verified.issuer, verified.subject)
+            if account_id is None:
+                raise NotLinked()
+            return self._linked_viewer(store, account_id, verified, now)
+
+    def _linked_viewer(
+        self,
+        store: IdentityStore,
+        account_id: uuid.UUID,
+        verified: FederatedToken,
+        now: datetime,
+    ) -> Viewer:
+        account = store.get_account(account_id)
+        if account is None or not account.is_active:
+            # Suspension takes effect on the next request, as with sessions.
+            raise NotAuthenticated()
+        profile = store.profile(account.id, now)
+        return self._viewer(
+            account, profile, verified.expires_at, store.roles_for(account.id)
+        )
+
+    def link_identity(self, *, token: str, client_ip: str) -> Viewer:
+        """After a provider sign-in: the linked account's viewer, linking it first if needed.
+
+        An unlinked identity links to the existing account with its *verified* email,
+        or gets a new account while registration is open and under the ceiling
+        (compare-and-swap, as `register`). Never by an unverified address.
+        """
+        if self._federation is None:
+            raise NotAuthenticated()
+        client_ip = policy.client_bucket(client_ip)
+        verified = self._verify_token(token, live=True)
+        now = self._clock()
+        with self._stores() as store:
+            linked = store.find_link(verified.issuer, verified.subject)
+            if linked is not None:
+                return self._linked_viewer(store, linked, verified, now)
+        try:
+            profile = self._federation.profile(token)
+        except TokenRejected:
+            raise NotAuthenticated() from None
+        except ProviderUnavailable:
+            raise ProviderUnavailableError() from None
+        if not profile.email or not profile.email_verified:
+            raise ProviderEmailUnverified()
+        email = policy.normalize_email(profile.email)
+        with self._stores() as store:
+            for _ in range(REGISTRATION_ATTEMPTS):
+                linked = store.find_link(verified.issuer, verified.subject)
+                if linked is not None:
+                    return self._linked_viewer(store, linked, verified, now)
+                account = store.find_account_by_email(email)
+                if account is None:
+                    self._check(store, policy.REGISTER_IP, now, client_ip)
+                    self._hit(store, policy.REGISTER_IP, now, client_ip)
+                    if not self._config.registration_open:
+                        raise CommitThen(RegistrationClosed())
+                    version = store.registration_version()
+                    if store.count_accounts() >= self._config.max_accounts:
+                        raise CommitThen(RegistrationClosed())
+                    account = store.create_account_if_unchanged(
+                        expected_version=version,
+                        email=email,
+                        password_hash=policy.NO_PASSWORD,
+                        display_name=profile.name,
+                        now=now,
+                    )
+                    if account is None:
+                        continue  # another registration or the same address won; re-read
+                if not account.is_active:
+                    raise NotAuthenticated()
+                if not store.create_link(
+                    account_id=account.id,
+                    issuer=verified.issuer,
+                    subject=verified.subject,
+                    email=email,
+                    now=now,
+                ):
+                    continue  # linked concurrently (duplicate callback); re-read
+                # The provider verified this address (the state row exists once profiled).
+                store.profile(account.id, now)
+                store.mark_email_verified(account.id, email, now)
+                return self._linked_viewer(store, account.id, verified, now)
+            raise CommitThen(RegistrationBusy())
 
     def logout(self, *, secret: str) -> None:
         """Idempotent: an unknown or already revoked secret is not an error."""

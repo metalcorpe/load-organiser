@@ -125,6 +125,13 @@ class Settings(BaseSettings):
     SKYDIVER_WEB_PROXY_KEY: str | None = None
     # Local/test only: write identity mail as JSON files instead of sending it.
     SKYDIVER_MAIL_OUTBOX_DIR: str | None = None
+    # Sign-in through an OpenID provider (Neon Managed Better Auth, design 3.3): the API
+    # introspects the access tokens the web server forwards. Off while any is unset.
+    SKYDIVER_AUTH_ISSUER: str | None = None
+    SKYDIVER_AUTH_CLIENT_ID: str | None = None
+    SKYDIVER_AUTH_CLIENT_SECRET: str | None = None
+    # The API the tokens are for (OAuth resource), e.g. https://load-organiser.fastapicloud.dev.
+    SKYDIVER_AUTH_RESOURCE: str | None = None
 
     @model_validator(mode="after")
     def _required_proxy_key_is_set(self) -> Self:

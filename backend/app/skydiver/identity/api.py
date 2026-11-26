@@ -23,7 +23,10 @@ from app.skydiver.identity.service import (
     InvalidToken,
     MailUnavailable,
     NotAuthenticated,
+    NotLinked,
     PasswordRejected,
+    ProviderEmailUnverified,
+    ProviderUnavailableError,
     RegistrationBusy,
     RegistrationClosed,
     Throttled,
@@ -100,6 +103,9 @@ class Problem(BaseModel):
 
 _STATUS: dict[type[IdentityError], int] = {
     NotAuthenticated: status.HTTP_401_UNAUTHORIZED,
+    NotLinked: status.HTTP_401_UNAUTHORIZED,
+    ProviderUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    ProviderEmailUnverified: status.HTTP_403_FORBIDDEN,
     InvalidCredentials: status.HTTP_401_UNAUTHORIZED,
     ConfirmationFailed: status.HTTP_422_UNPROCESSABLE_CONTENT,
     PasswordRejected: status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -221,7 +227,28 @@ def create_router(
     )
     def get_session(secret: Bearer) -> ViewerOut | JSONResponse:
         try:
-            return _viewer(service().current_viewer(secret=secret))
+            return _viewer(service().current_viewer(secret=secret, live=False))
+        except IdentityError as error:
+            return _problem(error)
+
+    @router.post(
+        "/provider-session",
+        operation_id="linkProviderSession",
+        response_model=ViewerOut,
+        dependencies=deps,
+    )
+    def link_provider_session(
+        secret: Bearer, request: Request
+    ) -> ViewerOut | JSONResponse:
+        """After sign-in through the provider: the viewer for its access token.
+
+        Links the provider identity to the account with its verified email, or
+        creates an account while registration is open (design section 4).
+        """
+        try:
+            return _viewer(
+                service().link_identity(token=secret, client_ip=client_ip(request))
+            )
         except IdentityError as error:
             return _problem(error)
 

@@ -24,6 +24,7 @@ from app.skydiver.identity.service import (
 from app.skydiver.identity.tables import (
     SkydiverAccountState,
     SkydiverAccountToken,
+    SkydiverIdentityLink,
     SkydiverPerson,
     SkydiverRegistrationGate,
     SkydiverRoleGrant,
@@ -183,6 +184,46 @@ class SqlIdentityStore:
             .where(col(SkydiverAccountState.account_id) == account_id)
             .values(email_verified_at=now, email_verified_for=current)
         )
+        return True
+
+    # provider identities (design section 8) ---------------------------------------
+
+    def find_link(self, issuer: str, subject: str) -> uuid.UUID | None:
+        return self._s.execute(
+            select(col(SkydiverIdentityLink.account_id)).where(
+                col(SkydiverIdentityLink.issuer) == issuer,
+                col(SkydiverIdentityLink.subject) == subject,
+            )
+        ).scalar_one_or_none()
+
+    def create_link(
+        self,
+        *,
+        account_id: uuid.UUID,
+        issuer: str,
+        subject: str,
+        email: str,
+        now: datetime,
+    ) -> bool:
+        """Insert the link; False if this identity was linked concurrently (re-read it)."""
+        attempt = self._s.begin_nested()
+        try:
+            self._s.add(
+                SkydiverIdentityLink(
+                    account_id=account_id,
+                    issuer=issuer,
+                    subject=subject,
+                    email_at_link=email,
+                    linked_at=now,
+                )
+            )
+            self._s.flush()
+        except IntegrityError as error:
+            attempt.rollback()
+            if getattr(error.orig, "sqlstate", None) != _UNIQUE_VIOLATION:
+                raise
+            return False
+        attempt.commit()
         return True
 
     # sessions -------------------------------------------------------------------
