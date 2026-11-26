@@ -103,12 +103,18 @@ export async function finishAuthorization(
 	});
 	const claims = oauth.getValidatedIdTokenClaims(result);
 	if (!claims) throw new Error('no ID token');
+	// Neon's ID token carries only the subject; email and name come from userinfo, which
+	// must answer for the same subject.
+	const userInfoResponse = await oauth.userInfoRequest(server, client(config), result.access_token, {
+		signal: AbortSignal.timeout(5000)
+	});
+	const info = await oauth.processUserInfoResponse(server, client(config), claims.sub, userInfoResponse);
 	const now = Math.floor(Date.now() / 1000);
 	return {
 		subject: claims.sub,
-		email: typeof claims.email === 'string' ? claims.email : undefined,
-		emailVerified: typeof claims.email_verified === 'boolean' ? claims.email_verified : undefined,
-		name: typeof claims.name === 'string' ? claims.name : undefined,
+		email: typeof info.email === 'string' ? info.email : undefined,
+		emailVerified: typeof info.email_verified === 'boolean' ? info.email_verified : undefined,
+		name: typeof info.name === 'string' ? info.name : undefined,
 		accessToken: result.access_token,
 		refreshToken: result.refresh_token,
 		accessExpiresAt: now + (result.expires_in ?? 0),
