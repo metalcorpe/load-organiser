@@ -90,13 +90,13 @@ test('an event and a plan download as calendar files', async ({ page }) => {
 	await signIn(page, email, '/plans');
 	const planIcs = await download(
 		page,
-		page.getByRole('link', { name: `Add to your calendar: Trip ${tag}` })
+		page.getByRole('link', { name: new RegExp(`^Add to your calendar\\s*: Trip ${tag}$`) })
 	);
-	expect(planIcs).toContain('DESCRIPTION:Drive down\; share a room\\n\\nEvent: New year boogie\\,');
+	expect(planIcs).toContain('DESCRIPTION:Drive down\\; share a room\\n\\nEvent: New year boogie\\,');
 	expect(planIcs).toContain('DTEND;VALUE=DATE:20280103\r\n');
 	const saved = page.getByRole('list', { name: 'Saved events' });
 	await expect(
-		saved.getByRole('link', { name: `Add to calendar: New year boogie, ${tag}` })
+		saved.getByRole('link', { name: new RegExp(`^Add to calendar\\s*: New year boogie, ${tag}$`) })
 	).toHaveAttribute('href', `/events/${event.id}/calendar.ics`);
 
 	// Someone else's plan is the same 404 as a missing one.

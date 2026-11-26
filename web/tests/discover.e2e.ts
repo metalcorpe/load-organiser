@@ -242,7 +242,7 @@ test.describe('discover board', () => {
 		await page.goto('/saved');
 		await expect(page).toHaveURL(`${ORIGIN}/plans#saved`);
 		const saved = page.getByRole('list', { name: 'Saved events' });
-		await expect(saved.getByRole('link', { name: listing.title })).toHaveCount(1);
+		await expect(saved.getByRole('link', { name: listing.title, exact: true })).toHaveCount(1);
 
 		// Plan a visit from the saved item, with dates starting from the listing.
 		await saved.getByRole('link', { name: 'Plan a visit' }).click();

@@ -65,6 +65,13 @@ describe('calendar files (RFC 5545)', () => {
 		for (const part of parts.slice(1)) expect(part.startsWith(' ')).toBe(true);
 		expect(parts.map((p, i) => (i ? p.slice(1) : p)).join('')).toBe(long);
 		expect(foldLine('SUMMARY:short')).toBe('SUMMARY:short');
+		// Never between a backslash and the character it escapes.
+		for (let pad = 60; pad < 80; pad++) {
+			const escaped = foldLine(`DESCRIPTION:${'x'.repeat(pad)}\\n\\;\\,\\\\end`);
+			for (const part of escaped.split('\r\n')) {
+				expect(part.replace(/\\\\/g, '')).not.toMatch(/\\$/);
+			}
+		}
 	});
 
 	it('refuses dates that are not calendar dates, or an end before the start', () => {

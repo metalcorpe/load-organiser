@@ -303,7 +303,8 @@ export const OPERATIONS = {
 		timeoutMs: 30_000
 	},
 	checkRestore: { method: 'POST', path: `${BETA}/records/restore/check`, timeoutMs: 30_000 },
-	restoreRecords: { method: 'POST', path: `${BETA}/records/restore`, timeoutMs: 60_000 },
+	// A logbook at the jump cap restores in seconds on an idle API, longer under load.
+	restoreRecords: { method: 'POST', path: `${BETA}/records/restore`, timeoutMs: 120_000 },
 	// Logbook import from a spreadsheet: up to 50 problems and 10 sample rows.
 	checkJumpImport: {
 		method: 'POST',

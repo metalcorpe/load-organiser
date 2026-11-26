@@ -45,12 +45,20 @@ export function escapeText(value: string): string {
 
 const encoder = new TextEncoder();
 
-/** One content line folded at 75 octets, never inside a character (section 3.1). */
+/**
+ * One content line folded at 75 octets (section 3.1), never inside a character and never
+ * between a backslash and the character it escapes, which some calendars mishandle.
+ */
 export function foldLine(line: string): string {
+	const units: string[] = [];
+	const chars = [...line];
+	for (let i = 0; i < chars.length; i++) {
+		units.push(chars[i] === '\\' && i + 1 < chars.length ? chars[i] + chars[++i] : chars[i]);
+	}
 	const parts: string[] = [];
 	let current = '';
 	let size = 0;
-	for (const char of line) {
+	for (const char of units) {
 		const octets = encoder.encode(char).length;
 		// Continuation lines start with a space, which counts toward their 75.
 		if (size + octets > 75) {
