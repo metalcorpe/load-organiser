@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
+	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
 	import type { PageProps } from './$types';
 
@@ -8,6 +9,8 @@
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? authMessage(form.error) : undefined;
 	const doneFor = (name: string) => Boolean(form && form.form === name && 'done' in form && form.done);
+	const codeSentFor = (name: string) =>
+		Boolean(form && form.form === name && 'codeSent' in form && form.codeSent);
 	const expires = $derived(
 		new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
 			new Date(account.sessionExpiresAt)
@@ -22,7 +25,11 @@
 
 <p><a href="/profile">Me</a></p>
 <h1>Account and security</h1>
-<p class="lede">How you sign in, and the account itself. Each change here asks for your password.</p>
+<p class="lede">
+	How you sign in, and the account itself. Each change here asks for {data.provider
+		? 'a code we email you'
+		: 'your password'}.
+</p>
 
 <section class="card" aria-labelledby="account-heading">
 	<h2 id="account-heading">Account</h2>
@@ -40,6 +47,7 @@
 	</dl>
 </section>
 
+{#if !data.provider}
 <section class="card" aria-labelledby="password-heading">
 	<h2 id="password-heading">Change password</h2>
 	{#if doneFor('password')}
@@ -93,25 +101,26 @@
 		</div>
 	</form>
 </section>
+{/if}
 
 <section class="card" aria-labelledby="everywhere-heading">
 	<h2 id="everywhere-heading">Sign out everywhere</h2>
-	<p>Ends every session for this account, including this one. Confirm with your password.</p>
+	<p>
+		Ends every session for this account, including this one. Confirm with {data.provider
+			? 'a code we email you'
+			: 'your password'}.
+	</p>
 	<form method="POST" action="?/revokeAll" class="form" novalidate>
 		{#if errorFor('revokeAll')}
 			<p class="form-error" role="alert">{errorFor('revokeAll')}</p>
 		{/if}
-		<div class="field">
-			<label for="revoke_password">Password</label>
-			<input
-				id="revoke_password"
-				name="password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
+		<FreshConfirmation
+			id="revoke"
+			form="revokeAll"
+			provider={data.provider}
+			codeSent={codeSentFor('revokeAll')}
+			email={account.email}
+		/>
 		<div class="form-actions">
 			<button class="button secondary" type="submit">Sign out everywhere</button>
 		</div>
@@ -135,17 +144,13 @@
 		{#if errorFor('deleteAccount')}
 			<p class="form-error" role="alert">{errorFor('deleteAccount')}</p>
 		{/if}
-		<div class="field">
-			<label for="delete_password">Password</label>
-			<input
-				id="delete_password"
-				name="password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
+		<FreshConfirmation
+			id="delete"
+			form="deleteAccount"
+			provider={data.provider}
+			codeSent={codeSentFor('deleteAccount')}
+			email={account.email}
+		/>
 		<label class="choice"><input type="checkbox" name="confirm" /> Delete my account and records</label>
 		<div class="form-actions">
 			<button class="button danger" type="submit">Delete account</button>

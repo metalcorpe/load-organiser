@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { formatDay } from '#lib/listings.ts';
 	import { describeCounts, recordsMessage } from '#lib/records.ts';
 	import type { PageProps } from './$types';
@@ -12,6 +13,7 @@
 	const check = $derived(form && form.form === 'check' && 'check' in form ? form.check : null);
 	const result = $derived(form && form.form === 'restore' && 'result' in form ? form.result : null);
 	const day = (instant: string) => formatDay(instant.slice(0, 10));
+	const codeSent = $derived(Boolean(form && form.form === 'restore' && 'codeSent' in form && form.codeSent));
 </script>
 
 <svelte:head>
@@ -99,7 +101,11 @@
 			{:else if check.reason === 'records_not_empty'}
 				<p>{recordsMessage('records_not_empty')}</p>
 			{:else}
-				<p>Choose the same file again below and confirm with your password to restore it.</p>
+				<p>
+					Choose the same file again below and confirm with {data.provider
+						? 'a code we email you'
+						: 'your password'} to restore it.
+				</p>
 			{/if}
 		</Notice>
 	{/if}
@@ -142,20 +148,17 @@
 		{#if !data.emailVerified}
 			<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to restore.</p>
 		{/if}
+		{#if data.provider}
+			<!-- The code first: asking for one reloads the page, which clears a chosen file. -->
+			<FreshConfirmation id="restore" form="restore" provider codeSent={codeSent} email={data.email} />
+		{/if}
 		<div class="field">
 			<label for="restore_archive">Export file to restore</label>
 			<input id="restore_archive" name="archive" type="file" accept=".json,application/json" />
 		</div>
-		<div class="field">
-			<label for="restore_password">Password</label>
-			<input
-				id="restore_password"
-				name="password"
-				type="password"
-				autocomplete="current-password"
-				maxlength="1024"
-			/>
-		</div>
+		{#if !data.provider}
+			<FreshConfirmation id="restore" form="restore" provider={false} codeSent={false} email={data.email} />
+		{/if}
 		<div class="form-actions">
 			<button class="button" type="submit" disabled={!data.emailVerified}>Restore into empty records</button>
 		</div>

@@ -28,6 +28,8 @@ export type Reason =
 	| 'password_too_short'
 	| 'password_too_long'
 	| 'password_confirmation_failed'
+	/** The emailed code was wrong, expired, already used or for someone else. */
+	| 'code_confirmation_failed'
 	| 'mail_unavailable'
 	/** The provider has no verified email for this identity, so it cannot be linked. */
 	| 'email_unverified'
@@ -47,6 +49,7 @@ const KNOWN = new Set<Reason>([
 	'password_too_short',
 	'password_too_long',
 	'password_confirmation_failed',
+	'code_confirmation_failed',
 	'mail_unavailable',
 	'email_unverified'
 ]);
@@ -205,20 +208,35 @@ export async function changePassword(
 	return done(await call(api, 'changePassword', { bearer: secret, body: input, clientIp }));
 }
 
+/** A fresh confirmation: an emailed code (provider sign-ins) or the password (legacy sessions). */
+export type Confirmation = { code: string } | { password: string };
+
 export async function deleteAccount(
 	api: ApiTransport,
 	secret: string,
-	password: string,
+	confirmation: Confirmation,
 	clientIp: string
 ): Promise<Outcome<null>> {
-	return done(await call(api, 'deleteAccount', { bearer: secret, body: { password }, clientIp }));
+	return done(await call(api, 'deleteAccount', { bearer: secret, body: confirmation, clientIp }));
 }
 
 export async function revokeAllSessions(
 	api: ApiTransport,
 	secret: string,
-	password: string,
+	confirmation: Confirmation,
 	clientIp: string
 ): Promise<Outcome<null>> {
-	return done(await call(api, 'revokeAllSessions', { bearer: secret, body: { password }, clientIp }));
+	return done(await call(api, 'revokeAllSessions', { bearer: secret, body: confirmation, clientIp }));
+}
+
+/**
+ * Asks the API to email a fresh code to the signed-in person's own address (provider
+ * sign-ins). The answer is the same whether or not a mail went out.
+ */
+export async function sendConfirmationCode(
+	api: ApiTransport,
+	secret: string,
+	clientIp: string
+): Promise<Outcome<null>> {
+	return done(await call(api, 'sendConfirmationCode', { bearer: secret, clientIp }));
 }
