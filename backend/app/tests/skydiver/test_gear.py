@@ -318,6 +318,43 @@ def test_stints_never_overlap_or_end_before_they_start(api: Api) -> None:
     assert history[0]["until_on"] == "2026-11-04"
 
 
+def test_one_rig_is_usual_and_marking_another_moves_it(api: Api) -> None:
+    owner, other = api.accounts.session(), api.accounts.session()
+    first, second = api.rig(owner, "Rig A"), api.rig(owner, "Rig B")
+    assert (first["usual"], second["usual"]) == (False, False)
+    marked = api.ok(
+        "PATCH", f"/gear/rigs/{first['id']}", owner, {"usual": True, "version": 1}
+    )
+    assert marked["usual"] is True and marked["version"] == 2
+    # Another account's usual rig is its own; it never touches this one.
+    theirs = api.rig(other, "Theirs")
+    api.ok("PATCH", f"/gear/rigs/{theirs['id']}", other, {"usual": True})
+
+    # Marking another rig moves the mark; the first rig's version moves with it, so
+    # a page still showing it as usual cannot act on that stale view.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True, "version": 1})
+    rigs = {r["label"]: r for r in api.ok("GET", "/gear/rigs", owner)}
+    assert (rigs["Rig A"]["usual"], rigs["Rig B"]["usual"]) == (False, True)
+    assert rigs["Rig A"]["version"] == 3
+    stale = api.call(
+        "PATCH", f"/gear/rigs/{first['id']}", owner, {"usual": False, "version": 2}
+    )
+    assert stale.status_code == 409
+    assert [r["usual"] for r in api.ok("GET", "/gear/rigs", other)] == [True]
+
+    # Unmarking leaves no usual rig.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": False})
+    assert not any(r["usual"] for r in api.ok("GET", "/gear/rigs", owner))
+
+    # Archiving the usual rig clears the mark; an archived rig cannot be marked.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True})
+    archived = api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"archived": True})
+    assert (archived["archived"], archived["usual"]) == (True, False)
+    refused = api.call("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True})
+    assert refused.status_code == 422
+    assert refused.json() == {"detail": "rig_archived"}
+
+
 class _LateStore(SqlGearStore):
     """Misses the first by-key read, as a request racing a same-key retry would."""
 

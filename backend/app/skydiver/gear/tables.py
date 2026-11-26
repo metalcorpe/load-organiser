@@ -8,6 +8,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     Date,
@@ -18,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.types import JSON
@@ -145,6 +147,15 @@ class SkydiverRig(SQLModel, table=True):
     __tablename__ = "skydiver_rig"
     __table_args__ = (
         UniqueConstraint("owner_person_id", "client_key", name="uq_skydiver_rig_key"),
+        # At most one usual rig per owner. Not checked against archived_at: the
+        # release before it archives without knowing the mark, so reads treat an
+        # archived rig as never usual instead.
+        Index(
+            "uq_skydiver_rig_usual",
+            "owner_person_id",
+            unique=True,
+            postgresql_where=text("usual"),
+        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid7, primary_key=True)
@@ -153,6 +164,11 @@ class SkydiverRig(SQLModel, table=True):
     label: str = Field(max_length=80)
     archived_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    # The rig the owner usually jumps: its current components start a new jump entry.
+    usual: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default="false"),
     )
     version: int = Field(default=1, sa_column=_version())
     created_at: datetime = Field(sa_column=_instant())

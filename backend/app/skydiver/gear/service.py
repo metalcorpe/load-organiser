@@ -76,6 +76,8 @@ class Rig:
     archived_at: datetime | None
     version: int
     fingerprint: str = ""
+    # The one rig the owner usually jumps (at most one; never an archived rig).
+    usual: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,7 +204,14 @@ class GearStore(Protocol):
         now: datetime,
         *,
         expected_version: int,
-    ) -> None: ...
+    ) -> None:
+        """Compare-and-swap; raises EditConflict if the version moved or another rig
+        was marked usual at the same time."""
+        ...
+
+    def clear_usual(self, actor: Actor, now: datetime, *, keep: uuid.UUID) -> None:
+        """Unmark every other usual rig of the owner (each one's version moves)."""
+        ...
 
     def memberships(
         self, actor: Actor, *, component_id: uuid.UUID | None = None
@@ -564,6 +573,7 @@ class GearService:
         label: str | None,
         archived: bool | None,
         expected_version: int | None,
+        usual: bool | None = None,
     ) -> Rig:
         now = self._clock()
         with self._stores() as store:
@@ -573,6 +583,16 @@ class GearService:
                 values["label"] = _label(label)
             if archived is not None and (current.archived_at is not None) != archived:
                 values["archived_at"] = now if archived else None
+                # Archived or restored, a rig is not the usual one (until marked again).
+                values["usual"] = False
+            if usual:
+                if archived or (archived is None and current.archived_at is not None):
+                    raise RuleError("rig_archived")
+                if not current.usual:
+                    store.clear_usual(actor, now, keep=rig_id)
+                    values["usual"] = True
+            elif usual is False and current.usual:
+                values["usual"] = False
             if values:
                 store.update_rig(
                     actor, rig_id, values, now, expected_version=current.version

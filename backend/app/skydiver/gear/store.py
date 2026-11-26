@@ -263,13 +263,28 @@ class SqlGearStore:
         *,
         expected_version: int,
     ) -> None:
-        result = self._s.execute(
-            self._cas(R, actor, rig_id, expected_version).values(
-                **values, version=expected_version + 1, updated_at=now
+        try:
+            result = self._s.execute(
+                self._cas(R, actor, rig_id, expected_version).values(
+                    **values, version=expected_version + 1, updated_at=now
+                )
             )
-        )
+        except IntegrityError as error:
+            # Another rig was marked usual at the same moment: the later one loses.
+            if getattr(error.orig, "sqlstate", None) != _UNIQUE_VIOLATION:
+                raise
+            raise EditConflict() from None
         if result.rowcount != 1:  # type: ignore[attr-defined]
             raise EditConflict()
+
+    def clear_usual(self, actor: Actor, now: datetime, *, keep: uuid.UUID) -> None:
+        self._s.execute(
+            update(R)
+            .where(col(R.owner_person_id) == actor.person_id)
+            .where(col(R.usual))
+            .where(col(R.id) != keep)
+            .values(usual=False, version=col(R.version) + 1, updated_at=now)
+        )
 
     # memberships -----------------------------------------------------------------------
 
@@ -421,6 +436,7 @@ def _rig_with(row: SkydiverRig) -> Rig:
         archived_at=row.archived_at,
         version=row.version,
         fingerprint=fingerprint({"label": row.label}),
+        usual=row.usual and row.archived_at is None,
     )
 
 
