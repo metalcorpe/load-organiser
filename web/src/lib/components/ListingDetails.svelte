@@ -2,7 +2,7 @@
 	import { formatDay, hostOf } from '#lib/listings.ts';
 
 	/**
-	 * Where a public listing came from, folded under "Listing details": secondary to the facts
+	 * Where a public listing came from, folded under "Source details": secondary to the facts
 	 * and actions above it. Only what is known is shown; with nothing known it renders nothing,
 	 * so there is never an empty label or a disclosure that opens onto nothing.
 	 *
@@ -26,7 +26,7 @@
 
 {#if sourceUrl || checkedOn}
 	<details class="listing-details">
-		<summary>Listing details</summary>
+		<summary>Source details</summary>
 		<dl>
 			{#if sourceUrl}
 				<dt>Source</dt>

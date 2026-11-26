@@ -39,12 +39,12 @@
 </script>
 
 <svelte:head>
-	<title>Add jump · Load Organiser</title>
+	<title>Log a jump · Load Organiser</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <p><a href="/jumps">Logbook</a></p>
-<h1>Add jump</h1>
+<h1>Log a jump</h1>
 <p class="lede">A private entry in your own logbook. Only the date, place and type are needed.</p>
 {#if !data.emailVerified}
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save jumps.</p>

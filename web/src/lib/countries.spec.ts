@@ -6,6 +6,7 @@ import {
 	COUNTRY_OPTIONS,
 	countryName,
 	coverageOptions,
+	coverageText,
 	isCountryCode
 } from './countries.ts';
 
@@ -39,5 +40,15 @@ describe('coverageOptions', () => {
 
 	it('falls back to every country when coverage is unknown', () => {
 		expect(coverageOptions(null)).toBe(COUNTRY_OPTIONS);
+	});
+
+	it('names the covered countries for the board, from the list rather than a region', () => {
+		expect(coverageText(['PT', 'ES', 'FR'])).toBe(' in France, Portugal and Spain');
+		expect(coverageText(['GR'])).toBe(' in Greece');
+		expect(coverageText(['AT', 'BE', 'CH', 'DE', 'DK', 'ES', 'FR', 'GR', 'IT'])).toBe(
+			' in 9 countries'
+		);
+		expect(coverageText([])).toBe('');
+		expect(coverageText(null)).toBe('');
 	});
 });
