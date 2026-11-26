@@ -47,6 +47,9 @@ CODE_SEND_IP = ThrottleRule("code_send_ip", 10, timedelta(hours=1))
 CODE_CHECK_PAIR = ThrottleRule("code_check_pair", 10, timedelta(minutes=15))
 CODE_CHECK_IP = ThrottleRule("code_check_ip", 50, timedelta(minutes=15))
 
+# A provider user still to delete is retried at most this often (design 3.4).
+DELETION_RETRY = timedelta(minutes=1)
+
 # How far ahead of our clock a provider's sign-in time may be (its clock may differ).
 SIGN_IN_CLOCK_SKEW = timedelta(seconds=60)
 

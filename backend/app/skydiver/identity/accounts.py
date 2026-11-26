@@ -96,6 +96,10 @@ class ProviderAccounts:
         self._admin = admin
         self._request = request or httpx.request
 
+    @property
+    def issuer(self) -> str:
+        return self._issuer
+
     def _call(
         self,
         method: str,

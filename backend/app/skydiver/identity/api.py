@@ -165,8 +165,25 @@ def _bearer(authorization: Annotated[str | None, Header()] = None) -> str:
     return ""
 
 
-def signed_in_at(request: Request) -> int | None:
-    return parse_signed_in_at(request.headers.get(SIGNED_IN_AT_HEADER))
+SignedInAt = Callable[[Request], int | None]
+
+
+def signed_in_at_resolver(proxy_key: str | None) -> SignedInAt:
+    """When the caller's provider sign-in happened, as the web server says.
+
+    With a proxy key configured (always outside local) the header counts only
+    alongside that key, as the forwarded client address does: a token sent to the
+    API by anyone else gets no sign-in time, so it is refused.
+    """
+
+    def resolve(request: Request) -> int | None:
+        if proxy_key:
+            supplied = request.headers.get(PROXY_KEY_HEADER, "")
+            if not (supplied and hmac.compare_digest(supplied, proxy_key)):
+                return None
+        return parse_signed_in_at(request.headers.get(SIGNED_IN_AT_HEADER))
+
+    return resolve
 
 
 def client_ip_resolver(proxy_key: str | None) -> Callable[[Request], str]:
@@ -190,7 +207,9 @@ def create_router(
     *,
     service: Callable[[], IdentityService],
     client_ip: Callable[[Request], str],
+    signed_in_at: SignedInAt | None = None,
 ) -> APIRouter:
+    sign_in_time = signed_in_at or signed_in_at_resolver(None)
     router = APIRouter(prefix=PREFIX, tags=["skydiver-identity"], responses=_ERRORS)  # type: ignore[arg-type]
 
     def no_store(response: Response) -> None:
@@ -244,7 +263,7 @@ def create_router(
         try:
             return _viewer(
                 service().current_viewer(
-                    secret=secret, live=False, signed_in_at=signed_in_at(request)
+                    secret=secret, live=False, signed_in_at=sign_in_time(request)
                 )
             )
         except IdentityError as error:
@@ -269,7 +288,7 @@ def create_router(
                 service().link_identity(
                     token=secret,
                     client_ip=client_ip(request),
-                    signed_in_at=signed_in_at(request),
+                    signed_in_at=sign_in_time(request),
                 )
             )
         except IdentityError as error:
@@ -300,7 +319,7 @@ def create_router(
                 password=body.password,
                 code=body.code,
                 client_ip=client_ip(request),
-                signed_in_at=signed_in_at(request),
+                signed_in_at=sign_in_time(request),
             )
         except IdentityError as error:
             return _problem(error)
@@ -321,7 +340,7 @@ def create_router(
                 password=body.password,
                 code=body.code,
                 client_ip=client_ip(request),
-                signed_in_at=signed_in_at(request),
+                signed_in_at=sign_in_time(request),
             )
         except IdentityError as error:
             return _problem(error)
@@ -345,7 +364,7 @@ def create_router(
             service().send_confirmation_code(
                 secret=secret,
                 client_ip=client_ip(request),
-                signed_in_at=signed_in_at(request),
+                signed_in_at=sign_in_time(request),
             )
         except IdentityError as error:
             return _problem(error)

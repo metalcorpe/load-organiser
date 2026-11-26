@@ -175,3 +175,30 @@ class SkydiverIdentityLink(SQLModel, table=True):
     # The verified address the link was made for (audit; the account email may change later).
     email_at_link: str = Field(max_length=255)
     linked_at: datetime = Field(sa_column=_instant())
+
+
+class SkydiverDeletionIntent(SQLModel, table=True):
+    """A provider user to delete after its account was (design section 3.4).
+
+    No foreign key: it outlives the account. Written in the deletion's transaction;
+    the provider call happens after commit and is retried until it succeeds. While a
+    row exists, that identity is refused here. Kept indefinitely (a few bytes each).
+    """
+
+    __tablename__ = "skydiver_deletion_intent"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_skydiver_deletion_intent"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    issuer: str = Field(max_length=255)
+    subject: str = Field(max_length=255)
+    created_at: datetime = Field(sa_column=_instant())
+    attempts: int = Field(default=0)
+    last_error: str | None = Field(default=None, max_length=64)
+    last_attempt_at: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
+    )
+    provider_deleted_at: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
+    )

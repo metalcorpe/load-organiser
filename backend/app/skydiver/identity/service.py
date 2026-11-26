@@ -9,8 +9,8 @@ import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Protocol
+from datetime import datetime, timedelta
+from typing import NoReturn, Protocol
 
 from app.skydiver.identity import policy
 from app.skydiver.identity.accounts import (
@@ -46,6 +46,9 @@ class PasswordHasher(Protocol):
 
 class ProviderAccounts(Protocol):
     """The provider's code, session and user calls (design section 11, account admin)."""
+
+    @property
+    def issuer(self) -> str: ...
 
     def send_code(self, email: str) -> None: ...
     def check_code(self, email: str, code: str) -> CodeCheck | None: ...
@@ -214,6 +217,20 @@ class IdentityStore(Protocol):
     def set_sessions_not_before(
         self, account_id: uuid.UUID, cutoff: datetime
     ) -> None: ...
+    def record_deletion_intent(
+        self, *, issuer: str, subject: str, now: datetime
+    ) -> None: ...
+    def deletion_intended(self, issuer: str, subject: str) -> bool: ...
+    def claim_deletion(
+        self, *, issuer: str, subject: str, now: datetime, retry_after: timedelta
+    ) -> bool:
+        """Take one provider deletion attempt unless done or tried recently (CAS)."""
+        ...
+
+    def finish_deletion(
+        self, *, issuer: str, subject: str, now: datetime, error: str | None
+    ) -> None: ...
+    def pending_deletions(self, issuer: str, limit: int) -> list[str]: ...
 
     def create_link(
         self,
@@ -333,6 +350,7 @@ class _Caller:
     """A signed-in provider identity and the account it is linked to."""
 
     account_id: uuid.UUID
+    issuer: str
     subject: str
     email: str
 
@@ -556,9 +574,59 @@ class IdentityService:
         now = self._clock()
         with self._stores() as store:
             account_id = store.find_link(verified.issuer, verified.subject)
-            if account_id is None:
-                raise NotLinked()
-            return self._linked_viewer(store, account_id, verified, now, signed_in_at)
+            if account_id is not None:
+                return self._linked_viewer(
+                    store, account_id, verified, now, signed_in_at
+                )
+            deleted = store.deletion_intended(verified.issuer, verified.subject)
+        if deleted:
+            self._refuse_deleted(verified)
+        raise NotLinked()
+
+    def _refuse_deleted(self, verified: FederatedToken) -> NoReturn:
+        """A deleted identity still valid at the provider: refuse it, and retry the
+        provider deletion (at most once a minute)."""
+        if self._accounts is not None and self._accounts.issuer == verified.issuer:
+            self._delete_provider_user(
+                self._accounts, verified.issuer, verified.subject
+            )
+        raise NotAuthenticated()
+
+    @property
+    def has_provider_accounts(self) -> bool:
+        return self._accounts is not None
+
+    def retry_provider_deletions(self, *, limit: int = 100) -> None:
+        """At start-up: retry provider users still to delete (design 3.4)."""
+        accounts = self._accounts
+        if accounts is None:
+            return
+        with self._stores() as store:
+            subjects = store.pending_deletions(accounts.issuer, limit)
+        for subject in subjects:
+            self._delete_provider_user(accounts, accounts.issuer, subject)
+
+    def _delete_provider_user(
+        self, accounts: ProviderAccounts, issuer: str, subject: str
+    ) -> None:
+        with self._stores() as store:
+            if not store.claim_deletion(
+                issuer=issuer,
+                subject=subject,
+                now=self._clock(),
+                retry_after=policy.DELETION_RETRY,
+            ):
+                return
+        error: str | None = None
+        try:
+            accounts.delete_user(subject)
+        except AccountsUnavailable:
+            error = "provider_unavailable"
+            logger.warning("Provider user deletion failed; it will be retried")
+        with self._stores() as store:
+            store.finish_deletion(
+                issuer=issuer, subject=subject, now=self._clock(), error=error
+            )
 
     def _linked_viewer(
         self,
@@ -598,6 +666,9 @@ class IdentityService:
             linked = store.find_link(verified.issuer, verified.subject)
             if linked is not None:
                 return self._linked_viewer(store, linked, verified, now, signed_in_at)
+            deleted = store.deletion_intended(verified.issuer, verified.subject)
+        if deleted:
+            self._refuse_deleted(verified)
         try:
             profile = self._federation.profile(token)
         except TokenRejected:
@@ -804,6 +875,8 @@ class IdentityService:
             account, _, _ = self._authenticated(store, secret, now)
             self._confirm_password(store, account, password, now, client_ip)
             store.revoke_sessions(now=now, reason="revoke_all", account_id=account.id)
+            # Provider sign-ins to the same account end too.
+            store.set_sessions_not_before(account.id, now)
 
     def delete_account(
         self,
@@ -826,9 +899,16 @@ class IdentityService:
             accounts = self._require_accounts()
             caller = self._federated_caller(secret, signed_in_at)
             check = self._confirm_code(accounts, caller, code, client_ip)
+            now = self._clock()
             with self._stores() as store:
+                # Same transaction: the provider user is deleted after commit, and
+                # retried until done; meanwhile this identity is refused here.
+                store.record_deletion_intent(
+                    issuer=caller.issuer, subject=caller.subject, now=now
+                )
                 store.delete_account(caller.account_id)
             _cleanup(accounts.end_session, check.session)
+            self._delete_provider_user(accounts, caller.issuer, caller.subject)
             return
         if password is None:
             raise ConfirmationFailed()
@@ -865,6 +945,7 @@ class IdentityService:
                 account_id=account.id,
                 keep=session.id,
             )
+            store.set_sessions_not_before(account.id, now)
 
     # -- recovery -----------------------------------------------------------------
 
@@ -945,6 +1026,7 @@ class IdentityService:
             store.revoke_sessions(
                 now=now, reason="password_reset", account_id=account.id
             )
+            store.set_sessions_not_before(account.id, now)
 
     # -- helpers ------------------------------------------------------------------
 
@@ -987,7 +1069,12 @@ class IdentityService:
             if account_id is None or email is None:
                 raise NotLinked()
             self._linked_viewer(store, account_id, verified, now, signed_in_at)
-        return _Caller(account_id=account_id, subject=verified.subject, email=email)
+        return _Caller(
+            account_id=account_id,
+            issuer=verified.issuer,
+            subject=verified.subject,
+            email=email,
+        )
 
     def _confirm_code(
         self,

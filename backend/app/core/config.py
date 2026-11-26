@@ -133,6 +133,12 @@ class Settings(BaseSettings):
     SKYDIVER_AUTH_CLIENT_SECRET: str | None = None
     # The API the tokens are for (OAuth resource), e.g. https://load-organiser.fastapicloud.dev.
     SKYDIVER_AUTH_RESOURCE: str | None = None
+    # Deleting an account also deletes its provider user through Neon's management API
+    # (design 3.4). Held by the API only; without all three, deletions stay pending.
+    SKYDIVER_AUTH_ADMIN_URL: str = "https://console.neon.tech/api/v2"
+    SKYDIVER_AUTH_ADMIN_KEY: str | None = None
+    SKYDIVER_AUTH_PROJECT_ID: str | None = None
+    SKYDIVER_AUTH_BRANCH_ID: str | None = None
 
     @model_validator(mode="after")
     def _required_proxy_key_is_set(self) -> Self:
@@ -159,12 +165,8 @@ class Settings(BaseSettings):
             )
         return self
 
-    @model_validator(mode="after")
-    def _auth_issuer_is_https(self) -> Self:
+    def _provider_url(self, name: str, raw: str) -> str:
         # https, or the local test identity provider on a loopback address (design 11).
-        raw = self.SKYDIVER_AUTH_ISSUER
-        if not raw:
-            return self
         url = urlsplit(raw.strip())
         loopback = url.hostname in ("127.0.0.1", "localhost", "::1")
         local_test = url.scheme == "http" and loopback and self.ENVIRONMENT == "local"
@@ -177,10 +179,20 @@ class Settings(BaseSettings):
             or url.password
         ):
             raise ValueError(
-                "SKYDIVER_AUTH_ISSUER must be a plain https URL "
+                f"{name} must be a plain https URL "
                 "(http only for a loopback test provider when ENVIRONMENT=local)"
             )
-        self.SKYDIVER_AUTH_ISSUER = raw.strip().rstrip("/")
+        return raw.strip().rstrip("/")
+
+    @model_validator(mode="after")
+    def _auth_issuer_is_https(self) -> Self:
+        if self.SKYDIVER_AUTH_ISSUER:
+            self.SKYDIVER_AUTH_ISSUER = self._provider_url(
+                "SKYDIVER_AUTH_ISSUER", self.SKYDIVER_AUTH_ISSUER
+            )
+        self.SKYDIVER_AUTH_ADMIN_URL = self._provider_url(
+            "SKYDIVER_AUTH_ADMIN_URL", self.SKYDIVER_AUTH_ADMIN_URL
+        )
         return self
 
     @model_validator(mode="after")

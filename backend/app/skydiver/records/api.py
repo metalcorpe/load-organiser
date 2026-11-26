@@ -27,7 +27,6 @@ from pydantic import BaseModel, Field
 from app.skydiver.access.http import AccessDependencies, bearer_secret
 from app.skydiver.access.policy import Actor
 from app.skydiver.directory.policy import DirectoryRuleError
-from app.skydiver.identity.api import signed_in_at
 from app.skydiver.identity.policy import ThrottleRule
 from app.skydiver.identity.service import (
     CodeRejected,
@@ -327,7 +326,7 @@ def create_router(
         password = request.headers.get(PASSWORD_HEADER) or None
         code = request.headers.get(CODE_HEADER) or None
         ip = client_ip(request)
-        started = signed_in_at(request)
+        started = access.signed_in_at(request)
         try:
             raw = await _raw(request)
             await run_in_threadpool(

@@ -39,9 +39,14 @@ const signedIn = new Map<string, number>();
  */
 export function bearerHeaders(bearer: string): Record<string, string> {
 	const at = signedIn.get(bearer);
+	// The API trusts the sign-in time only alongside the web server's proxy key.
 	return at === undefined
 		? { authorization: `Bearer ${bearer}` }
-		: { authorization: `Bearer ${bearer}`, 'x-organiser-signed-in-at': String(at) };
+		: {
+				authorization: `Bearer ${bearer}`,
+				'x-organiser-signed-in-at': String(at),
+				'x-organiser-proxy-key': proxyKey()
+			};
 }
 
 async function post(path: string, body: unknown, bearer?: string): Promise<Response> {

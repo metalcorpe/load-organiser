@@ -17,7 +17,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.skydiver.access.policy import Actor, Role, actor_roles
-from app.skydiver.identity.api import signed_in_at
+from app.skydiver.identity.api import SignedInAt, signed_in_at_resolver
 from app.skydiver.identity.service import (
     IdentityService,
     NotAuthenticated,
@@ -49,7 +49,15 @@ def _denied(code: str, status_code: int) -> HTTPException:
 class AccessDependencies:
     """Dependencies bound to one identity service (built at the composition root)."""
 
-    def __init__(self, service: Callable[[], IdentityService]) -> None:
+    def __init__(
+        self,
+        service: Callable[[], IdentityService],
+        signed_in_at: SignedInAt | None = None,
+    ) -> None:
+        # Tests construct this without a proxy key; main.py passes the configured one.
+        sign_in_time = signed_in_at or signed_in_at_resolver(None)
+        self.signed_in_at = sign_in_time
+
         def actor(
             request: Request, secret: Annotated[str, Depends(bearer_secret)]
         ) -> Actor:
@@ -57,7 +65,7 @@ class AccessDependencies:
                 viewer = service().current_viewer(
                     secret=secret,
                     live=request.method not in _READ_METHODS,
-                    signed_in_at=signed_in_at(request),
+                    signed_in_at=sign_in_time(request),
                 )
             except NotAuthenticated:
                 raise _denied(

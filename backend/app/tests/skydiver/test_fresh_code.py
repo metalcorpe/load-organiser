@@ -6,7 +6,7 @@ account calls (codes, sessions) are fakes.
 
 import random
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -24,7 +24,12 @@ from app.skydiver.identity.accounts import (
     CodeCheck,
     ProviderSession,
 )
-from app.skydiver.identity.api import PREFIX, SIGNED_IN_AT_HEADER, create_router
+from app.skydiver.identity.api import (
+    PREFIX,
+    SIGNED_IN_AT_HEADER,
+    create_router,
+    signed_in_at_resolver,
+)
 from app.skydiver.identity.federation import (
     FederatedProfile,
     FederatedToken,
@@ -32,6 +37,7 @@ from app.skydiver.identity.federation import (
 )
 from app.skydiver.identity.service import IdentityConfig, IdentityService
 from app.skydiver.identity.store import sql_store_factory
+from app.skydiver.identity.tables import SkydiverDeletionIntent
 
 ISSUER = "https://auth.example.test/neondb/auth"
 
@@ -73,6 +79,9 @@ class FakeAccounts:
     ended: list[ProviderSession] = field(default_factory=list)
     down: bool = False
     cleanup_fails: bool = False
+    deleted: list[str] = field(default_factory=list)
+    delete_fails: bool = False
+    issuer: str = ISSUER
 
     def send_code(self, email: str) -> None:
         if self.down:
@@ -99,8 +108,10 @@ class FakeAccounts:
             raise AccountsUnavailable()
         self.ended.append(session)
 
-    def delete_user(self, subject: str) -> None:  # noqa: ARG002
-        return None
+    def delete_user(self, subject: str) -> None:
+        if self.delete_fails:
+            raise AccountsUnavailable()
+        self.deleted.append(subject)
 
 
 def _now() -> int:
@@ -162,6 +173,7 @@ class Harness:
     client: TestClient
     provider: FakeProvider
     accounts: FakeAccounts
+    service: Callable[[], IdentityService]
 
     def person(self) -> Person:
         subject = str(uuid.uuid4())
@@ -180,7 +192,20 @@ class Harness:
 def harness() -> Iterator[Harness]:
     provider = FakeProvider()
     accounts = FakeAccounts()
+    service = _services(provider, accounts)
 
+    def test_ip(request: Request) -> str:
+        return request.headers["x-test-ip"]
+
+    app = FastAPI()
+    app.include_router(create_router(service=service, client_ip=test_ip))
+    with TestClient(app) as client:
+        yield Harness(client, provider, accounts, service)
+
+
+def _services(
+    provider: FakeProvider, accounts: FakeAccounts
+) -> Callable[[], IdentityService]:
     def service() -> IdentityService:
         return IdentityService(
             stores=sql_store_factory(engine),
@@ -196,13 +221,7 @@ def harness() -> Iterator[Harness]:
             accounts=accounts,
         )
 
-    def test_ip(request: Request) -> str:
-        return request.headers["x-test-ip"]
-
-    app = FastAPI()
-    app.include_router(create_router(service=service, client_ip=test_ip))
-    with TestClient(app) as client:
-        yield Harness(client, provider, accounts)
+    return service
 
 
 # ----------------------------------------------------------------- sign-in time
@@ -398,3 +417,158 @@ def test_neither_password_nor_code_is_422(harness: Harness) -> None:
     )
     assert response.status_code == 422
     assert _accounts_with(person.email) == 1
+
+
+# ------------------------------------------------- deleting the provider's user
+
+
+def _intent(subject: str) -> SkydiverDeletionIntent | None:
+    with Session(engine) as session:
+        return session.execute(
+            select(SkydiverDeletionIntent).where(
+                col(SkydiverDeletionIntent.issuer) == ISSUER,
+                col(SkydiverDeletionIntent.subject) == subject,
+            )
+        ).scalar_one_or_none()
+
+
+def _last_attempt_minutes_ago(subject: str, minutes: int) -> None:
+    with Session(engine) as session:
+        intent = session.execute(
+            select(SkydiverDeletionIntent).where(
+                col(SkydiverDeletionIntent.subject) == subject
+            )
+        ).scalar_one()
+        intent.last_attempt_at = datetime.now(UTC) - timedelta(minutes=minutes)
+        session.add(intent)
+        session.commit()
+
+
+def _delete(person: Person) -> None:
+    person.ask_code()
+    assert person.delete(person.code()) == 204
+
+
+def test_deletion_deletes_the_user_at_the_provider(harness: Harness) -> None:
+    person = harness.person()
+    _delete(person)
+    assert harness.accounts.deleted == [person.subject]
+    intent = _intent(person.subject)
+    assert intent is not None
+    assert intent.provider_deleted_at is not None
+    assert intent.attempts == 1
+
+
+def test_a_failed_provider_deletion_is_recorded_and_retried(harness: Harness) -> None:
+    person = harness.person()
+    harness.accounts.delete_fails = True
+    _delete(person)  # our data is gone whatever the provider says
+    assert _accounts_with(person.email) == 0
+    intent = _intent(person.subject)
+    assert intent is not None
+    assert (intent.attempts, intent.provider_deleted_at) == (1, None)
+    assert intent.last_error == "provider_unavailable"
+    # The provider is back. Its token for that user still works there, but here it is
+    # refused, and presenting it retries the deletion at most once a minute.
+    harness.accounts.delete_fails = False
+    assert person.session() == 401
+    assert harness.accounts.deleted == []
+    _last_attempt_minutes_ago(person.subject, 2)
+    assert person.session() == 401
+    assert harness.accounts.deleted == [person.subject]
+    intent = _intent(person.subject)
+    assert intent is not None and intent.provider_deleted_at is not None
+
+
+def test_pending_deletions_are_retried_at_start_up(harness: Harness) -> None:
+    people = [harness.person() for _ in range(2)]
+    harness.accounts.delete_fails = True
+    for person in people:
+        _delete(person)
+        _last_attempt_minutes_ago(person.subject, 2)
+    harness.accounts.delete_fails = False
+    harness.service().retry_provider_deletions()
+    assert {p.subject for p in people} <= set(harness.accounts.deleted)
+
+
+def test_a_deleted_identity_cannot_sign_in_again(harness: Harness) -> None:
+    person = harness.person()
+    harness.accounts.delete_fails = True
+    _delete(person)
+    relink = harness.client.post(f"{PREFIX}/provider-session", headers=person.headers())
+    assert relink.status_code == 401
+    assert _accounts_with(person.email) == 0
+
+
+# ------------------------------------------- who may say when a sign-in happened
+
+
+def test_the_sign_in_time_counts_only_from_the_web_server() -> None:
+    """With a proxy key configured, the time is trusted only alongside that key: a
+    stolen token sent straight to the API cannot claim a later sign-in."""
+    provider = FakeProvider()
+    accounts = FakeAccounts()
+    key = "k" * 32
+    app = FastAPI()
+    app.include_router(
+        create_router(
+            service=_services(provider, accounts),
+            client_ip=lambda request: "10.1.2.3",  # noqa: ARG005
+            signed_in_at=signed_in_at_resolver(key),
+        )
+    )
+    with TestClient(app) as client:
+        harness = Harness(client, provider, accounts, _services(provider, accounts))
+        subject = str(uuid.uuid4())
+        email = f"jumper-{uuid.uuid4().hex[:12]}@example.com"
+        token = provider.issue(subject, email)
+        headers = {
+            "authorization": f"Bearer {token}",
+            SIGNED_IN_AT_HEADER: str(_now()),
+        }
+        assert (
+            client.post(f"{PREFIX}/provider-session", headers=headers).status_code
+            == 401
+        )
+        web = {**headers, "x-organiser-proxy-key": key}
+        assert client.post(f"{PREFIX}/provider-session", headers=web).status_code == 200
+        assert client.get(f"{PREFIX}/session", headers=headers).status_code == 401
+        wrong = {**headers, "x-organiser-proxy-key": "x" * 32}
+        assert client.get(f"{PREFIX}/session", headers=wrong).status_code == 401
+        assert client.get(f"{PREFIX}/session", headers=web).status_code == 200
+        assert harness.accounts.sent == []
+
+
+# ------------------------------- password sign-out also ends provider sign-ins
+
+
+def _give_password(person: Person, password: str) -> None:
+    with Session(engine) as session:
+        user = session.execute(
+            select(User).where(col(User.email) == person.email)
+        ).scalar_one()
+        user.hashed_password = AppPasswordHasher().hash(password)
+        session.add(user)
+        session.commit()
+
+
+def test_password_sign_out_everywhere_also_ends_provider_sign_ins(
+    harness: Harness,
+) -> None:
+    person = harness.person()
+    password = "a long enough passphrase"
+    _give_password(person, password)
+    legacy = harness.client.post(
+        f"{PREFIX}/sessions",
+        json={"email": person.email, "password": password},
+        headers={"x-test-ip": person.ip},
+    )
+    assert legacy.status_code == 201
+    secret = legacy.json()["session_secret"]
+    revoked = harness.client.post(
+        f"{PREFIX}/sessions/revoke-all",
+        json={"password": password},
+        headers={"authorization": f"Bearer {secret}", "x-test-ip": person.ip},
+    )
+    assert revoked.status_code == 204
+    assert person.session() == 401

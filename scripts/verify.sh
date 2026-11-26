@@ -191,6 +191,8 @@ export SKYDIVER_WEB_ORIGIN=https://127.0.0.1:$((port_base + 2)) SKYDIVER_WEB_PRO
 export SKYDIVER_MAIL_OUTBOX_DIR=$outbox
 export SKYDIVER_AUTH_ISSUER=http://127.0.0.1:$idp_port SKYDIVER_AUTH_CLIENT_ID=e2e-web-client
 export SKYDIVER_AUTH_CLIENT_SECRET=$idp_secret SKYDIVER_AUTH_RESOURCE=http://127.0.0.1:$api_port
+export SKYDIVER_AUTH_ADMIN_URL=http://127.0.0.1:$idp_port/api/v2 SKYDIVER_AUTH_ADMIN_KEY=$idp_test_key
+export SKYDIVER_AUTH_PROJECT_ID=e2e SKYDIVER_AUTH_BRANCH_ID=e2e
 EOF
   # The local stand-in for Neon (design section 11); sign-in codes go to the same outbox.
   (cd "$SCRATCH/empty" && exec env -i PATH="$PATH" HOME="$HOME" IDP_PORT="$idp_port" \

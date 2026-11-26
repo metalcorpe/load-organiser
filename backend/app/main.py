@@ -1,4 +1,5 @@
 import logging
+import threading
 from pathlib import Path
 
 import sentry_sdk
@@ -27,7 +28,8 @@ from app.skydiver.health import utc_now
 from app.skydiver.history.api import create_router as create_history_router
 from app.skydiver.history.service import HistoryService
 from app.skydiver.history.store import sql_history_store_factory
-from app.skydiver.identity.api import client_ip_resolver
+from app.skydiver.identity.accounts import AdminConfig, ProviderAccounts
+from app.skydiver.identity.api import client_ip_resolver, signed_in_at_resolver
 from app.skydiver.identity.api import create_router as create_identity_router
 from app.skydiver.identity.federation import IntrospectionVerifier, ProviderConfig
 from app.skydiver.identity.mail import FileOutboxMailer, SmtpMailer
@@ -106,8 +108,34 @@ def _federation() -> IntrospectionVerifier | None:
     )
 
 
+def _provider_accounts() -> ProviderAccounts | None:
+    """The provider's code, session and user calls; only with sign-in configured."""
+    issuer = settings.SKYDIVER_AUTH_ISSUER
+    if not issuer or _federation() is None:
+        return None
+    key = settings.SKYDIVER_AUTH_ADMIN_KEY
+    project = settings.SKYDIVER_AUTH_PROJECT_ID
+    branch = settings.SKYDIVER_AUTH_BRANCH_ID
+    admin = (
+        AdminConfig(
+            base_url=settings.SKYDIVER_AUTH_ADMIN_URL,
+            api_key=key,
+            project_id=project,
+            branch_id=branch,
+        )
+        if key and project and branch
+        else None
+    )
+    return ProviderAccounts(
+        issuer=issuer.rstrip("/"),
+        origin=settings.SKYDIVER_WEB_ORIGIN.rstrip("/"),
+        admin=admin,
+    )
+
+
 identity_service = IdentityService(
     federation=_federation(),
+    accounts=_provider_accounts(),
     stores=sql_store_factory(engine),
     hasher=AppPasswordHasher(),
     mailer=_identity_mailer(),
@@ -186,6 +214,8 @@ def create_app(*, include_legacy: bool) -> FastAPI:
     refuse outside ENVIRONMENT=local, or from tests of the legacy prototype (#146).
     """
     local = settings.ENVIRONMENT == "local"
+    signed_in_at = signed_in_at_resolver(settings.SKYDIVER_WEB_PROXY_KEY)
+    access = AccessDependencies(lambda: identity_service, signed_in_at=signed_in_at)
     application = FastAPI(
         title=settings.PROJECT_NAME,
         generate_unique_id_function=custom_generate_unique_id,
@@ -199,24 +229,25 @@ def create_app(*, include_legacy: bool) -> FastAPI:
         create_identity_router(
             service=lambda: identity_service,
             client_ip=client_ip_resolver(settings.SKYDIVER_WEB_PROXY_KEY),
+            signed_in_at=signed_in_at,
         )
     )
     application.include_router(
         create_directory_router(
             service=lambda: directory_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_opportunity_router(
             service=lambda: opportunity_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_gear_router(
             service=lambda: gear_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     # Before the logbook: `/jumps/imports` must not be read as `/jumps/{jump_id}`.
@@ -224,53 +255,53 @@ def create_app(*, include_legacy: bool) -> FastAPI:
         create_import_router(
             service=lambda: import_service,
             identity=lambda: identity_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_logbook_router(
             service=lambda: logbook_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_history_router(
             service=lambda: history_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_records_router(
             service=lambda: records_service,
             identity=lambda: identity_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
             client_ip=client_ip_resolver(settings.SKYDIVER_WEB_PROXY_KEY),
         )
     )
     application.include_router(
         create_moderation_router(
             service=lambda: submission_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_social_router(
             service=lambda: social_service,
             identity=lambda: identity_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_posts_router(
             service=lambda: post_service,
             identity=lambda: identity_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     application.include_router(
         create_saves_router(
             service=lambda: saves_service,
-            access=AccessDependencies(lambda: identity_service),
+            access=access,
         )
     )
     if settings.SKYDIVER_REQUIRE_PROXY_KEY and settings.SKYDIVER_WEB_PROXY_KEY:
@@ -292,6 +323,13 @@ def create_app(*, include_legacy: bool) -> FastAPI:
     return application
 
 
+def _retry_provider_deletions() -> None:
+    try:
+        identity_service.retry_provider_deletions()
+    except Exception:  # never block start-up; requests presenting the subject retry too
+        logging.getLogger(__name__).warning("Pending provider deletions not retried")
+
+
 if settings.SKYDIVER_MIGRATE_ON_START:
     # Hosted deploys only; see app/skydiver/migrate.py. Runs once per process start.
     from app.skydiver.migrate import migrate
@@ -308,5 +346,11 @@ if settings.SKYDIVER_BOOTSTRAP_REVIEWER:
         _engine, email=str(settings.SKYDIVER_BOOTSTRAP_REVIEWER)
     )
     logging.getLogger(__name__).info("Reviewer bootstrap: %s", _granted)
+
+if identity_service.has_provider_accounts:
+    # Provider users still to delete (design 3.4), off the start-up path.
+    threading.Thread(
+        target=_retry_provider_deletions, name="provider-deletions", daemon=True
+    ).start()
 
 app = create_app(include_legacy=settings.LEGACY_API_ENABLED)
