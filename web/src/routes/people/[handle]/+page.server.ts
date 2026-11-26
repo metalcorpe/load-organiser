@@ -20,19 +20,28 @@ function secretFor(event: Pick<RequestEvent, 'locals' | 'url' | 'cookies'>): str
 	return secret;
 }
 
+const INVITE = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** The code of an invite link (`?invite=`), when the address carries a well-formed one. */
+function inviteOf(url: URL): string | undefined {
+	const code = url.searchParams.get('invite') ?? '';
+	return INVITE.test(code) ? code : undefined;
+}
+
 export const load: PageServerLoad = async (event) => {
 	const handle = event.params.handle.toLowerCase();
 	if (!isHandle(handle)) error(404, 'This profile is not available.');
 	if (handle !== event.params.handle) redirect(301, `/people/${handle}${event.url.search}`);
 	const api = createRequestApi();
 	const bearer = optionalSecret(event);
+	const invite = inviteOf(event.url);
 	const before = event.url.searchParams.get('before') ?? '';
 	const [person, posts, own] = await Promise.all([
-		call<ProfileViewOut>(api, 'getPerson', { bearer, handle }),
+		call<ProfileViewOut>(api, 'getPerson', { bearer, handle, query: { invite } }),
 		call<PostPageOut>(api, 'listPersonPosts', {
 			bearer,
 			handle,
-			query: { before: isUuid(before) ? before : undefined }
+			query: { before: isUuid(before) ? before : undefined, invite }
 		}),
 		// Following needs your own profile: say so before the button, not after it.
 		bearer
@@ -40,12 +49,26 @@ export const load: PageServerLoad = async (event) => {
 			: Promise.resolve(null)
 	]);
 	if (!person.ok) {
-		// One answer for missing, hidden, blocked and not discoverable.
+		// An invite link opened signed out: the profile may be open to signed-in people with
+		// the link. Ask to sign in without saying whether it exists (the same page for any).
+		if (person.reason === 'not_found' && invite && !event.locals.viewer) {
+			return {
+				person: null,
+				invite,
+				posts: null,
+				older: false,
+				signedIn: false,
+				hasProfile: false,
+				emailVerified: false
+			};
+		}
+		// One answer for missing, hidden, blocked and not open to this viewer.
 		if (person.reason === 'not_found') error(404, 'This profile is not available.');
 		error(503, 'Profiles are unavailable right now. Try again later.');
 	}
 	return {
 		person: person.value,
+		invite: invite ?? null,
 		// Each post is checked again by the API; a failure only hides the list.
 		posts: posts.ok ? posts.value : null,
 		older: isUuid(before),
@@ -64,7 +87,9 @@ async function act(
 	const secret = secretFor(event);
 	const result = await call(createRequestApi(), operation, {
 		bearer: secret,
-		handle: event.params.handle
+		handle: event.params.handle,
+		// The forms post to an address that keeps the invite code (see the page).
+		query: operation === 'unfollowPerson' ? undefined : { invite: inviteOf(event.url) }
 	});
 	if (!result.ok) return fail(failStatus(result), { form, error: result.reason });
 	return { form, done: true };
@@ -93,6 +118,7 @@ export const actions: Actions = {
 		const result = await call(createRequestApi(), 'reportPerson', {
 			bearer: secret,
 			handle: event.params.handle,
+			query: { invite: inviteOf(event.url) },
 			body: { reason, note: note || null }
 		});
 		if (!result.ok) return fail(failStatus(result), { form: 'report', error: result.reason });

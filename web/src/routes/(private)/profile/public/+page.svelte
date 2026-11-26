@@ -2,7 +2,7 @@
 	import TextArea from '#lib/components/TextArea.svelte';
 	import { page } from '$app/state';
 	import { countryName } from '#lib/countries.ts';
-	import { DISCIPLINES, disciplineLabel, socialMessage } from '#lib/social.ts';
+	import { DISCIPLINES, VISIBILITY, disciplineLabel, socialMessage, visibilityOf } from '#lib/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -14,7 +14,7 @@
 	const chosen = $derived(
 		new Set(echoed ? (echoed.disciplines ?? '').split(',').filter(Boolean) : (own?.disciplines ?? []))
 	);
-	const discoverable = $derived(echoed ? echoed.discoverable === 'on' : (own?.discoverable ?? false));
+	const level = $derived(echoed?.visibility ?? visibilityOf(own));
 	const home = $derived(echoed ? (echoed.home ?? '') : (own?.home_venue?.id ?? ''));
 	// A refused edit keeps the version it was based on (a stale tab conflicts again).
 	const based = $derived(
@@ -107,14 +107,21 @@
 			{/each}
 			{#if data.venues && data.venues.length === 0}<p class="hint">No listed dropzone matches.</p>{/if}
 		</fieldset>
-		<label class="choice">
-			<input type="checkbox" name="discoverable" checked={discoverable} />
-			Let people find my profile (search and public link)
-		</label>
-		<p class="hint">
-			Off: only people you have approved as followers can see your profile. You can change this at
-			any time.
-		</p>
+		<fieldset class="field">
+			<legend>Who can see your profile</legend>
+			{#each VISIBILITY as option (option.value)}
+				<label class="choice">
+					<input type="radio" name="visibility" value={option.value} checked={level === option.value} aria-describedby="visibility-{option.value}" />
+					{option.label}
+				</label>
+				<p class="hint level" id="visibility-{option.value}">{option.hint}</p>
+			{/each}
+			<p class="hint">
+				Approved followers always see it. You can change this at any time{own
+					? '; your invite link is on the People page'
+					: ''}.
+			</p>
+		</fieldset>
 		<div class="form-actions">
 			<button class="button" type="submit" disabled={!data.emailVerified}>
 				{own ? 'Save profile' : 'Create profile'}
@@ -123,3 +130,9 @@
 		{#if !data.emailVerified}<p class="hint">Confirm your email address first.</p>{/if}
 	</form>
 {/if}
+
+<style>
+	.level {
+		margin: -0.25rem 0 0.5rem 1.65rem;
+	}
+</style>

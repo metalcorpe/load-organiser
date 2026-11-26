@@ -324,6 +324,7 @@ export const OPERATIONS = {
 	undoJumpImport: { method: 'POST', path: `${BETA}/jumps/imports/{id}/undo`, timeoutMs: 30_000 },
 	getOwnProfile: { method: 'GET', path: `${BETA}/me/profile` },
 	saveOwnProfile: { method: 'PUT', path: `${BETA}/me/profile` },
+	renewInviteLink: { method: 'POST', path: `${BETA}/me/profile/invite` },
 	listFollowRequests: { method: 'GET', path: `${BETA}/me/people/requests`, maxBodyBytes: 512 * 1024 },
 	listFollowers: { method: 'GET', path: `${BETA}/me/people/followers`, maxBodyBytes: 512 * 1024 },
 	listFollowing: { method: 'GET', path: `${BETA}/me/people/following`, maxBodyBytes: 512 * 1024 },
@@ -331,19 +332,20 @@ export const OPERATIONS = {
 	listRequested: { method: 'GET', path: `${BETA}/me/people/requested`, maxBodyBytes: 512 * 1024 },
 	listBlocked: { method: 'GET', path: `${BETA}/me/people/blocked`, maxBodyBytes: 512 * 1024 },
 	searchPeople: { method: 'GET', path: `${BETA}/people`, query: ['q'] },
-	getPerson: { method: 'GET', path: `${BETA}/people/{handle}` },
-	followPerson: { method: 'PUT', path: `${BETA}/people/{handle}/follow` },
+	// `invite`: the code of an invite link, for a profile open to people with the link.
+	getPerson: { method: 'GET', path: `${BETA}/people/{handle}`, query: ['invite'] },
+	followPerson: { method: 'PUT', path: `${BETA}/people/{handle}/follow`, query: ['invite'] },
 	unfollowPerson: { method: 'DELETE', path: `${BETA}/people/{handle}/follow` },
 	approveFollower: { method: 'POST', path: `${BETA}/me/people/requests/{handle}/approve` },
 	rejectFollower: { method: 'DELETE', path: `${BETA}/me/people/requests/{handle}` },
 	removeFollower: { method: 'DELETE', path: `${BETA}/me/people/followers/{handle}` },
-	blockPerson: { method: 'PUT', path: `${BETA}/people/{handle}/block` },
+	blockPerson: { method: 'PUT', path: `${BETA}/people/{handle}/block`, query: ['invite'] },
 	unblockPerson: { method: 'DELETE', path: `${BETA}/people/{handle}/block` },
-	reportPerson: { method: 'POST', path: `${BETA}/people/{handle}/reports` },
+	reportPerson: { method: 'POST', path: `${BETA}/people/{handle}/reports`, query: ['invite'] },
 	listSocialReports: {
 		method: 'GET',
 		path: `${BETA}/social/reports`,
-		query: ['status'],
+		query: ['status', 'cursor', 'limit'],
 		maxBodyBytes: 1024 * 1024
 	},
 	decideSocialReport: { method: 'POST', path: `${BETA}/social/reports/{id}/decision` },
@@ -358,7 +360,7 @@ export const OPERATIONS = {
 	listPersonPosts: {
 		method: 'GET',
 		path: `${BETA}/people/{handle}/posts`,
-		query: ['before'],
+		query: ['before', 'invite'],
 		maxBodyBytes: 512 * 1024
 	},
 	reportPost: { method: 'POST', path: `${BETA}/posts/{id}/reports` },

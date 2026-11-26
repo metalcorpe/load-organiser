@@ -80,6 +80,12 @@ export const actions: Actions = {
 		if ('done' in outcome) redirect(303, '/people?blocked=1');
 		return outcome;
 	},
+	renew: async (event) => {
+		const secret = secretFor(event);
+		const result = await call(createRequestApi(), 'renewInviteLink', { bearer: secret });
+		if (!result.ok) return fail(failStatus(result), { form: 'renew', error: result.reason });
+		redirect(303, '/people?renewed=1');
+	},
 	approve: act('requests', 'approveFollower'),
 	reject: act('requests', 'rejectFollower'),
 	remove: act('followers', 'removeFollower'),

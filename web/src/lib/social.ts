@@ -16,6 +16,48 @@ export const DISCIPLINES = [
 
 export const disciplineLabel = (value: string) => JUMP_TYPE_LABEL[value] ?? value;
 
+export type Visibility = 'public' | 'link' | 'private';
+
+/** Who can open a profile, widest first. The link level is the default for a new one. */
+export const VISIBILITY: readonly { value: Visibility; label: string; hint: string }[] = [
+	{
+		value: 'public',
+		label: 'Anyone can find me',
+		hint: 'In search and on the public web, also for people who are not signed in. Needed for public posts.'
+	},
+	{
+		value: 'link',
+		label: 'People with my link can ask to follow',
+		hint: 'Not in search and not on the public web. Signed-in people you send your invite link to can open your profile and ask to follow; you approve each one.'
+	},
+	{
+		value: 'private',
+		label: 'Only approved followers',
+		hint: 'No one else can open your profile, not even with your link.'
+	}
+];
+
+const LEVELS: readonly string[] = VISIBILITY.map((v) => v.value);
+
+export function visibilityOf(profile: { visibility: string } | null | undefined): Visibility {
+	const value = profile?.visibility;
+	return value && LEVELS.includes(value) ? (value as Visibility) : 'link';
+}
+
+export function visibilitySummary(value: Visibility): string {
+	return value === 'public'
+		? 'anyone can find you'
+		: value === 'link'
+			? 'people with your link can ask to follow'
+			: 'only approved followers see it';
+}
+
+/** The invite link; without a code (an older profile) the plain profile address. */
+export function inviteUrl(origin: string, handle: string, code: string | null): string {
+	const base = `${origin}/people/${handle}`;
+	return code ? `${base}?invite=${encodeURIComponent(code)}` : base;
+}
+
 export const REPORT_REASONS: Record<string, string> = {
 	impersonation: 'Pretends to be someone else',
 	harassment: 'Harassment or threats',
@@ -64,6 +106,7 @@ export const SOCIAL_MESSAGES: Record<string, string> = {
 	email_unverified: 'Confirm your email address first.',
 	too_many_attempts: 'Too many attempts. Wait a while and try again.',
 	decision_invalid: 'That decision does not apply to this report.',
+	visibility_invalid: 'Choose who can see your profile.',
 	invalid_input: 'Check the details you entered.',
 	uncertain:
 		'Not confirmed: the service did not answer in time. Reload to see whether it was applied.',

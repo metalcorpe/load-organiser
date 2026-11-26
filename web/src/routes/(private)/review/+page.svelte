@@ -25,7 +25,9 @@
 </p>
 <nav class="queues" aria-label="Review queues">
 	<a href="/review/submissions">Submissions</a>
-	<a href="/review/social">Profile reports</a>
+	<a href="/review/social"
+		>Reports{data.openReports === null ? '' : ` (${data.openReports} open)`}</a
+	>
 </nav>
 
 <form method="GET" class="form search" role="search">
@@ -58,6 +60,15 @@
 			</ul>
 		{/if}
 	{/each}
+{/if}
+
+<h2>Open reports</h2>
+{#if data.openReports === null}
+	{@render failed('unavailable')}
+{:else if data.openReports === 0}
+	<p>None waiting.</p>
+{:else}
+	<p><a href="/review/social">{data.openReports} waiting</a> (profiles and shared jumps, oldest first)</p>
 {/if}
 
 <h2>Open submissions</h2>

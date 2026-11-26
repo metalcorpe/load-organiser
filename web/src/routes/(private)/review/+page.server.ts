@@ -1,4 +1,5 @@
 import type {
+	ReportPageOut,
 	ReviewOpportunityPageOut,
 	ReviewProviderPageOut,
 	ReviewSubmissionPageOut,
@@ -27,7 +28,7 @@ export const load: PageServerLoad = async (event) => {
 		bearer: secret,
 		query: { limit: '50', q: q || undefined, ...extra }
 	});
-	const [dueListings, dueOrganizers, dueDropzones, drafts, inReview, submissions] =
+	const [dueListings, dueOrganizers, dueDropzones, drafts, inReview, submissions, reports] =
 		await Promise.all([
 			call<ReviewOpportunityPageOut>(
 				api,
@@ -54,6 +55,13 @@ export const load: PageServerLoad = async (event) => {
 				'listReviewSubmissions',
 				{ bearer: secret, query: { status: 'open', limit: '50' } },
 				isPage
+			),
+			// Only the count: one report is the smallest page.
+			call<ReportPageOut>(
+				api,
+				'listSocialReports',
+				{ bearer: secret, query: { status: 'open', limit: '1' } },
+				isPage
 			)
 		]);
 	// With a filter, also list every match regardless of status.
@@ -79,6 +87,7 @@ export const load: PageServerLoad = async (event) => {
 		dueDropzones: section(dueDropzones),
 		drafts: section(drafts),
 		inReview: section(inReview),
-		submissions: section(submissions)
+		submissions: section(submissions),
+		openReports: reports.ok ? reports.value.open_count : null
 	};
 };
