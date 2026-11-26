@@ -268,3 +268,56 @@ def test_provider_accounts_have_no_usable_password(harness: Harness) -> None:
         headers={"x-test-ip": _ip()},
     )
     assert response.status_code == 401
+
+
+def _account_with_password(address: str, *, verified: bool) -> None:
+    hasher = AppPasswordHasher()
+    with Session(engine) as session:
+        user = User(
+            email=address,
+            hashed_password=hasher.hash("correct horse battery staple"),
+            full_name="Someone",
+        )
+        session.add(user)
+        session.commit()
+        account_id = user.id
+    store_factory = sql_store_factory(engine)
+    now = datetime.now(UTC)
+    with store_factory() as store:
+        store.lock_account(account_id, now)
+        if verified:
+            store.mark_email_verified(account_id, address, now)
+
+
+def _password_login(harness: Harness, address: str) -> int:
+    return harness.client.post(
+        f"{PREFIX}/sessions",
+        json={"email": address, "password": "correct horse battery staple"},
+        headers={"x-test-ip": _ip()},
+    ).status_code
+
+
+def test_the_verified_owner_takes_over_a_never_verified_account(
+    harness: Harness,
+) -> None:
+    """Pre-hijacking: someone registered the owner's address but never verified it."""
+    address = _address()
+    _account_with_password(address, verified=False)
+    assert _password_login(harness, address) == 201
+    squatter = harness.client.post(
+        f"{PREFIX}/sessions",
+        json={"email": address, "password": "correct horse battery staple"},
+        headers={"x-test-ip": _ip()},
+    ).json()["session_secret"]
+
+    assert harness.link(harness.provider.issue(Identity(_subject(), address)))[0] == 200
+
+    assert _password_login(harness, address) == 401
+    assert harness.session(squatter)[0] == 401
+
+
+def test_a_verified_account_links_without_losing_its_sessions(harness: Harness) -> None:
+    address = _address()
+    _account_with_password(address, verified=True)
+    assert harness.link(harness.provider.issue(Identity(_subject(), address)))[0] == 200
+    assert _password_login(harness, address) == 201

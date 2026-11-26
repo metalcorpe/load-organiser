@@ -576,6 +576,23 @@ class IdentityService:
                         continue  # another registration or the same address won; re-read
                 if not account.is_active:
                     raise NotAuthenticated()
+                # Locks the account row and creates its state row if missing.
+                existing = store.lock_account(account.id, now)
+                if existing.email_verified_at is None:
+                    # Nobody ever proved this address for the account, so whoever created
+                    # it (perhaps someone else, before the owner arrived) must not keep a
+                    # way in: the verified owner takes it over. No password, no sessions,
+                    # no pending verification or reset links.
+                    store.set_password_hash(
+                        account.id, policy.NO_PASSWORD, replaced=True
+                    )
+                    store.revoke_sessions(
+                        now=now, reason="provider_takeover", account_id=account.id
+                    )
+                    for purpose in ("verify_email", "reset_password"):
+                        store.retire_tokens(
+                            account_id=account.id, purpose=purpose, now=now
+                        )
                 if not store.create_link(
                     account_id=account.id,
                     issuer=verified.issuer,
@@ -584,8 +601,7 @@ class IdentityService:
                     now=now,
                 ):
                     continue  # linked concurrently (duplicate callback); re-read
-                # The provider verified this address (the state row exists once profiled).
-                store.profile(account.id, now)
+                # The provider verified this address.
                 store.mark_email_verified(account.id, email, now)
                 return self._linked_viewer(store, account.id, verified, now)
             raise CommitThen(RegistrationBusy())
