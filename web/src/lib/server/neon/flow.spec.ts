@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedNext, decodePending, encodePending, signedAuthorizationQuery } from './flow.ts';
+import { allowedNext, authenticatedAt, decodePending, encodePending, signedAuthorizationQuery } from './flow.ts';
 
 const NOW = 1_795_690_000;
 
@@ -72,5 +72,17 @@ describe('allowedNext', () => {
 		expect(allowedNext('https://evil.example/auth/callback', allowed)).toBeUndefined();
 		expect(allowedNext('http://localhost:5181/jumps', allowed)).toBeUndefined();
 		expect(allowedNext('javascript:alert(1)', allowed)).toBeUndefined();
+	});
+});
+
+describe('authenticatedAt', () => {
+	it('is the ID token auth_time, when the person actually authenticated', () => {
+		expect(authenticatedAt({ auth_time: NOW - 30 }, NOW)).toBe(NOW - 30);
+	});
+
+	it('refuses a missing, malformed or future auth_time', () => {
+		expect(() => authenticatedAt({}, NOW)).toThrow(/auth_time/);
+		expect(() => authenticatedAt({ auth_time: '1' }, NOW)).toThrow(/auth_time/);
+		expect(() => authenticatedAt({ auth_time: NOW + 120 }, NOW)).toThrow(/auth_time/);
 	});
 });

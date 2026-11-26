@@ -56,7 +56,7 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		access: signedIn.accessToken,
 		refresh: signedIn.refreshToken,
 		accessExpiresAt: signedIn.accessExpiresAt,
-		signedInAt: now
+		signedInAt: signedIn.authTime
 	});
 	locals.clearSiteCache = true;
 	redirect(303, safeReturnPath(pending.returnTo) ?? '/jumps');

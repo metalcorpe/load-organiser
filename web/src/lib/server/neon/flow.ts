@@ -82,3 +82,16 @@ export function allowedNext(
 	if (url.origin === new URL(allowed.issuer).origin && url.protocol === 'https:') return url.href;
 	return undefined;
 }
+
+/**
+ * When the person actually authenticated: the ID token's `auth_time` (seconds). The session's
+ * sign-in time, which sign-out everywhere compares against, so a provider session left from
+ * before that cutoff cannot complete a new sign-in that looks fresh (design 3.4, step B).
+ */
+export function authenticatedAt(claims: Record<string, unknown>, nowSeconds: number): number {
+	const value = claims.auth_time;
+	if (typeof value !== 'number' || !Number.isFinite(value) || value > nowSeconds + 60) {
+		throw new Error('the ID token has no usable auth_time');
+	}
+	return Math.floor(value);
+}

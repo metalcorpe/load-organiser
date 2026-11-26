@@ -6,7 +6,7 @@
  */
 import * as oauth from 'oauth4webapi';
 import type { NeonAuthConfig } from './config.ts';
-import { PENDING_MAX_AGE, type PendingSignIn } from './flow.ts';
+import { authenticatedAt, PENDING_MAX_AGE, type PendingSignIn } from './flow.ts';
 
 export const CALLBACK_PATH = '/auth/callback';
 export const SCOPES = 'openid email profile offline_access';
@@ -85,6 +85,8 @@ export interface SignedIn {
 	/** Seconds since the epoch. */
 	accessExpiresAt: number;
 	scope: string | undefined;
+	/** When the person authenticated (ID token `auth_time`, seconds since the epoch). */
+	authTime: number;
 }
 
 /**
@@ -137,7 +139,8 @@ export async function finishAuthorization(
 		accessToken: result.access_token,
 		refreshToken: result.refresh_token,
 		accessExpiresAt: now + (result.expires_in ?? 0),
-		scope: result.scope
+		scope: result.scope,
+		authTime: authenticatedAt(claims as Record<string, unknown>, now)
 	};
 }
 
