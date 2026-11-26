@@ -47,7 +47,7 @@ test.describe('profiles and follows', () => {
 		await expect(guestPage.getByRole('heading', { name: 'Follow Invite Sender' })).toBeVisible();
 		await expect(guestPage.getByRole('link', { name: 'Join to follow' })).toHaveAttribute(
 			'href',
-			`/register?returnTo=${encodeURIComponent(`/people/${handle}`)}`
+			`/sign-in?returnTo=${encodeURIComponent(`/people/${handle}`)}`
 		);
 		await guest.close();
 

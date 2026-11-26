@@ -102,9 +102,7 @@
 				<p>{recordsMessage('records_not_empty')}</p>
 			{:else}
 				<p>
-					Choose the same file again below and confirm with {data.provider
-						? 'a code we email you'
-						: 'your password'} to restore it.
+					Choose the same file again below and confirm with a code we email you to restore it.
 				</p>
 			{/if}
 		</Notice>
@@ -148,17 +146,12 @@
 		{#if !data.emailVerified}
 			<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to restore.</p>
 		{/if}
-		{#if data.provider}
-			<!-- The code first: asking for one reloads the page, which clears a chosen file. -->
-			<FreshConfirmation id="restore" form="restore" provider codeSent={codeSent} email={data.email} />
-		{/if}
+		<!-- The code first: asking for one reloads the page, which clears a chosen file. -->
+		<FreshConfirmation id="restore" form="restore" {codeSent} email={data.email} />
 		<div class="field">
 			<label for="restore_archive">Export file to restore</label>
 			<input id="restore_archive" name="archive" type="file" accept=".json,application/json" />
 		</div>
-		{#if !data.provider}
-			<FreshConfirmation id="restore" form="restore" provider={false} codeSent={false} email={data.email} />
-		{/if}
 		<div class="form-actions">
 			<button class="button" type="submit" disabled={!data.emailVerified}>Restore into empty records</button>
 		</div>

@@ -2,12 +2,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import DestinationList, { type DestinationGroup } from '#lib/components/DestinationList.svelte';
-	import { authMessage } from '#lib/auth-messages.ts';
 	import { LICENCE_LABEL, isLicence } from '#lib/currency.ts';
 	import { formatWeight } from '#lib/wing-loading.ts';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 	const account = $derived(data.account);
 	// The account's name, else the public profile's; without either, the email alone, once.
 	const named = $derived(account.displayName ?? (data.profile ? data.profile.displayName : null));
@@ -20,10 +19,6 @@
 			.map((part) => part[0]!.toUpperCase())
 			.join('')
 	);
-	const resendError = $derived(
-		form && form.form === 'resend' && 'error' in form ? authMessage(form.error) : undefined
-	);
-	const resent = $derived(Boolean(form && form.form === 'resend' && 'done' in form && form.done));
 
 	const n = (count: number, one: string, many: string) =>
 		`${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
@@ -157,20 +152,12 @@
 		<p class="name wrap-anywhere" data-testid={named ? undefined : 'account-email'}>{name}</p>
 		<p class="meta">
 			{#if named}<span class="wrap-anywhere" data-testid="account-email">{account.email}</span>{/if}
-			<span data-testid="email-status">{account.emailVerified ? 'Email confirmed' : 'Email not confirmed'}</span>
 		</p>
 	</div>
 	<form method="POST" action="/sign-out" class="sign-out">
 		<button class="button secondary" type="submit">Sign out</button>
 	</form>
 </section>
-
-<!-- The banner on every private page asks to confirm the address; its button lands here. -->
-{#if resent}
-	<p role="status" class="ok">We sent a new confirmation link. It expires in 30 minutes.</p>
-{:else if resendError}
-	<p class="form-error" role="alert">{resendError}</p>
-{/if}
 
 <nav aria-label="Your things and settings">
 	<DestinationList {groups} />

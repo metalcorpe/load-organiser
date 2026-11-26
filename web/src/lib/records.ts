@@ -24,7 +24,6 @@ export function describeCounts(counts: Record<string, number>): string {
 
 export const RECORDS_MESSAGES: Record<string, string> = {
 	file_required: 'Choose an export file (.json).',
-	password_required: 'Enter your password to restore.',
 	archive_too_large: 'That file is larger than the 8 MiB restore limit. Nothing was changed.',
 	archive_malformed:
 		'That file is not a Load Organiser export (it is not a JSON export of this format). Nothing was changed.',
@@ -34,7 +33,6 @@ export const RECORDS_MESSAGES: Record<string, string> = {
 		'That file does not pass the checks for a personal export, so nothing was changed. It may have been edited or damaged.',
 	records_not_empty:
 		'Restore only works into empty records, and yours already hold entries. Nothing was changed. Your existing records stay as they are and can be exported.',
-	password_confirmation_failed: 'That password is not correct. Nothing was changed.',
 	code_required: 'Ask for a code, then enter it to restore.',
 	code_confirmation_failed: 'That code is wrong, expired or already used. Ask for a new one. Nothing was changed.',
 	too_many_attempts: 'Too many attempts. Wait a while and try again.',

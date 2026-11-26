@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRIVATE_PATHS } from './support/paths.ts';
 import { UNREACHABLE_ORIGIN } from './support/origins.ts';
+import { providerToken, uniqueEmail } from './support/accounts.ts';
+import { seal } from '../src/lib/server/neon/sealed.ts';
+
+const COOKIE = '__Host-lo_auth';
 
 const API_HOST = new URL(process.env.E2E_API_ORIGIN ?? 'http://127.0.0.1:8144').host;
 
@@ -38,12 +42,6 @@ test.describe('public shell', () => {
 		const explore = page.getByRole('navigation', { name: 'Explore' });
 		await expect(explore.getByRole('link', { name: 'Events' })).toHaveAttribute('aria-current', 'page');
 		expect(errors).toEqual([]);
-	});
-
-	test('the registration page has no header Join pointing back at itself', async ({ page }) => {
-		await page.goto('/register');
-		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
-		await expect(page.getByRole('banner').getByRole('link', { name: 'Join' })).toHaveCount(0);
 	});
 
 	test('navigation fits small screens with 44px targets and no horizontal scroll', async ({ page }) => {
@@ -97,7 +95,7 @@ test.describe('real API flow (isolated FastAPI + PostgreSQL)', () => {
 	test('client navigation shows a loading state, then the result', async ({ page }) => {
 		await page.goto('/');
 		// Hydrated: a click before then is a full page load, with no client navigation to show.
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
+		await page.locator('html[data-form-guard="ready"]').waitFor();
 		let release!: () => void;
 		const gate = new Promise<void>((resolve) => (release = resolve));
 		await page.route('**/status/__data.json**', async (route) => {
@@ -159,9 +157,10 @@ test.describe('private routes deny anonymous access', () => {
 
 	test('direct navigation lands on the sign-in form', async ({ page }) => {
 		await page.goto('/records');
-		await expect(page).toHaveURL('/sign-in?returnTo=%2Frecords');
+		// Through /sign-in and the provider's authorize step to our code page.
+		await expect(page).toHaveURL(/\/sign-in\/neon\?/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await expect(page.getByText('Sign in to continue to the page you asked for.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Records' })).toHaveCount(0);
 	});
 
@@ -177,7 +176,7 @@ test.describe('private routes deny anonymous access', () => {
 
 	test('a private section opened as a guest asks to sign in', async ({ page }) => {
 		await page.goto('/jumps');
-		await expect(page).toHaveURL('/sign-in?returnTo=%2Fjumps');
+		await expect(page).toHaveURL(/\/sign-in\/neon\?/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 	});
 });
@@ -211,7 +210,15 @@ test.describe('upstream failure (API origin points at a closed port)', () => {
 	});
 
 	test('a session the API cannot confirm can still be signed out', async ({ request }) => {
-		const cookie = `__Host-organiser_session=${'a'.repeat(43)}`;
+		// A real provider session, sealed as the web server would: the API here is unreachable,
+		// so the viewer cannot be confirmed, but the provider still revokes the tokens.
+		const now = Math.floor(Date.now() / 1000);
+		const sealed = await seal(
+			{ access: await providerToken(uniqueEmail('unconfirmed')), refresh: undefined, accessExpiresAt: now + 3600, signedInAt: now },
+			COOKIE,
+			process.env.E2E_SESSION_KEY ?? ''
+		);
+		const cookie = `${COOKIE}=${sealed}`;
 		// Not bounced to /sign-in: the unconfirmed cookie is kept, so it must be clearable.
 		const form = await request.get('/sign-out', { headers: { cookie }, maxRedirects: 0 });
 		expect(form.status()).toBe(200);
@@ -227,7 +234,8 @@ test.describe('upstream failure (API origin points at a closed port)', () => {
 			maxRedirects: 0
 		});
 		expect(signOut.status()).toBe(303);
-		expect(signOut.headers()['location']).toBe('/sign-in?notice=signed-out-unconfirmed');
-		expect(signOut.headers()['set-cookie']).toMatch(/__Host-organiser_session=;.*Max-Age=0/i);
+		expect(signOut.headers()['location']).toBe('/sign-in?notice=signed-out');
+		expect(signOut.headers()['set-cookie']).toMatch(/__Host-lo_auth=;.*Max-Age=0/i);
 	});
+
 });

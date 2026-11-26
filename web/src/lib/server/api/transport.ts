@@ -53,19 +53,11 @@ const IMPORT_QUERY = [
 
 export const OPERATIONS = {
 	getHealth: { method: 'GET', path: '/api/skydiver/v1/health' },
-	register: { method: 'POST', path: `${AUTH}/registrations` },
-	createSession: { method: 'POST', path: `${AUTH}/sessions` },
 	getSession: { method: 'GET', path: `${AUTH}/session` },
 	linkProviderSession: { method: 'POST', path: `${AUTH}/provider-session` },
-	deleteSession: { method: 'DELETE', path: `${AUTH}/session` },
 	revokeAllSessions: { method: 'POST', path: `${AUTH}/sessions/revoke-all` },
 	sendConfirmationCode: { method: 'POST', path: `${AUTH}/confirmation-code` },
 	deleteAccount: { method: 'POST', path: `${AUTH}/account/deletion` },
-	changePassword: { method: 'POST', path: `${AUTH}/password` },
-	resendVerification: { method: 'POST', path: `${AUTH}/email-verification` },
-	confirmEmail: { method: 'POST', path: `${AUTH}/email-verification/confirm` },
-	requestPasswordReset: { method: 'POST', path: `${AUTH}/password-reset` },
-	resetPassword: { method: 'POST', path: `${AUTH}/password-reset/confirm` },
 	searchVenues: {
 		method: 'GET',
 		path: `${BETA}/venues`,

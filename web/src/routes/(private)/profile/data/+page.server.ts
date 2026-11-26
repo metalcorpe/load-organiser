@@ -5,7 +5,6 @@ import { call, failStatus, type Refusal } from '#lib/server/maintenance.ts';
 import { readRestoreUpload } from '#lib/server/restore-upload.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { sendConfirmationCode } from '#lib/server/identity.ts';
-import { isProviderSession } from '#lib/server/neon/session.ts';
 import { statusFor } from '#lib/auth-messages.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -30,7 +29,6 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		emailVerified: viewer.emailVerified,
 		email: viewer.email,
-		provider: isProviderSession(event.cookies),
 		records: records.ok
 			? { ok: true as const, ...records.value }
 			: { ok: false as const, reason: records.reason },
@@ -67,13 +65,12 @@ export const actions: Actions = {
 
 	restore: async (event) => {
 		const secret = secretFor(event);
-		const provider = isProviderSession(event.cookies);
-		const upload = await readRestoreUpload(event.request, { need: provider ? 'code' : 'password' });
+		const upload = await readRestoreUpload(event.request, { need: 'code' });
 		if (!upload.ok) return fail(upload.status, { form: 'restore', error: upload.error });
 		const result = await call<RestoreOut>(createRequestApi(), 'restoreRecords', {
 			bearer: secret,
 			rawBody: upload.bytes,
-			...(provider ? { confirmCode: upload.code } : { confirmPassword: upload.password }),
+			confirmCode: upload.code,
 			clientIp: event.getClientAddress()
 		});
 		if (!result.ok) {

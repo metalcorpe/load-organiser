@@ -6,19 +6,18 @@
  */
 import { error, redirect } from '@sveltejs/kit';
 import { createRequestApi } from '#lib/server/api/client.ts';
-import { linkProviderSession, signOut } from '#lib/server/identity.ts';
+import { linkProviderSession } from '#lib/server/identity.ts';
 import { safeReturnPath } from '#lib/safe-return.ts';
 import { takePending } from '#lib/server/neon/cookies.ts';
 import { finishAuthorization } from '#lib/server/neon/oidc.ts';
 import {
 	endSession,
-	hasProviderCookie,
 	isProviderSession,
 	sessionSealingConfigured,
 	storeTokens
 } from '#lib/server/neon/session.ts';
 import { neonSettings } from '#lib/server/neon/settings.ts';
-import { clearSession, readSessionSecret } from '#lib/server/session.ts';
+import { clearSession } from '#lib/server/session.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddress, setHeaders }) => {
@@ -50,13 +49,9 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 	}
 
 	// A new sign-in ends whatever this browser held, where it was issued, and its cached pages.
-	if (isProviderSession(cookies)) {
-		await endSession(cookies, config);
-	} else {
-		const previous = readSessionSecret(cookies);
-		if (previous) await signOut(createRequestApi(), previous);
-	}
-	if (hasProviderCookie(cookies) || readSessionSecret(cookies)) clearSession(cookies);
+	if (isProviderSession(cookies)) await endSession(cookies, config);
+	// Also drops the old password-session cookie, if this browser still has one.
+	clearSession(cookies);
 	await storeTokens(cookies, {
 		access: signedIn.accessToken,
 		refresh: signedIn.refreshToken,

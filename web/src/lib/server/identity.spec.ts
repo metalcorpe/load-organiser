@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiTransport, TransportResult } from './api/transport.ts';
-import { getViewer, signIn, signOut } from './identity.ts';
+import { getViewer, linkProviderSession, revokeAllSessions, sendConfirmationCode } from './identity.ts';
 
 const SECRET = 'a'.repeat(43);
 const VIEWER = {
@@ -25,41 +25,37 @@ function api(result: TransportResult, seen: unknown[] = []): ApiTransport {
 describe('identity calls', () => {
 	it('maps a session response to a viewer without exposing other fields', async () => {
 		const seen: unknown[] = [];
-		const outcome = await signIn(
-			api(
-				{ kind: 'response', status: 201, body: { session_secret: SECRET, viewer: VIEWER } },
-				seen
-			),
-			{ email: 'jumper@example.com', password: 'p' },
+		const outcome = await linkProviderSession(
+			api({ kind: 'response', status: 200, body: { ...VIEWER, extra: 'not passed on' } }, seen),
+			SECRET,
+			1795719519,
 			'203.0.113.9'
 		);
 		expect(outcome).toEqual({
 			ok: true,
 			value: {
-				secret: SECRET,
-				viewer: {
-					accountId: VIEWER.account_id,
-					personId: VIEWER.person_id,
-					email: VIEWER.email,
-					displayName: null,
-					emailVerified: false,
-					sessionExpiresAt: '2026-11-09T12:00:00.000Z',
-					reviewer: false
-				}
+				accountId: VIEWER.account_id,
+				personId: VIEWER.person_id,
+				email: VIEWER.email,
+				displayName: null,
+				emailVerified: false,
+				sessionExpiresAt: '2026-11-09T12:00:00.000Z',
+				reviewer: false
 			}
 		});
 		expect(seen).toEqual([
 			{
-				operation: 'createSession',
-				options: { body: { email: 'jumper@example.com', password: 'p' }, clientIp: '203.0.113.9' }
+				operation: 'linkProviderSession',
+				options: { bearer: SECRET, signedInAt: 1795719519, clientIp: '203.0.113.9' }
 			}
 		]);
 	});
 
 	it('rejects malformed secrets and viewers from upstream', async () => {
-		const bad = await signIn(
-			api({ kind: 'response', status: 201, body: { session_secret: 'short', viewer: VIEWER } }),
-			{ email: 'e', password: 'p' },
+		const bad = await linkProviderSession(
+			api({ kind: 'response', status: 200, body: { ...VIEWER, roles: 'reviewer' } }),
+			SECRET,
+			1,
 			'ip'
 		);
 		expect(bad).toEqual({ ok: false, reason: 'unavailable' });
@@ -75,22 +71,23 @@ describe('identity calls', () => {
 			)
 		).toEqual({ ok: false, reason: 'not_authenticated' });
 		expect(
-			await signIn(
+			await revokeAllSessions(
 				api({
 					kind: 'response',
 					status: 429,
 					body: { detail: 'too_many_attempts' },
 					retryAfter: 900
 				}),
-				{ email: 'e', password: 'p' },
+				SECRET,
+				{ code: '123456' },
 				'ip'
 			)
 		).toEqual({ ok: false, reason: 'too_many_attempts', retryAfter: 900 });
-		expect(await signOut(api({ kind: 'timeout' }), SECRET)).toEqual({
+		expect(await sendConfirmationCode(api({ kind: 'timeout' }), SECRET, 'ip')).toEqual({
 			ok: false,
 			reason: 'uncertain'
 		});
-		expect(await signOut(api({ kind: 'unreachable' }), SECRET)).toEqual({
+		expect(await sendConfirmationCode(api({ kind: 'unreachable' }), SECRET, 'ip')).toEqual({
 			ok: false,
 			reason: 'unavailable'
 		});

@@ -14,7 +14,7 @@
  *   `/sign-in` on that same origin (e2e runs several previews on different ports);
  * - `POST /test/token {email}` with `x-test-key` mints tokens for that address directly, for
  *   tests that set data up through the API; `GET /test/sessions?email=` counts that user's
- *   provider sessions (to check that temporary ones end).
+ *   provider sessions (to check that temporary ones end) and live OAuth tokens (sign-out).
  *
  * Account calls the API makes (backend accounts.py): code sign-in without an authorization
  * request (a provider session, as Better Auth answers), `/sign-out`, `/revoke-sessions`, and
@@ -404,7 +404,11 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 			if (!keyMatches(request, 'x-test-key', testKey)) return json(response, 401, { error: 'test key required' });
 			const email = (url.searchParams.get('email') ?? '').trim().toLowerCase();
 			const count = [...sessions.values()].filter((user) => user.email === email).length;
-			return json(response, 200, { count, exists: users.has(email) });
+			// Live OAuth tokens too, to check that sign-out revoked them here.
+			const tokens = [...accessTokens.values(), ...refreshTokens.values()].filter(
+				(token) => token.user.email === email && token.expiresAt > now()
+			).length;
+			return json(response, 200, { count, tokens, exists: users.has(email) });
 		}
 
 		case 'POST /test/token': {

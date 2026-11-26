@@ -288,13 +288,13 @@ describe('createApiTransport', () => {
 	it('sends JSON bodies, bearer credentials and the proxy-keyed client address only', async () => {
 		const fetch = vi.fn<FetchLike>(async () => json(201, { ok: true }));
 		await createApiTransport({ fetch, origin: ORIGIN, proxyKey: 'k'.repeat(32) }).request(
-			'createSession',
-			{ body: { email: 'e' }, bearer: 'secret', clientIp: '203.0.113.9' }
+			'revokeAllSessions',
+			{ body: { code: '123456' }, bearer: 'secret', clientIp: '203.0.113.9' }
 		);
 		const [url, init] = fetch.mock.calls[0];
-		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/sessions');
+		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/sessions/revoke-all');
 		expect(init.method).toBe('POST');
-		expect(init.body).toBe('{"email":"e"}');
+		expect(init.body).toBe('{"code":"123456"}');
 		const headers = new Headers(init.headers);
 		expect(headers.get('authorization')).toBe('Bearer secret');
 		expect(headers.get('content-type')).toBe('application/json');
@@ -323,7 +323,7 @@ describe('createApiTransport', () => {
 
 	it('handles 204 and Retry-After', async () => {
 		const empty = vi.fn<FetchLike>(async () => new Response(null, { status: 204 }));
-		expect(await createApiTransport({ fetch: empty, origin: ORIGIN }).request('deleteSession')).toEqual({
+		expect(await createApiTransport({ fetch: empty, origin: ORIGIN }).request('sendConfirmationCode')).toEqual({
 			kind: 'response',
 			status: 204,
 			body: null
@@ -331,7 +331,7 @@ describe('createApiTransport', () => {
 		const limited = vi.fn<FetchLike>(async () =>
 			json(429, { detail: 'too_many_attempts' }, { 'retry-after': '900' })
 		);
-		expect(await createApiTransport({ fetch: limited, origin: ORIGIN }).request('createSession')).toEqual({
+		expect(await createApiTransport({ fetch: limited, origin: ORIGIN }).request('sendConfirmationCode')).toEqual({
 			kind: 'response',
 			status: 429,
 			body: { detail: 'too_many_attempts' },

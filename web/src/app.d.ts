@@ -16,10 +16,6 @@ declare global {
 			/** API calls made for this request, for its Server-Timing header. */
 			timings?: import('#lib/server/server-timing.ts').UpstreamTiming[];
 		}
-		interface PageState {
-			/** Return path while the sign-in sheet is open (shallow routing; Back closes it). */
-			signIn?: string;
-		}
 	}
 }
 

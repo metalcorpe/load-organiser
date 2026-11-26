@@ -135,81 +135,9 @@ export async function linkProviderSession(
 		: { ok: false, reason: 'unavailable' };
 }
 
-export async function signIn(
-	api: ApiTransport,
-	input: { email: string; password: string },
-	clientIp: string
-): Promise<Outcome<{ secret: string; viewer: Viewer }>> {
-	const outcome = await call(api, 'createSession', { body: input, clientIp });
-	if (!outcome.ok) return outcome;
-	const body = outcome.value as Partial<SessionOut> | null;
-	if (
-		!body ||
-		typeof body.session_secret !== 'string' ||
-		!/^[A-Za-z0-9_-]{43,128}$/.test(body.session_secret) ||
-		!isViewerOut(body.viewer)
-	) {
-		return { ok: false, reason: 'unavailable' };
-	}
-	return { ok: true, value: { secret: body.session_secret, viewer: toViewer(body.viewer) } };
-}
 
-export async function signOut(api: ApiTransport, secret: string): Promise<Outcome<null>> {
-	return done(await call(api, 'deleteSession', { bearer: secret }));
-}
-
-export async function register(
-	api: ApiTransport,
-	input: { email: string; password: string; display_name: string | null },
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'register', { body: input, clientIp }));
-}
-
-export async function confirmEmail(api: ApiTransport, token: string): Promise<Outcome<null>> {
-	return done(await call(api, 'confirmEmail', { body: { token } }));
-}
-
-export async function resendVerification(
-	api: ApiTransport,
-	secret: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'resendVerification', { bearer: secret }));
-}
-
-export async function requestPasswordReset(
-	api: ApiTransport,
-	email: string,
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'requestPasswordReset', { body: { email }, clientIp }));
-}
-
-export async function resetPassword(
-	api: ApiTransport,
-	token: string,
-	newPassword: string,
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(
-		await call(api, 'resetPassword', {
-			body: { token, new_password: newPassword },
-			clientIp
-		})
-	);
-}
-
-export async function changePassword(
-	api: ApiTransport,
-	secret: string,
-	input: { current_password: string; new_password: string },
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'changePassword', { bearer: secret, body: input, clientIp }));
-}
-
-/** A fresh confirmation: an emailed code (provider sign-ins) or the password (legacy sessions). */
-export type Confirmation = { code: string } | { password: string };
+/** A fresh confirmation: a code the provider emailed to the person's own address (design 3.4). */
+export type Confirmation = { code: string };
 
 export async function deleteAccount(
 	api: ApiTransport,

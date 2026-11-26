@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-import { apiCall, createPasswordAccount, PASSWORD, reviewerSession } from './support/accounts.ts';
+import { expect, test } from '@playwright/test';
+import { apiCall, finishCodeSignIn, reviewerSession, uniqueEmail } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -67,11 +67,8 @@ async function publishListing(
 	return { id: draft.id, title, provider: `${title} Org` };
 }
 
-async function signInHere(page: Page, email: string) {
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
-}
+/** From our code page, where a sign-in link lands a guest: the first sign-in creates the account. */
+const signInHere = finishCodeSignIn;
 
 test.describe('discover board', () => {
 	test('a guest filters the board and opens a sourced listing', async ({ page }) => {
@@ -151,84 +148,26 @@ test.describe('discover board', () => {
 		await expect(page.getByRole('link', { name: 'Suggest a correction' })).toBeVisible();
 	});
 
-	test('the sign-in sheet closes with Escape and Back, and returns focus', async ({ page }) => {
-		const listing = await publishListing(`${token()} Sheet boogie`);
-		await page.goto(`/events/${listing.id}`);
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
-		const trigger = page.getByRole('link', { name: 'Sign in to save this privately' });
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await trigger.click();
-		await expect(sheet).toBeVisible();
-		await expect(sheet.getByLabel('Email', { exact: true })).toBeFocused();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
-		await expect(trigger).toBeFocused();
-		await expect(page).toHaveURL(`${ORIGIN}/events/${listing.id}`);
-		await trigger.click();
-		await expect(sheet).toBeVisible();
-		await page.goBack();
-		await expect(sheet).toBeHidden();
-		await expect(page).toHaveURL(`${ORIGIN}/events/${listing.id}`);
-	});
-
-	test('header Sign in opens the sheet for this page; Close closes it; members never get it', async ({
-		page
-	}) => {
-		await page.goto('/dz');
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
-		const trigger = page.getByRole('banner').getByRole('link', { name: 'Sign in' });
-		await expect(trigger).toHaveAttribute('href', '/sign-in?returnTo=%2Fdz');
-		await trigger.click();
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await expect(sheet).toBeVisible();
-		await sheet.getByRole('button', { name: 'Close' }).click();
-		await expect(sheet).toBeHidden();
-		await expect(trigger).toBeFocused();
-		await expect(page).toHaveURL(`${ORIGIN}/dz`);
-
-		// Signed in from the sheet, the member is back on /dz with no sheet and no Sign in.
-		await trigger.click();
-		await sheet.getByLabel('Email', { exact: true }).fill(await createPasswordAccount({ label: 'sheet' }));
-		await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(page).toHaveURL(`${ORIGIN}/dz`);
-		await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
-		await expect(page.getByRole('dialog')).toHaveCount(0);
-		await expect(page.locator('html[data-sign-in-sheet]')).toHaveCount(0);
-		// The enhanced sign-in sets the same production cookie as the plain post.
-		const cookie = (await page.context().cookies(ORIGIN)).find(
-			(c) => c.name === '__Host-organiser_session'
-		);
-		expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
-		expect(cookie?.domain).toBe('127.0.0.1');
-	});
-
-	test('without JavaScript, sign in to save opens the full sign-in page', async ({ browser }) => {
+	test('without JavaScript, sign in to save opens the sign-in page', async ({ browser }) => {
 		const listing = await publishListing(`${token()} Plain boogie`);
 		const plain = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
 		const page = await plain.newPage();
 		await page.goto(`${ORIGIN}/events/${listing.id}`);
 		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
+		// Through the provider's authorize step to our code page, with no script needed.
+		await expect(page).toHaveURL(/\/sign-in\/neon\?/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
 		await plain.close();
 	});
 
 	test('sign in to save returns to the listing and saves only on request', async ({ page }) => {
 		const listing = await publishListing(`${token()} Canopy course`);
-		const email = await createPasswordAccount({ label: 'saver' });
+		const email = uniqueEmail('saver');
 
 		await page.goto(`/events/${listing.id}`);
-		// A tap before the scripts load follows the plain link (the fallback); wait for the sheet.
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
 		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		// The sign-in opens as a sheet over the listing; the address does not change.
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await expect(sheet).toBeVisible();
-		await expect(page).toHaveURL(`${ORIGIN}/events/${listing.id}`);
-		await sheet.getByLabel('Email', { exact: true }).fill(email);
-		await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
+		await signInHere(page, email);
 		await expect(page).toHaveURL(`${ORIGIN}/events/${listing.id}?save=1`);
 		await expect(page.getByText('You signed in to save this listing')).toBeVisible();
 
@@ -270,7 +209,7 @@ test.describe('discover board', () => {
 
 	test('saves are not visible to anyone else', async ({ page, browser }) => {
 		const listing = await publishListing(`${token()} Private check`);
-		const owner = await createPasswordAccount({ label: 'owner' });
+		const owner = uniqueEmail('owner');
 		await page.goto('/sign-in?returnTo=%2Fsaved');
 		await signInHere(page, owner);
 		await page.goto(`/events/${listing.id}`);
@@ -280,7 +219,7 @@ test.describe('discover board', () => {
 		const other = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const otherPage = await other.newPage();
 		await otherPage.goto('/sign-in?returnTo=%2Fsaved');
-		await signInHere(otherPage, await createPasswordAccount({ label: 'other' }));
+		await signInHere(otherPage, uniqueEmail('other'));
 		await expect(otherPage).toHaveURL(`${ORIGIN}/plans#saved`);
 		await expect(otherPage.getByText('Nothing saved.')).toBeVisible();
 		await otherPage.goto(`/events/${listing.id}`);
@@ -356,17 +295,14 @@ test.describe('search context and the filter panel', () => {
 		}
 	});
 
-	test('the search context survives signing in from the sheet and saving', async ({ page }) => {
+	test('the search context survives signing in and saving', async ({ page }) => {
 		const base = token();
 		const listing = await publishListing(`${base} Context boogie`);
 		const search = `/?q=${base}&country=PT`;
 		await page.goto(search);
 		await page.getByRole('link', { name: listing.title }).click();
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
 		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await signInHere(page, await createPasswordAccount({ label: 'context' }));
-		await expect(sheet).toHaveCount(0);
+		await signInHere(page, uniqueEmail('context'));
 		await expect(page).toHaveURL(/\?save=1&results=/);
 		await page.getByRole('button', { name: 'Save privately' }).click();
 		await expect(page.getByText('Saved privately — you are not registered.')).toBeVisible();
@@ -395,8 +331,7 @@ test.describe('search context and the filter panel', () => {
 		expect(returnTo).toMatch(/^\/events\/[0-9a-f-]+\?save=1&ctx=[A-Za-z0-9_-]{16}$/);
 		expect(returnTo).not.toContain('results=');
 
-		const email = await createPasswordAccount({ label: 'long-context' });
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
+		const email = uniqueEmail('long-context');
 		await signIn.click();
 		await signInHere(page, email);
 		await expect(page).toHaveURL(/\?save=1&ctx=/);
@@ -641,203 +576,11 @@ test.describe('search context and the filter panel', () => {
 	});
 });
 
-test.describe('signing in from the sheet', () => {
-	test('empty, malformed and refused sign-ins stay in the sheet', async ({ page }) => {
-		const listing = await publishListing(`${token()} Errors boogie`);
-		const email = await createPasswordAccount({ label: 'sheeterr' });
-		const url = `${ORIGIN}/events/${listing.id}`;
-		await page.goto(url);
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
-		const trigger = page.getByRole('link', { name: 'Sign in to save this privately' });
-		await trigger.click();
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		const emailField = sheet.getByLabel('Email', { exact: true });
-		const passwordField = sheet.getByLabel('Password', { exact: true });
 
-		// Nothing typed: each field says what it needs; the first one has focus. Field problems
-		// are announced through the focused field only, not also by an alert.
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(page).toHaveURL(url);
-		await expect(emailField).toBeFocused();
-		await expect(sheet.getByRole('alert')).toHaveCount(0);
-		await expect(emailField).toHaveAttribute('aria-invalid', 'true');
-		await expect(emailField).toHaveAttribute('aria-describedby', 'sheet-email-error');
-		await expect(sheet.locator('#sheet-email-error')).toHaveText('Enter your email address.');
-		await expect(passwordField).toHaveAttribute('aria-invalid', 'true');
-
-		// Not an address.
-		await emailField.fill('jumper');
-		await passwordField.fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(sheet.locator('#sheet-email-error')).toHaveText(
-			'Enter an email address in the form name@example.com.'
-		);
-		await expect(emailField).toBeFocused();
-		await expect(passwordField).not.toHaveAttribute('aria-invalid', 'true');
-
-		// Refused by the server: the message is an alert in the sheet (announced by its role, so
-		// focus is not moved to it), the email stays, the password goes.
-		await emailField.fill(email);
-		await passwordField.fill('not the right password at all');
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(sheet.getByRole('alert')).toHaveText('Email or password is incorrect.');
-		await expect(sheet.getByRole('alert')).not.toBeFocused();
-		await expect(emailField).toHaveAttribute('aria-describedby', 'sheet-error');
-		await expect(page).toHaveURL(url);
-		await expect(emailField).toHaveValue(email);
-		await expect(passwordField).toHaveValue('');
-
-		// Closing returns focus to what opened the sheet.
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
-		await expect(trigger).toBeFocused();
-		await expect(page).toHaveURL(url);
-
-		// And it still signs in after a refusal.
-		await trigger.click();
-		await signInHere(page, email);
-		await expect(page).toHaveURL(`${url}?save=1`);
-		await expect(page.getByText('You signed in to save this listing')).toBeVisible();
-	});
-
-	test('the password can be shown and hidden without changing autocomplete', async ({ page }) => {
-		await page.goto('/dz');
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
-		await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		const field = sheet.getByLabel('Password', { exact: true });
-		await field.fill('a passphrase to look at');
-		await sheet.getByRole('button', { name: 'Show password' }).click();
-		await expect(field).toHaveAttribute('type', 'text');
-		await expect(field).toHaveAttribute('autocomplete', 'current-password');
-		await sheet.getByRole('button', { name: 'Hide password' }).click();
-		await expect(field).toHaveAttribute('type', 'password');
-		await expect(field).toHaveValue('a passphrase to look at');
-		// Leaving the page hides it again, so the browser never stores it as plain text.
-		await sheet.getByRole('button', { name: 'Show password' }).click();
-		await expect(field).toHaveAttribute('type', 'text');
-		const typeAfterPagehide = await field.evaluate((input: HTMLInputElement) => {
-			window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
-			return input.type; // read synchronously: unloading does not wait for a re-render
-		});
-		expect(typeAfterPagehide).toBe('password');
-	});
-
-	/** Opens the sheet over a listing; returns the sheet and its fields. */
-	async function openSheet(page: Page) {
-		const listing = await publishListing(`${token()} Sheet net boogie`);
-		const url = `${ORIGIN}/events/${listing.id}`;
-		await page.goto(url);
-		await page.locator('html[data-sign-in-sheet="ready"]').waitFor();
-		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Sign in' });
-		await expect(sheet).toBeVisible();
-		return {
-			url,
-			sheet,
-			email: sheet.getByLabel('Email', { exact: true }),
-			password: sheet.getByLabel('Password', { exact: true })
-		};
-	}
-
-	test('closing the sheet abandons a sign-in still in flight', async ({ page }) => {
-		const { url, sheet, email, password } = await openSheet(page);
-		let held = false;
-		await page.route(/\/sign-in\?/, async (route) => {
-			if (route.request().method() !== 'POST') return route.fallback();
-			held = true;
-			await new Promise((resolve) => setTimeout(resolve, 2_000));
-			// The browser has dropped the request by now; continuing may fail, which is fine.
-			await route.continue().catch(() => {});
-		});
-		await email.fill(await createPasswordAccount({ label: 'abandon' }));
-		await password.fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect.poll(() => held).toBe(true);
-		await page.keyboard.press('Escape');
-		await expect(sheet).toBeHidden();
-		await page.waitForTimeout(3_000);
-		await expect(page).toHaveURL(url);
-		await expect(page.getByRole('link', { name: 'Sign in to save this privately' })).toBeVisible();
-		await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-	});
-
-	test('offline, nothing is sent and what was typed stays', async ({ page, context }) => {
-		const { url, sheet, email, password } = await openSheet(page);
-		await email.fill('offline@example.com');
-		await password.fill(PASSWORD);
-		await context.setOffline(true);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(sheet.getByRole('alert')).toHaveText(/You are offline, so nothing was sent/);
-		await expect(email).toHaveValue('offline@example.com');
-		await expect(password).toHaveValue(PASSWORD);
-		await expect(email).not.toHaveAttribute('aria-invalid', 'true');
-		await context.setOffline(false);
-		await expect(page).toHaveURL(url);
-	});
-
-	test('a request that gets no answer keeps the password', async ({ page }) => {
-		const { sheet, email, password } = await openSheet(page);
-		await page.route(/\/sign-in\?/, (route) =>
-			route.request().method() === 'POST' ? route.abort('connectionfailed') : route.fallback()
-		);
-		await email.fill('noanswer@example.com');
-		await password.fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(sheet.getByRole('alert')).toHaveText(
-			'The service is unavailable right now. Try again later.'
-		);
-		await expect(password).toHaveValue(PASSWORD);
-	});
-
-	test('throttling is explained inside the sheet (answer mocked)', async ({ page }) => {
-		// Triggering the real limit would throttle the shared test address for the whole run, so
-		// the action's answer is replaced with the shape the server sends for too_many_attempts.
-		const { url, sheet, email, password } = await openSheet(page);
-		await page.route(/\/sign-in\?/, (route) =>
-			route.request().method() === 'POST'
-				? route.fulfill({
-						status: 200,
-						contentType: 'application/json',
-						body: JSON.stringify({
-							type: 'failure',
-							status: 429,
-							data: JSON.stringify([{ error: 1, fields: 2 }, 'too_many_attempts', {}])
-						})
-					})
-				: route.fallback()
-		);
-		await email.fill('throttled@example.com');
-		await password.fill(PASSWORD);
-		await sheet.getByRole('button', { name: 'Sign in' }).click();
-		await expect(sheet.getByRole('alert')).toHaveText(
-			'Too many attempts. Wait a while, then try again.'
-		);
-		await expect(email).toHaveValue('throttled@example.com');
-		await expect(email).not.toHaveAttribute('aria-invalid', 'true');
-		await expect(page).toHaveURL(url);
-	});
-});
-
-test('a cross-site enhanced sign-in POST is refused', async ({ playwright }) => {
-	const request = await playwright.request.newContext({ ignoreHTTPSErrors: true });
-	const response = await request.post(`${ORIGIN}/sign-in?returnTo=%2Fdz`, {
-		headers: {
-			origin: 'https://evil.example',
-			'x-sveltekit-action': 'true',
-			accept: 'application/json',
-			'content-type': 'application/x-www-form-urlencoded'
-		},
-		data: 'email=a%40example.com&password=x',
-		maxRedirects: 0
-	});
-	expect(response.status()).toBe(403);
-	await request.dispose();
-});
 
 test('for a member, the sticky apply button sits above the tab bar', async ({ page }) => {
 	await page.goto('/sign-in');
-	await signInHere(page, await createPasswordAccount({ label: 'sticky' }));
+	await signInHere(page, uniqueEmail('sticky'));
 	await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
 	await page.goto('/');
 	await page.locator('summary', { hasText: 'Filters' }).click();

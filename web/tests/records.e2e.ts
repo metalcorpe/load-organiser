@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { createPasswordAccount, PASSWORD } from './support/accounts.ts';
+import { confirmationCode, signInByCode, uniqueEmail } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -8,14 +8,22 @@ import { SECURE_ORIGIN } from './support/origins.ts';
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
-// A password session until restore confirms with an email code (step B); restore re-checks
-// the password, which only a password session can do today.
 async function signIn(page: Page, email: string, returnTo = '/profile/data') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
+}
+
+type Upload = Parameters<Page['setInputFiles']>[1];
+
+/**
+ * Restores `file` on Your data, confirming with a fresh emailed code. The code comes first:
+ * asking for one reloads the page. Each attempt uses up its code, accepted or not.
+ */
+async function restore(page: Page, email: string, file: Upload) {
+	const code = await confirmationCode(page, 'Restore', email);
+	await page.getByLabel('Export file to restore').setInputFiles(file);
+	await page.getByLabel('Code from the email').fill(code);
+	await page.getByRole('button', { name: 'Restore into empty records' }).click();
 }
 
 async function logJump(page: Page) {
@@ -45,7 +53,8 @@ test.describe('your data', () => {
 		page,
 		browser
 	}) => {
-		await signIn(page, await createPasswordAccount({ label: 'export' }), '/jumps');
+		const source = uniqueEmail('export');
+		await signIn(page, source, '/jumps');
 		await logJump(page);
 		const exported = await download(page);
 		expect(exported.name).toMatch(/^load-organiser-records-\d{4}-\d{2}-\d{2}\.json$/);
@@ -57,16 +66,15 @@ test.describe('your data', () => {
 		// A different, empty account restores it.
 		const other = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const target = await other.newPage();
-		await signIn(target, await createPasswordAccount({ label: 'restore' }));
+		const restorer = uniqueEmail('restore');
+		await signIn(target, restorer);
 		await expect(target.getByText('You hold: no records.')).toBeVisible();
 		await target.getByLabel('Export file to check').setInputFiles(exported.path);
 		await target.getByRole('button', { name: 'Check file' }).click();
 		await expect(target.getByRole('heading', { name: 'Ready to restore' })).toBeVisible();
 		await expect(target.getByText('1 jump, 1 private place')).toBeVisible();
 
-		await target.getByLabel('Export file to restore').setInputFiles(exported.path);
-		await target.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await target.getByRole('button', { name: 'Restore into empty records' }).click();
+		await restore(target, restorer, exported.path);
 		await expect(target.getByRole('heading', { name: 'Restored' })).toBeVisible();
 		await expect(target.getByText('Restored 1 jump, 1 private place.')).toBeVisible();
 
@@ -77,9 +85,7 @@ test.describe('your data', () => {
 
 		// The exact same file again: already restored, nothing applied twice.
 		await target.goto('/profile/data');
-		await target.getByLabel('Export file to restore').setInputFiles(exported.path);
-		await target.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await target.getByRole('button', { name: 'Restore into empty records' }).click();
+		await restore(target, restorer, exported.path);
 		await expect(target.getByRole('heading', { name: 'Already restored' })).toBeVisible();
 		await target.goto('/jumps');
 		await expect(target.getByText('1 jump recorded here.', { exact: false })).toBeVisible();
@@ -87,15 +93,14 @@ test.describe('your data', () => {
 
 		// The source account is not empty: its own file is refused, nothing changes.
 		await page.goto('/profile/data');
-		await page.getByLabel('Export file to restore').setInputFiles(exported.path);
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Restore into empty records' }).click();
+		await restore(page, source, exported.path);
 		await expect(page.getByRole('alert')).toContainText('Restore only works into empty records');
 		await expect(page.getByRole('alert')).not.toContainText('delete');
 	});
 
 	test('a file that is not an export is refused without changes', async ({ page }) => {
-		await signIn(page, await createPasswordAccount({ label: 'badfile' }));
+		const email = uniqueEmail('badfile');
+		await signIn(page, email);
 		await page.getByLabel('Export file to check').setInputFiles({
 			name: 'notes.json',
 			mimeType: 'application/json',
@@ -103,7 +108,7 @@ test.describe('your data', () => {
 		});
 		await page.getByRole('button', { name: 'Check file' }).click();
 		await expect(page.getByRole('alert')).toContainText('not a Load Organiser export');
-		await page.getByLabel('Export file to restore').setInputFiles({
+		await restore(page, email, {
 			name: 'edited.json',
 			mimeType: 'application/json',
 			buffer: Buffer.from(
@@ -116,8 +121,6 @@ test.describe('your data', () => {
 				})
 			)
 		});
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Restore into empty records' }).click();
 		await expect(page.getByRole('alert')).toContainText('does not pass the checks');
 		await expect(page.getByText('You hold: no records.')).toBeVisible();
 	});

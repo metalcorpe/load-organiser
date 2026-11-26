@@ -3,13 +3,12 @@ import { statusFor } from '#lib/auth-messages.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
 import {
-	changePassword,
 	deleteAccount,
 	revokeAllSessions,
 	sendConfirmationCode,
 	type Confirmation
 } from '#lib/server/identity.ts';
-import { endSession, isProviderSession } from '#lib/server/neon/session.ts';
+import { endSession } from '#lib/server/neon/session.ts';
 import { neonSettings } from '#lib/server/neon/settings.ts';
 import { clearSession, readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
@@ -17,14 +16,12 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Account and security, split from the Me overview (/profile): the sign-in details, sign out
- * everywhere and account deletion. Each change needs a fresh confirmation: a code emailed to
- * the person's own address for provider sign-ins (design 3.4), the password for the legacy
- * sessions until passwords go.
+ * everywhere and account deletion. Each change needs a fresh code emailed to the person's own
+ * address (design 3.4).
  */
-export const load: PageServerLoad = async ({ locals, url, cookies }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const viewer = requireViewer(locals.viewer, url);
 	return {
-		provider: isProviderSession(cookies),
 		account: {
 			email: viewer.email,
 			displayName: viewer.displayName,
@@ -43,14 +40,10 @@ function secretOrSignIn(locals: App.Locals, url: URL, cookies: Parameters<typeof
 
 const CODE_FORMS = new Set(['revokeAll', 'deleteAccount']);
 
-/** The confirmation the form carries, or the error to show. */
-function confirmationFrom(data: FormData, provider: boolean): Confirmation | 'code_required' | 'missing' {
-	if (provider) {
-		const code = field(data, 'code', { max: 64 }).replace(/\s+/g, '').slice(0, 16);
-		return code ? { code } : 'code_required';
-	}
-	const password = field(data, 'password', { max: 1024 });
-	return password ? { password } : 'missing';
+/** The code the form carries (stray spaces from the email removed), or the error to show. */
+function confirmationFrom(data: FormData): Confirmation | 'code_required' {
+	const code = field(data, 'code', { max: 64 }).replace(/\s+/g, '').slice(0, 16);
+	return code ? { code } : 'code_required';
 }
 
 /** Ends this device's provider session (tokens revoked at the provider) and our cookie. */
@@ -69,28 +62,10 @@ export const actions: Actions = {
 		return { form, codeSent: true };
 	},
 
-	password: async ({ locals, url, cookies, request, getClientAddress }) => {
-		const secret = secretOrSignIn(locals, url, cookies);
-		const data = await request.formData();
-		const current = field(data, 'current_password');
-		const next = field(data, 'new_password');
-		const confirm = field(data, 'new_password_confirm');
-		if (!current || !next) return fail(400, { form: 'password', error: 'missing' });
-		if (next !== confirm) return fail(400, { form: 'password', error: 'password_mismatch' });
-		const outcome = await changePassword(
-			createRequestApi(),
-			secret,
-			{ current_password: current, new_password: next },
-			getClientAddress()
-		);
-		if (!outcome.ok) return fail(statusFor(outcome.reason), { form: 'password', error: outcome.reason });
-		return { form: 'password', done: true };
-	},
-
 	revokeAll: async ({ locals, url, cookies, request, getClientAddress }) => {
 		const secret = secretOrSignIn(locals, url, cookies);
 		const data = await request.formData();
-		const confirmation = confirmationFrom(data, isProviderSession(cookies));
+		const confirmation = confirmationFrom(data);
 		if (typeof confirmation === 'string') return fail(400, { form: 'revokeAll', error: confirmation });
 		const outcome = await revokeAllSessions(createRequestApi(), secret, confirmation, getClientAddress());
 		if (!outcome.ok) return fail(statusFor(outcome.reason), { form: 'revokeAll', error: outcome.reason });
@@ -105,7 +80,7 @@ export const actions: Actions = {
 		if (field(data, 'confirm', { max: 4 }) !== 'on') {
 			return fail(400, { form: 'deleteAccount', error: 'confirm_delete' });
 		}
-		const confirmation = confirmationFrom(data, isProviderSession(cookies));
+		const confirmation = confirmationFrom(data);
 		if (typeof confirmation === 'string') return fail(400, { form: 'deleteAccount', error: confirmation });
 		const outcome = await deleteAccount(createRequestApi(), secret, confirmation, getClientAddress());
 		if (!outcome.ok) {

@@ -74,6 +74,39 @@ Branch: `feat/neon-auth`. Owner decision 2026-11-26: no separate gate phase; che
     tests stay (replay, wrong account, expiry, attempts, temporary session ended).
   - **Deletion** deletes the Neon user through Neon's management API (`neon-auth user delete`; key held by
     the API only), with the spec's `deletion_intent` row and retries.
+- **B as built (2026-11-26).** Commits 9c1f76a (adapter), 6b4e75a (code confirmation, cutoff), a106176
+  (deletion intent, hardening), then the web pages. Calls made while building:
+  - **Cutoff in whole seconds, strict.** A provider sign-in counts only if its `auth_time` is *after* the
+    cutoff second; a sign-in in the same second as sign out everywhere is refused (sign in again). Cost if
+    wrong: a rare extra sign-in.
+  - **The sign-in time counts only with the proxy key** (security review): like the forwarded client
+    address. Without a key configured (local only) the header is trusted. Cost if wrong: none outside local.
+  - **Password sign-out paths set the cutoff too** (security review): sign out everywhere with a password,
+    password change and reset also end provider sign-ins to the same account.
+  - **The code goes to `email_at_link`**, the verified address the identity was linked with (Neon cannot
+    change a user's email). Cost if wrong: a code to an old address if Neon ever allows changes.
+  - **Code buckets are shared names** (`code_send_*`, `code_check_*`) so the sign-in page's throttle
+    endpoint (spec 6, still to build) uses the same budget per address.
+  - **Deletion retries** at start-up (background thread) and when the deleted identity is presented, at most
+    once a minute (compare-and-swap on `last_attempt_at`). Without the management key, intents stay pending.
+  - Still open from 3.4/8: erasure-ledger replay re-creating the intent after a restore, and
+    `scripts/staging.sh deletion-intents`; both belong to the switch-over (step 6).
+- **Ruling: C is the web; the API's password endpoints go with step 6.** The recovery drill
+  (`app/tests/skydiver/recovery.py`, `verify.sh recovery`) changes and re-signs-in with passwords to prove
+  erasure-ledger password replay, and 26 backend test files create accounts through the service's
+  `register`/`login`. Both change with step 6 (ledger replay for provider identities, migration (b) dropping
+  legacy credentials), so the API endpoints, the service's password methods and the test fixtures move then,
+  in one piece. After C nothing in the web offers or sends a password, and the hosted API only answers the
+  web server (proxy key), so the endpoints are unreachable in practice. Cost if wrong: dead code for one step.
+- **C as built (web).** `/sign-in` starts the provider flow (a page only for a notice or an unconfirmed
+  session); the sheet, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` (308 to
+  `/sign-in`, keeping a safe `returnTo`), password helpers and UI are gone; the web no longer reads the old
+  password-session cookie (sign-out still clears it). Header "Sign in" and "Join" both go to `/sign-in`.
+  Rulings: **the per-page "confirm your email" refusals stay** until step 6, because the API still enforces
+  verified email (`verified_actor`); provider sign-ins are always verified, so they never show. Cost if
+  wrong: dead copy for one step. **The register-form FormGuard test is dropped**; the two others now use the
+  public profile handle and the new code field (whose errors now name the `code` field). Cost if wrong:
+  FormGuard's own-field-error branch is untested until a form with per-field errors returns.
 - **C. Removal.** `/sign-in` starts the provider flow (a page only for notices); the sheet, `/register`,
   `/verify-email`, `/forgot-password`, `/reset-password` (redirect to `/sign-in`), the account page's
   password section, the API's password endpoints and the unconfirmed-email states go; auth/account suites

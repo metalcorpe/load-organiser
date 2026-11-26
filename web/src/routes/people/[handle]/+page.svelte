@@ -69,8 +69,8 @@
 			share a jump.
 		</p>
 		<p class="actions">
-			<a class="button" href="/register?returnTo={encodeURIComponent(page.url.pathname)}">Join to follow</a>
-			<a class="button secondary" href={signIn} data-sign-in>Sign in</a>
+			<a class="button" href="/sign-in?returnTo={encodeURIComponent(page.url.pathname)}" data-sveltekit-reload>Join to follow</a>
+			<a class="button secondary" href={signIn} data-sveltekit-reload>Sign in</a>
 		</p>
 	</section>
 {:else if !data.hasProfile}

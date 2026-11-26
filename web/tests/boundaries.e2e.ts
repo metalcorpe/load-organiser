@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { createAccount, PASSWORD, signInByCode } from './support/accounts.ts';
+import { createAccount, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -118,7 +118,7 @@ test.describe('payload boundaries', () => {
 				cookie: `${COOKIE}=${secret}`,
 				'content-type': 'application/x-www-form-urlencoded'
 			},
-			data: `password=${encodeURIComponent(PASSWORD)}`,
+			data: '',
 			maxRedirects: 0
 		});
 		expect(response.status()).toBe(403);

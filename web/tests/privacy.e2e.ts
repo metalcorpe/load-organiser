@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { createAccount, reviewerEmail, signInByCode } from './support/accounts.ts';
+import { createAccount, finishCodeSignIn, reviewerEmail, signInByCode, uniqueEmail } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Privacy page and beta feedback (#162) on the production-cookie preview.
@@ -26,7 +26,10 @@ test.describe('privacy and feedback', () => {
 			await expect(page.getByRole('heading', { level: 2, name: section })).toBeVisible();
 		}
 		await page.getByRole('link', { name: 'send feedback about the beta' }).click();
-		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Fsubmit%3Fkind%3Dfeedback`);
+		// Asked to sign in, and back to the feedback form afterwards.
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
+		await finishCodeSignIn(page, uniqueEmail('feedback-guest'));
+		await expect(page).toHaveURL(`${ORIGIN}/submit?kind=feedback`);
 	});
 
 	test('a member sends feedback and a reviewer sees it without the sender', async ({

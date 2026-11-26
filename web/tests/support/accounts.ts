@@ -9,9 +9,6 @@ import { join } from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
-export const PASSWORD = 'correct horse battery staple';
-export const NEW_PASSWORD = 'a different long passphrase';
-
 function required(name: string): string {
 	const value = process.env[name];
 	if (!value) throw new Error(`${name} must be set for the account e2e tests`);
@@ -63,38 +60,7 @@ async function post(path: string, body: unknown, bearer?: string): Promise<Respo
 	});
 }
 
-/** Most recent link of `kind` mailed to `to`, from the local file outbox. */
-export async function mailedToken(to: string, kind: 'verify-email' | 'reset-password'): Promise<string> {
-	const pattern = new RegExp(`/${kind}\\?token=([A-Za-z0-9_-]+)`);
-	for (let attempt = 0; attempt < 20; attempt++) {
-		const files = readdirSync(outbox()).sort().reverse();
-		for (const file of files) {
-			const message = JSON.parse(readFileSync(join(outbox(), file), 'utf8')) as {
-				to: string;
-				text: string;
-			};
-			const match = message.to === to ? pattern.exec(message.text) : null;
-			if (match) return match[1];
-		}
-		await new Promise((resolve) => setTimeout(resolve, 100));
-	}
-	throw new Error(`no ${kind} mail for ${to}`);
-}
 
-/** A password account (legacy sign-in, until it is removed). */
-export async function createPasswordAccount(
-	{ verified = true, label = 'jumper' }: { verified?: boolean; label?: string } = {}
-): Promise<string> {
-	const email = uniqueEmail(label);
-	const registered = await post('/registrations', { email, password: PASSWORD });
-	if (registered.status !== 202) throw new Error(`registration failed: ${registered.status}`);
-	if (verified) {
-		const token = await mailedToken(email, 'verify-email');
-		const confirmed = await post('/email-verification/confirm', { token });
-		if (confirmed.status !== 204) throw new Error(`verification failed: ${confirmed.status}`);
-	}
-	return email;
-}
 
 /** Direct API probe: does this raw session secret still authenticate? */
 export async function sessionStatus(secret: string): Promise<number> {
@@ -104,12 +70,6 @@ export async function sessionStatus(secret: string): Promise<number> {
 	return response.status;
 }
 
-/** Raw API session for a password account (legacy sign-in, until it is removed). */
-export async function passwordSession(email: string, password = PASSWORD): Promise<string> {
-	const response = await post('/sessions', { email, password });
-	if (response.status !== 201) throw new Error(`sign-in failed: ${response.status}`);
-	return ((await response.json()) as { session_secret: string }).session_secret;
-}
 
 /** Email of the reviewer account that scripts/verify.sh granted the role to. */
 export function reviewerEmail(): string {
@@ -159,16 +119,57 @@ export async function mailedCode(to: string, since: number): Promise<string> {
  * (from the test identity provider), back to `returnTo`. The first sign-in creates the account.
  */
 export async function signInByCode(page: Page, email: string, returnTo = '/jumps'): Promise<void> {
-	const since = Date.now();
 	await page.goto(`/auth/start?returnTo=${encodeURIComponent(returnTo)}`);
+	await finishCodeSignIn(page, email);
+	const path = returnTo.split('?')[0];
+	await page.waitForURL((url) => url.pathname === path);
+}
+
+/**
+ * Gives this page a client address of its own, as `post` does for direct API calls: the
+ * API's per-IP limits (new accounts, code sends and checks) then apply per test, not to the
+ * whole run, which all comes from 127.0.0.1. Local previews only: wrangler dev keeps a
+ * `CF-Connecting-IP` the client sends (the adapter's `getClientAddress`); Cloudflare replaces it.
+ */
+async function ownClientAddress(page: Page): Promise<void> {
+	await page.setExtraHTTPHeaders({ 'cf-connecting-ip': clientIp() });
+}
+
+/**
+ * Completes a sign-in from our code page (where `/sign-in`, a private page or `/auth/start`
+ * lands a signed-out browser): the address, the emailed code, Sign in. Waits only for the
+ * page to leave the code form; the caller checks where it landed.
+ */
+export async function finishCodeSignIn(page: Page, email: string): Promise<void> {
+	await ownClientAddress(page);
+	const since = Date.now();
 	await page.getByLabel('Email').fill(email);
 	await page.getByRole('button', { name: 'Email me a code' }).click();
 	const code = page.getByLabel('Code');
 	await code.waitFor();
 	await code.fill(await mailedCode(email, since));
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-	const path = returnTo.split('?')[0];
-	await page.waitForURL((url) => url.pathname === path);
+	// Past the code page and the callback (which redirects on), at the destination.
+	await page.waitForURL((url) => !url.pathname.startsWith('/sign-in') && !url.pathname.startsWith('/auth/'));
+}
+
+/**
+ * Asks for a confirmation code in one section (region) of a page, such as "Delete account",
+ * and returns the code from the outbox (design 3.4).
+ */
+export async function confirmationCode(page: Page, section: string, email: string): Promise<string> {
+	const since = Date.now();
+	await page.getByRole('region', { name: section }).getByRole('button', { name: /^Email me a (new )?code$/ }).click();
+	await page.getByRole('region', { name: section }).getByText(`We sent a code to ${email}`).waitFor();
+	return mailedCode(email, since);
+}
+
+/** The test provider's own view of a user: exists, its provider sessions, its live tokens. */
+export async function providerUser(email: string): Promise<{ exists: boolean; count: number; tokens: number }> {
+	const response = await fetch(`${required('E2E_IDP_ISSUER')}/test/sessions?email=${encodeURIComponent(email)}`, {
+		headers: { 'x-test-key': required('E2E_IDP_TEST_KEY') }
+	});
+	return (await response.json()) as { exists: boolean; count: number; tokens: number };
 }
 
 /** An access token for `email` straight from the test identity provider (no browser). */

@@ -169,9 +169,8 @@ async function world(): Promise<World> {
 				'/privacy',
 				'/support',
 				'/status',
-				'/sign-in',
-				'/register',
-				'/forgot-password'
+				// Our code page, through the provider's authorize step.
+				'/sign-in'
 			],
 			member: [
 				'/jumps',
@@ -267,19 +266,8 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 		test.describe(scheme, () => {
 			test.use({ colorScheme: scheme });
 
-			test('public pages, signed out, and the sign-in sheet', async ({ page }) => {
+			test('public pages and sign-in, signed out', async ({ page }) => {
 				await scan(page, shared.paths.guest);
-				await page.goto('/');
-				await expect(page.locator('html[data-sign-in-sheet="ready"]')).toHaveCount(1);
-				await page.locator('header a[data-sign-in]').click();
-				await expect(page.getByRole('dialog')).toBeVisible();
-				expect.soft(await violations(page), 'sign-in sheet').toEqual([]);
-				// With its field errors, and with the password shown.
-				await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click();
-				await expect(page.locator('#sheet-email-error')).toBeVisible();
-				await page.getByRole('dialog').getByRole('button', { name: 'Show password' }).click();
-				expect.soft(await violations(page), 'sign-in sheet with errors').toEqual([]);
-				await page.keyboard.press('Escape');
 
 				// The board with its filter panel and every group open.
 				await page.goto('/');
@@ -287,16 +275,11 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 				await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
 				expect.soft(await violations(page), 'board filters open').toEqual([]);
 
-				// Registration and sign-in after an empty submission (field errors).
-				for (const [path, button] of [
-					['/register', 'Create account'],
-					['/sign-in', 'Sign in']
-				]) {
-					await page.goto(path);
-					await page.getByRole('main').getByRole('button', { name: button }).click();
-					await expect(page.getByRole('alert')).toBeVisible();
-					expect.soft(await violations(page), `${path} with errors`).toEqual([]);
-				}
+				// Sign-in after an empty submission (our code page, with its error).
+				await page.goto('/sign-in');
+				await page.getByRole('main').getByRole('button', { name: 'Email me a code' }).click();
+				await expect(page.getByRole('alert')).toBeVisible();
+				expect.soft(await violations(page), 'sign-in with errors').toEqual([]);
 			});
 
 			test('member pages', async ({ page }) => {

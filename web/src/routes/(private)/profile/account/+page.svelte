@@ -8,7 +8,6 @@
 	const account = $derived(data.account);
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? authMessage(form.error) : undefined;
-	const doneFor = (name: string) => Boolean(form && form.form === name && 'done' in form && form.done);
 	const codeSentFor = (name: string) =>
 		Boolean(form && form.form === name && 'codeSent' in form && form.codeSent);
 	const expires = $derived(
@@ -26,9 +25,7 @@
 <p><a href="/profile">Me</a></p>
 <h1>Account and security</h1>
 <p class="lede">
-	How you sign in, and the account itself. Each change here asks for {data.provider
-		? 'a code we email you'
-		: 'your password'}.
+	How you sign in, and the account itself. Each change here asks for a code we email you.
 </p>
 
 <section class="card" aria-labelledby="account-heading">
@@ -47,68 +44,11 @@
 	</dl>
 </section>
 
-{#if !data.provider}
-<section class="card" aria-labelledby="password-heading">
-	<h2 id="password-heading">Change password</h2>
-	{#if doneFor('password')}
-		<Notice title="Password changed" tone="ok">
-			<p>Other devices were signed out. This one stays signed in.</p>
-		</Notice>
-	{/if}
-	<form method="POST" action="?/password" class="form" novalidate>
-		{#if errorFor('password')}
-			<p class="form-error" role="alert">{errorFor('password')}</p>
-		{/if}
-		<div class="field">
-			<label for="current_password">Current password</label>
-			<input
-				id="current_password"
-				name="current_password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
-		<div class="field">
-			<label for="new_password">New password</label>
-			<input
-				id="new_password"
-				name="new_password"
-				type="password"
-				autocomplete="new-password"
-				required
-				minlength="15"
-				maxlength="128"
-				aria-describedby="new-password-hint"
-			/>
-			<p class="hint" id="new-password-hint">15 to 128 characters.</p>
-		</div>
-		<div class="field">
-			<label for="new_password_confirm">Repeat new password</label>
-			<input
-				id="new_password_confirm"
-				name="new_password_confirm"
-				type="password"
-				autocomplete="new-password"
-				required
-				minlength="15"
-				maxlength="128"
-			/>
-		</div>
-		<div class="form-actions">
-			<button class="button" type="submit">Change password</button>
-		</div>
-	</form>
-</section>
-{/if}
 
 <section class="card" aria-labelledby="everywhere-heading">
 	<h2 id="everywhere-heading">Sign out everywhere</h2>
 	<p>
-		Ends every session for this account, including this one. Confirm with {data.provider
-			? 'a code we email you'
-			: 'your password'}.
+		Ends every session for this account, including this one. Confirm with a code we email you.
 	</p>
 	<form method="POST" action="?/revokeAll" class="form" novalidate>
 		{#if errorFor('revokeAll')}
@@ -117,7 +57,6 @@
 		<FreshConfirmation
 			id="revoke"
 			form="revokeAll"
-			provider={data.provider}
 			codeSent={codeSentFor('revokeAll')}
 			email={account.email}
 		/>
@@ -147,7 +86,6 @@
 		<FreshConfirmation
 			id="delete"
 			form="deleteAccount"
-			provider={data.provider}
 			codeSent={codeSentFor('deleteAccount')}
 			email={account.email}
 		/>

@@ -13,24 +13,13 @@ export function cookieSecure(): boolean {
 	return config().secure;
 }
 
+/**
+ * The credential for this request's API calls: the provider's access token opened from the
+ * sealed cookie (neon/session.ts). The old password-session cookie is no longer read; signing
+ * out or in clears it.
+ */
 export function readSessionSecret(cookies: Cookies): string | undefined {
-	// Signed in through the provider: the access token opened for this request (neon/session.ts).
-	const token = openedAccessToken(cookies);
-	if (token) return token;
-	const value = cookies.get(config().name);
-	// Opaque URL-safe secret; anything else is not ours.
-	return value && /^[A-Za-z0-9_-]{43,128}$/.test(value) ? value : undefined;
-}
-
-export function storeSession(cookies: Cookies, secret: string, expiresAt: Date): void {
-	const { name, secure } = config();
-	cookies.set(name, secret, {
-		path: '/',
-		httpOnly: true,
-		secure,
-		sameSite: 'lax',
-		expires: expiresAt
-	});
+	return openedAccessToken(cookies);
 }
 
 export function clearSession(cookies: Cookies): void {
