@@ -17,6 +17,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 
 from app.skydiver.access.policy import Actor, Role, actor_roles
+from app.skydiver.identity.api import signed_in_at
 from app.skydiver.identity.service import (
     IdentityService,
     NotAuthenticated,
@@ -54,7 +55,9 @@ class AccessDependencies:
         ) -> Actor:
             try:
                 viewer = service().current_viewer(
-                    secret=secret, live=request.method not in _READ_METHODS
+                    secret=secret,
+                    live=request.method not in _READ_METHODS,
+                    signed_in_at=signed_in_at(request),
                 )
             except NotAuthenticated:
                 raise _denied(

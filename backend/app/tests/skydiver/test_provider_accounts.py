@@ -35,7 +35,9 @@ class Fake:
         return answer
 
 
-def response(status: int, body: Any = None, cookies: list[str] | None = None):
+def response(
+    status: int, body: Any = None, cookies: list[str] | None = None
+) -> httpx.Response:
     headers = [("set-cookie", c) for c in cookies or []]
     return httpx.Response(status, json=body, headers=headers)
 

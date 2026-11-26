@@ -15,7 +15,9 @@ from fastapi import APIRouter, Depends, Header, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field
 
+from app.skydiver.identity.policy import parse_signed_in_at
 from app.skydiver.identity.service import (
+    CodeRejected,
     ConfirmationFailed,
     IdentityError,
     IdentityService,
@@ -36,10 +38,14 @@ from app.skydiver.identity.service import (
 PREFIX = "/api/skydiver/v1/auth"
 CLIENT_IP_HEADER = "x-organiser-client-ip"
 PROXY_KEY_HEADER = "x-organiser-proxy-key"
+# When a provider sign-in happened (the ID token's auth_time, Unix seconds). The web
+# server sets it from its sealed session cookie on every call with a provider token.
+SIGNED_IN_AT_HEADER = "x-organiser-signed-in-at"
 
 # Bounds on input size: hashing work is only spent on bounded strings.
 Password = Annotated[str, Field(min_length=1, max_length=1024)]
 Token = Annotated[str, Field(min_length=1, max_length=128)]
+Code = Annotated[str, Field(min_length=1, max_length=16)]
 LoginEmail = Annotated[str, Field(min_length=3, max_length=254)]
 
 
@@ -72,8 +78,12 @@ class PasswordChangeIn(BaseModel):
     new_password: Password
 
 
-class PasswordConfirmIn(BaseModel):
-    password: Password
+class ConfirmIn(BaseModel):
+    """A fresh confirmation: `code` (emailed) for provider sign-ins, `password` for
+    the legacy sessions until passwords go."""
+
+    password: Password | None = None
+    code: Code | None = None
 
 
 class ViewerOut(BaseModel):
@@ -108,6 +118,7 @@ _STATUS: dict[type[IdentityError], int] = {
     ProviderEmailUnverified: status.HTTP_403_FORBIDDEN,
     InvalidCredentials: status.HTTP_401_UNAUTHORIZED,
     ConfirmationFailed: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    CodeRejected: status.HTTP_422_UNPROCESSABLE_CONTENT,
     PasswordRejected: status.HTTP_422_UNPROCESSABLE_CONTENT,
     RegistrationClosed: status.HTTP_403_FORBIDDEN,
     RegistrationBusy: status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -152,6 +163,10 @@ def _bearer(authorization: Annotated[str | None, Header()] = None) -> str:
         if scheme.lower() == "bearer" and value.strip():
             return value.strip()
     return ""
+
+
+def signed_in_at(request: Request) -> int | None:
+    return parse_signed_in_at(request.headers.get(SIGNED_IN_AT_HEADER))
 
 
 def client_ip_resolver(proxy_key: str | None) -> Callable[[Request], str]:
@@ -225,9 +240,13 @@ def create_router(
         response_model=ViewerOut,
         dependencies=deps,
     )
-    def get_session(secret: Bearer) -> ViewerOut | JSONResponse:
+    def get_session(secret: Bearer, request: Request) -> ViewerOut | JSONResponse:
         try:
-            return _viewer(service().current_viewer(secret=secret, live=False))
+            return _viewer(
+                service().current_viewer(
+                    secret=secret, live=False, signed_in_at=signed_in_at(request)
+                )
+            )
         except IdentityError as error:
             return _problem(error)
 
@@ -247,7 +266,11 @@ def create_router(
         """
         try:
             return _viewer(
-                service().link_identity(token=secret, client_ip=client_ip(request))
+                service().link_identity(
+                    token=secret,
+                    client_ip=client_ip(request),
+                    signed_in_at=signed_in_at(request),
+                )
             )
         except IdentityError as error:
             return _problem(error)
@@ -269,12 +292,15 @@ def create_router(
         status_code=status.HTTP_204_NO_CONTENT,
         dependencies=deps,
     )
-    def revoke_all(
-        body: PasswordConfirmIn, secret: Bearer, request: Request
-    ) -> Response:
+    def revoke_all(body: ConfirmIn, secret: Bearer, request: Request) -> Response:
+        """Sign out everywhere; provider sign-ins confirm with a fresh emailed code."""
         try:
             service().revoke_all(
-                secret=secret, password=body.password, client_ip=client_ip(request)
+                secret=secret,
+                password=body.password,
+                code=body.code,
+                client_ip=client_ip(request),
+                signed_in_at=signed_in_at(request),
             )
         except IdentityError as error:
             return _problem(error)
@@ -286,17 +312,44 @@ def create_router(
         status_code=status.HTTP_204_NO_CONTENT,
         dependencies=deps,
     )
-    def delete_account(
-        body: PasswordConfirmIn, secret: Bearer, request: Request
-    ) -> Response:
-        """Delete the caller's account and owned records now; needs the password."""
+    def delete_account(body: ConfirmIn, secret: Bearer, request: Request) -> Response:
+        """Delete the caller's account and owned records now; needs a fresh
+        confirmation (emailed code, or the password for legacy sessions)."""
         try:
             service().delete_account(
-                secret=secret, password=body.password, client_ip=client_ip(request)
+                secret=secret,
+                password=body.password,
+                code=body.code,
+                client_ip=client_ip(request),
+                signed_in_at=signed_in_at(request),
             )
         except IdentityError as error:
             return _problem(error)
         return Response(status_code=status.HTTP_204_NO_CONTENT, headers=NO_STORE)
+
+    @router.post(
+        "/confirmation-code",
+        operation_id="sendConfirmationCode",
+        status_code=status.HTTP_202_ACCEPTED,
+        response_model=Accepted,
+        dependencies=deps,
+    )
+    def send_confirmation_code(
+        secret: Bearer, request: Request
+    ) -> Accepted | JSONResponse:
+        """Email a fresh code to the caller's own linked address (provider sign-ins).
+
+        The same answer whether or not the address is over its hourly limit.
+        """
+        try:
+            service().send_confirmation_code(
+                secret=secret,
+                client_ip=client_ip(request),
+                signed_in_at=signed_in_at(request),
+            )
+        except IdentityError as error:
+            return _problem(error)
+        return Accepted()
 
     @router.post(
         "/password",

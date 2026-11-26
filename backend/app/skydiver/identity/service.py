@@ -13,6 +13,11 @@ from datetime import datetime
 from typing import Protocol
 
 from app.skydiver.identity import policy
+from app.skydiver.identity.accounts import (
+    AccountsUnavailable,
+    CodeCheck,
+    ProviderSession,
+)
 from app.skydiver.identity.federation import (
     FederatedToken,
     ProviderUnavailable,
@@ -37,6 +42,16 @@ class PasswordHasher(Protocol):
     def burn(self, password: str) -> None:
         """Spend comparable time when no account exists (timing parity)."""
         ...
+
+
+class ProviderAccounts(Protocol):
+    """The provider's code, session and user calls (design section 11, account admin)."""
+
+    def send_code(self, email: str) -> None: ...
+    def check_code(self, email: str, code: str) -> CodeCheck | None: ...
+    def revoke_all_sessions(self, session: ProviderSession) -> None: ...
+    def end_session(self, session: ProviderSession) -> None: ...
+    def delete_user(self, subject: str) -> None: ...
 
 
 class Mailer(Protocol):
@@ -71,6 +86,8 @@ class Profile:
     person_id: uuid.UUID
     display_name: str | None
     email_verified_at: datetime | None
+    # Sign out everywhere: provider sign-ins that started earlier no longer count.
+    sessions_not_before: datetime | None = None
 
 
 class IdentityStore(Protocol):
@@ -190,6 +207,13 @@ class IdentityStore(Protocol):
         ...
 
     def find_link(self, issuer: str, subject: str) -> uuid.UUID | None: ...
+    def linked_email(self, issuer: str, subject: str) -> str | None:
+        """The verified address the identity was linked with."""
+        ...
+
+    def set_sessions_not_before(
+        self, account_id: uuid.UUID, cutoff: datetime
+    ) -> None: ...
 
     def create_link(
         self,
@@ -227,6 +251,12 @@ class InvalidCredentials(IdentityError):
 
 class ConfirmationFailed(IdentityError):
     code = "password_confirmation_failed"
+
+
+class CodeRejected(IdentityError):
+    """The emailed code was wrong, expired, used, or proves a different person."""
+
+    code = "code_confirmation_failed"
 
 
 class RegistrationClosed(IdentityError):
@@ -299,6 +329,15 @@ class NewSession:
 
 
 @dataclass(frozen=True)
+class _Caller:
+    """A signed-in provider identity and the account it is linked to."""
+
+    account_id: uuid.UUID
+    subject: str
+    email: str
+
+
+@dataclass(frozen=True)
 class IdentityConfig:
     web_origin: str
     registration_open: bool
@@ -329,6 +368,7 @@ class IdentityService:
         clock: Clock,
         config: IdentityConfig,
         federation: TokenVerifier | None = None,
+        accounts: ProviderAccounts | None = None,
     ) -> None:
         self._stores = stores
         self._hasher = hasher
@@ -336,6 +376,7 @@ class IdentityService:
         self._clock = clock
         self._config = config
         self._federation = federation
+        self._accounts = accounts
 
     # -- registration and verification ------------------------------------------
 
@@ -475,13 +516,17 @@ class IdentityService:
             raise InvalidCredentials()
         return result
 
-    def current_viewer(self, *, secret: str, live: bool = True) -> Viewer:
+    def current_viewer(
+        self, *, secret: str, live: bool = True, signed_in_at: int | None = None
+    ) -> Viewer:
         """The signed-in viewer for our session secret or a provider access token.
 
         `live=False` (reads) lets a provider token's check be reused for up to 30 s.
+        A provider token also needs `signed_in_at`, when that sign-in happened, which
+        must not be before the account's last sign out everywhere.
         """
-        if self._federation is not None and is_federated_token(secret):
-            return self._federated_viewer(secret, live=live)
+        if self._is_provider_token(secret):
+            return self._federated_viewer(secret, live=live, signed_in_at=signed_in_at)
         now = self._clock()
         with self._stores() as store:
             account, profile, session = self._authenticated(store, secret, now)
@@ -501,14 +546,19 @@ class IdentityService:
         except ProviderUnavailable:
             raise ProviderUnavailableError() from None
 
-    def _federated_viewer(self, token: str, *, live: bool) -> Viewer:
+    def _is_provider_token(self, secret: str) -> bool:
+        return self._federation is not None and is_federated_token(secret)
+
+    def _federated_viewer(
+        self, token: str, *, live: bool, signed_in_at: int | None
+    ) -> Viewer:
         verified = self._verify_token(token, live=live)
         now = self._clock()
         with self._stores() as store:
             account_id = store.find_link(verified.issuer, verified.subject)
             if account_id is None:
                 raise NotLinked()
-            return self._linked_viewer(store, account_id, verified, now)
+            return self._linked_viewer(store, account_id, verified, now, signed_in_at)
 
     def _linked_viewer(
         self,
@@ -516,17 +566,23 @@ class IdentityService:
         account_id: uuid.UUID,
         verified: FederatedToken,
         now: datetime,
+        signed_in_at: int | None,
     ) -> Viewer:
         account = store.get_account(account_id)
         if account is None or not account.is_active:
             # Suspension takes effect on the next request, as with sessions.
             raise NotAuthenticated()
         profile = store.profile(account.id, now)
+        # Read from the database on every request, so sign out everywhere is immediate.
+        if not policy.signed_in_in_time(signed_in_at, profile.sessions_not_before, now):
+            raise NotAuthenticated()
         return self._viewer(
             account, profile, verified.expires_at, store.roles_for(account.id)
         )
 
-    def link_identity(self, *, token: str, client_ip: str) -> Viewer:
+    def link_identity(
+        self, *, token: str, client_ip: str, signed_in_at: int | None = None
+    ) -> Viewer:
         """After a provider sign-in: the linked account's viewer, linking it first if needed.
 
         An unlinked identity links to the existing account with its *verified* email,
@@ -541,7 +597,7 @@ class IdentityService:
         with self._stores() as store:
             linked = store.find_link(verified.issuer, verified.subject)
             if linked is not None:
-                return self._linked_viewer(store, linked, verified, now)
+                return self._linked_viewer(store, linked, verified, now, signed_in_at)
         try:
             profile = self._federation.profile(token)
         except TokenRejected:
@@ -555,7 +611,9 @@ class IdentityService:
             for _ in range(REGISTRATION_ATTEMPTS):
                 linked = store.find_link(verified.issuer, verified.subject)
                 if linked is not None:
-                    return self._linked_viewer(store, linked, verified, now)
+                    return self._linked_viewer(
+                        store, linked, verified, now, signed_in_at
+                    )
                 account = store.find_account_by_email(email)
                 if account is None:
                     self._check(store, policy.REGISTER_IP, now, client_ip)
@@ -603,7 +661,9 @@ class IdentityService:
                     continue  # linked concurrently (duplicate callback); re-read
                 # The provider verified this address.
                 store.mark_email_verified(account.id, email, now)
-                return self._linked_viewer(store, account.id, verified, now)
+                return self._linked_viewer(
+                    store, account.id, verified, now, signed_in_at
+                )
             raise CommitThen(RegistrationBusy())
 
     def logout(self, *, secret: str) -> None:
@@ -624,6 +684,55 @@ class IdentityService:
         with self._stores() as store:
             account, _, _ = self._authenticated(store, secret, now)
             self._confirm_password(store, account, password, now, client_ip)
+
+    def confirm(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Fresh confirmation for a sensitive operation (records restore): a password
+        for our own sessions, an emailed code for provider sign-ins."""
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            _cleanup(accounts.end_session, check.session)
+            return
+        if password is None:
+            raise ConfirmationFailed()
+        self.confirm_password(secret=secret, password=password, client_ip=client_ip)
+
+    def send_confirmation_code(
+        self, *, secret: str, client_ip: str, signed_in_at: int | None = None
+    ) -> None:
+        """Ask the provider to email a sign-in code to the caller's own linked address.
+
+        Never an address from the request. Over the per-address limit the answer is
+        the same as for a sent code; only the per-IP limit is visible (design 6).
+        """
+        if not self._is_provider_token(secret):
+            raise NotAuthenticated()
+        accounts = self._require_accounts()
+        caller = self._federated_caller(secret, signed_in_at)
+        ip = policy.client_bucket(client_ip)
+        ip_hit = self.reserve(rule=policy.CODE_SEND_IP, key=ip)
+        try:
+            address_hit = self.reserve(
+                rule=policy.CODE_SEND_ADDRESS, key=policy.normalize_email(caller.email)
+            )
+        except Throttled:
+            return
+        try:
+            accounts.send_code(caller.email)
+        except AccountsUnavailable:
+            # Nothing was sent: the attempt costs nothing.
+            self.refund(hit_id=address_hit)
+            self.refund(hit_id=ip_hit)
+            raise ProviderUnavailableError() from None
 
     def consume(self, *, rule: ThrottleRule, key: str) -> None:
         """Count one attempt against `rule` for `key`; Throttled when over the limit.
@@ -661,7 +770,34 @@ class IdentityService:
         with self._stores() as store:
             store.throttle_forget(hit_id=hit_id)
 
-    def revoke_all(self, *, secret: str, password: str, client_ip: str) -> None:
+    def revoke_all(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Sign out everywhere. A provider sign-in confirms with a fresh emailed code:
+        every provider sign-in that started before now stops counting (enforced here,
+        whatever the provider still holds), then the provider's sessions are revoked
+        with the session the code check created (best effort, after the commit)."""
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            now = self._clock()
+            with self._stores() as store:
+                store.lock_account(caller.account_id, now)
+                store.set_sessions_not_before(caller.account_id, now)
+                store.revoke_sessions(
+                    now=now, reason="revoke_all", account_id=caller.account_id
+                )
+            _cleanup(accounts.revoke_all_sessions, check.session)
+            return
+        if password is None:
+            raise ConfirmationFailed()
         client_ip = policy.client_bucket(client_ip)
         now = self._clock()
         with self._stores() as store:
@@ -669,14 +805,33 @@ class IdentityService:
             self._confirm_password(store, account, password, now, client_ip)
             store.revoke_sessions(now=now, reason="revoke_all", account_id=account.id)
 
-    def delete_account(self, *, secret: str, password: str, client_ip: str) -> None:
-        """Delete the caller's account and everything it owns, after a fresh password.
+    def delete_account(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Delete the caller's account and everything it owns, after a fresh password
+        (our own sessions) or a fresh emailed code (provider sign-ins).
 
         One transaction: the session, profile, follows, blocks, posts, logbook, gear,
         places, history, saves, plans, restore receipts and reports by or about the
         person go together. Directory and moderation history keep their records with
         the person reference cleared (foreign keys SET NULL).
         """
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            with self._stores() as store:
+                store.delete_account(caller.account_id)
+            _cleanup(accounts.end_session, check.session)
+            return
+        if password is None:
+            raise ConfirmationFailed()
         client_ip = policy.client_bucket(client_ip)
         now = self._clock()
         with self._stores() as store:
@@ -817,6 +972,61 @@ class IdentityService:
         profile = store.profile(account.id, now)
         return account, profile, session
 
+    def _require_accounts(self) -> ProviderAccounts:
+        if self._accounts is None:
+            raise ProviderUnavailableError()
+        return self._accounts
+
+    def _federated_caller(self, token: str, signed_in_at: int | None) -> _Caller:
+        """The signed-in provider identity (checked live) with its account and address."""
+        verified = self._verify_token(token, live=True)
+        now = self._clock()
+        with self._stores() as store:
+            account_id = store.find_link(verified.issuer, verified.subject)
+            email = store.linked_email(verified.issuer, verified.subject)
+            if account_id is None or email is None:
+                raise NotLinked()
+            self._linked_viewer(store, account_id, verified, now, signed_in_at)
+        return _Caller(account_id=account_id, subject=verified.subject, email=email)
+
+    def _confirm_code(
+        self,
+        accounts: ProviderAccounts,
+        caller: _Caller,
+        code: str | None,
+        client_ip: str,
+    ) -> CodeCheck:
+        """Check a fresh code with the provider in this request (design 3.4).
+
+        The provider consumes it, so a replay fails; the user it proves must be the
+        caller. Slots are reserved before the provider call; a wrong code keeps its
+        slot, a right one or an unreachable provider gives them back.
+        """
+        if not code:
+            raise CodeRejected()
+        ip = policy.client_bucket(client_ip)
+        pair = "\x1f".join((ip, policy.normalize_email(caller.email)))
+        pair_hit = self.reserve(rule=policy.CODE_CHECK_PAIR, key=pair)
+        try:
+            ip_hit = self.reserve(rule=policy.CODE_CHECK_IP, key=ip)
+        except Throttled:
+            self.refund(hit_id=pair_hit)
+            raise
+        try:
+            check = accounts.check_code(caller.email, code)
+        except AccountsUnavailable:
+            self.refund(hit_id=pair_hit)
+            self.refund(hit_id=ip_hit)
+            raise ProviderUnavailableError() from None
+        if check is None:
+            raise CodeRejected()
+        if check.subject != caller.subject:
+            _cleanup(accounts.end_session, check.session)
+            raise CodeRejected()
+        self.refund(hit_id=pair_hit)
+        self.refund(hit_id=ip_hit)
+        return check
+
     def _open_session(
         self,
         store: IdentityStore,
@@ -942,6 +1152,14 @@ class IdentityService:
 
 
 RESERVE_ATTEMPTS = 5
+
+
+def _cleanup(call: Callable[[ProviderSession], None], session: ProviderSession) -> None:
+    """Provider clean-up after our change committed: logged, never undoes it."""
+    try:
+        call(session)
+    except AccountsUnavailable:
+        logger.warning("Provider session clean-up failed")
 
 
 class Contended(Exception):

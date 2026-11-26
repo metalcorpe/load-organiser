@@ -3,13 +3,16 @@
 `GET /records/export` returns the owner's records as a private attachment (format
 v1; see docs/product/export-format.md). `POST /records/restore/check` validates an
 archive and previews counts and eligibility without writing. `POST /records/restore`
-restores it into empty records; it needs a confirmed email and a fresh password
-in `x-organiser-confirm-password` (sent only by the web server, like the bearer).
+restores it into empty records; it needs a confirmed email and a fresh confirmation
+sent only by the web server, like the bearer: an emailed code in
+`x-organiser-confirm-code` for provider sign-ins, or the password in
+`x-organiser-confirm-password` for the legacy sessions.
 Archive bodies are raw `application/json`, at most 8 MiB, read with a byte cap.
 
 Errors: 400 `archive_malformed` / `archive_version_unsupported`, 413
 `archive_too_large`, 422 `archive_invalid` (with a content-free `problem`) or
-`password_confirmation_failed`, 409 `records_not_empty`, 429 `too_many_attempts`.
+`password_confirmation_failed` / `code_confirmation_failed`, 409 `records_not_empty`,
+429 `too_many_attempts`, 503 `provider_unavailable`.
 """
 
 from collections.abc import Callable
@@ -24,11 +27,14 @@ from pydantic import BaseModel, Field
 from app.skydiver.access.http import AccessDependencies, bearer_secret
 from app.skydiver.access.policy import Actor
 from app.skydiver.directory.policy import DirectoryRuleError
+from app.skydiver.identity.api import signed_in_at
 from app.skydiver.identity.policy import ThrottleRule
 from app.skydiver.identity.service import (
+    CodeRejected,
     ConfirmationFailed,
     IdentityService,
     NotAuthenticated,
+    ProviderUnavailableError,
     Throttled,
 )
 from app.skydiver.records.policy import RAW_MAX_BYTES, ArchiveInvalid
@@ -43,6 +49,7 @@ from app.skydiver.records.service import (
 PREFIX = "/api/skydiver/v1"
 NO_STORE = {"cache-control": "no-store"}
 PASSWORD_HEADER = "x-organiser-confirm-password"
+CODE_HEADER = "x-organiser-confirm-code"
 
 EXPORT_RULE = ThrottleRule("records_export", 1, timedelta(minutes=5))
 SPREADSHEET_RULE = ThrottleRule("records_spreadsheet", 1, timedelta(minutes=5))
@@ -102,7 +109,7 @@ class RestoreOut(BaseModel):
 
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
-    code: {"model": Problem} for code in (400, 401, 403, 409, 413, 422, 429)
+    code: {"model": Problem} for code in (400, 401, 403, 409, 413, 422, 429, 503)
 }
 _ARCHIVE_BODY: dict[str, Any] = {
     "requestBody": {
@@ -143,12 +150,14 @@ def _problem(error: Exception) -> JSONResponse:
         code, body = status.HTTP_413_CONTENT_TOO_LARGE, {"detail": "archive_too_large"}
     elif isinstance(error, ArchiveInvalid):
         code, body["problem"] = status.HTTP_422_UNPROCESSABLE_CONTENT, error.problem
-    elif isinstance(error, ConfirmationFailed | DirectoryRuleError):
+    elif isinstance(error, ConfirmationFailed | CodeRejected | DirectoryRuleError):
         code = status.HTTP_422_UNPROCESSABLE_CONTENT
     elif isinstance(error, RecordsNotEmpty):
         code = status.HTTP_409_CONFLICT
     elif isinstance(error, NotAuthenticated):
         code, body = status.HTTP_401_UNAUTHORIZED, {"detail": "not_authenticated"}
+    elif isinstance(error, ProviderUnavailableError):
+        code = status.HTTP_503_SERVICE_UNAVAILABLE
     elif isinstance(error, Throttled):
         code = status.HTTP_429_TOO_MANY_REQUESTS
         headers["retry-after"] = str(error.retry_after_seconds)
@@ -179,6 +188,8 @@ def create_router(
         _BodyTooLarge,
         ArchiveInvalid,
         ConfirmationFailed,
+        CodeRejected,
+        ProviderUnavailableError,
         RecordsNotEmpty,
         NotAuthenticated,
         Throttled,
@@ -313,15 +324,19 @@ def create_router(
         actor: Writer,
         secret: Annotated[str, Depends(bearer_secret)],
     ) -> RestoreOut | JSONResponse:
-        password = request.headers.get(PASSWORD_HEADER, "")
+        password = request.headers.get(PASSWORD_HEADER) or None
+        code = request.headers.get(CODE_HEADER) or None
         ip = client_ip(request)
+        started = signed_in_at(request)
         try:
             raw = await _raw(request)
-            if not password:
-                raise ConfirmationFailed()
             await run_in_threadpool(
-                lambda: identity().confirm_password(
-                    secret=secret, password=password, client_ip=ip
+                lambda: identity().confirm(
+                    secret=secret,
+                    password=password,
+                    code=code,
+                    client_ip=ip,
+                    signed_in_at=started,
                 )
             )
             result = await run_in_threadpool(

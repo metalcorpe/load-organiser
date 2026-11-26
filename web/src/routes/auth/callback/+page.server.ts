@@ -37,7 +37,12 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		return { reason: 'failed' as const };
 	}
 
-	const linked = await linkProviderSession(createRequestApi(), signedIn.accessToken, getClientAddress());
+	const linked = await linkProviderSession(
+		createRequestApi(),
+		signedIn.accessToken,
+		signedIn.authTime,
+		getClientAddress()
+	);
 	if (!linked.ok) {
 		if (linked.reason === 'registration_closed') return { reason: 'closed' as const };
 		if (linked.reason === 'email_unverified') return { reason: 'unverified' as const };

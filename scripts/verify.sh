@@ -228,7 +228,7 @@ EOF
     -d "{\"email\":\"$reviewer_email\"}" | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
   curl -sf -o /dev/null -X POST "http://127.0.0.1:$api_port/api/skydiver/v1/auth/provider-session" \
     -H "authorization: Bearer $reviewer_token" -H "x-organiser-proxy-key: $proxy_key" \
-    -H 'x-organiser-client-ip: 10.99.0.1'
+    -H 'x-organiser-client-ip: 10.99.0.1' -H "x-organiser-signed-in-at: $(date +%s)"
   in_backend "$env_file" "PYTHONPATH='$B' uv run --project '$B' python -m app.skydiver.access.grant reviewer '$reviewer_email'"
   cat >"$SCRATCH/e2e-$i.env" <<EOF
 export E2E_API_ORIGIN=http://127.0.0.1:$api_port E2E_MAIL_OUTBOX=$outbox E2E_API_PROXY_KEY=$proxy_key

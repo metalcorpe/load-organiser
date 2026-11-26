@@ -19,7 +19,7 @@ from sqlmodel import Session, col
 from app.core.db import engine
 from app.models import User
 from app.skydiver.adapters import AppPasswordHasher
-from app.skydiver.identity.api import PREFIX, create_router
+from app.skydiver.identity.api import PREFIX, SIGNED_IN_AT_HEADER, create_router
 from app.skydiver.identity.federation import (
     FederatedProfile,
     FederatedToken,
@@ -82,16 +82,25 @@ class Harness:
     def link(self, token: str) -> tuple[int, dict[str, object]]:
         response = self.client.post(
             f"{PREFIX}/provider-session",
-            headers={"authorization": f"Bearer {token}", "x-test-ip": _ip()},
+            headers=_provider_headers(token),
         )
         return response.status_code, response.json()
 
     def session(self, token: str) -> tuple[int, dict[str, object]]:
         response = self.client.get(
             f"{PREFIX}/session",
-            headers={"authorization": f"Bearer {token}", "x-test-ip": _ip()},
+            headers=_provider_headers(token),
         )
         return response.status_code, response.json()
+
+
+def _provider_headers(token: str) -> dict[str, str]:
+    """As the web server sends them: the token and when that sign-in happened."""
+    return {
+        "authorization": f"Bearer {token}",
+        "x-test-ip": _ip(),
+        SIGNED_IN_AT_HEADER: str(int(datetime.now(UTC).timestamp())),
+    }
 
 
 def _ip() -> str:

@@ -122,9 +122,10 @@ export async function getViewer(api: ApiTransport, secret: string): Promise<Outc
 export async function linkProviderSession(
 	api: ApiTransport,
 	accessToken: string,
+	signedInAt: number,
 	clientIp: string
 ): Promise<Outcome<Viewer>> {
-	const outcome = await call(api, 'linkProviderSession', { bearer: accessToken, clientIp });
+	const outcome = await call(api, 'linkProviderSession', { bearer: accessToken, signedInAt, clientIp });
 	if (!outcome.ok) return outcome;
 	return isViewerOut(outcome.value)
 		? { ok: true, value: toViewer(outcome.value) }

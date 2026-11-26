@@ -907,6 +907,23 @@ export type ComponentUseOut = {
 };
 
 /**
+ * ConfirmIn
+ *
+ * A fresh confirmation: `code` (emailed) for provider sign-ins, `password` for
+ * the legacy sessions until passwords go.
+ */
+export type ConfirmIn = {
+    /**
+     * Code
+     */
+    code?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+};
+
+/**
  * CurrencyOut
  *
  * Guidance computed from your own dated entries; not a verified status.
@@ -2880,16 +2897,6 @@ export type PasswordChangeIn = {
      * New Password
      */
     new_password: string;
-};
-
-/**
- * PasswordConfirmIn
- */
-export type PasswordConfirmIn = {
-    /**
-     * Password
-     */
-    password: string;
 };
 
 /**
@@ -5588,7 +5595,7 @@ export type AppSkydiverSocialApiProblem = {
 };
 
 export type DeleteAccountData = {
-    body: PasswordConfirmIn;
+    body: ConfirmIn;
     headers?: {
         /**
          * Authorization
@@ -5637,6 +5644,57 @@ export type DeleteAccountResponses = {
 };
 
 export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
+export type SendConfirmationCodeData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/auth/confirmation-code';
+};
+
+export type SendConfirmationCodeErrors = {
+    /**
+     * Bad Request
+     */
+    400: AppSkydiverIdentityApiProblem;
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverIdentityApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverIdentityApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverIdentityApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverIdentityApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverIdentityApiProblem;
+};
+
+export type SendConfirmationCodeError = SendConfirmationCodeErrors[keyof SendConfirmationCodeErrors];
+
+export type SendConfirmationCodeResponses = {
+    /**
+     * Successful Response
+     */
+    202: Accepted;
+};
+
+export type SendConfirmationCodeResponse = SendConfirmationCodeResponses[keyof SendConfirmationCodeResponses];
 
 export type ResendVerificationData = {
     body?: never;
@@ -6119,7 +6177,7 @@ export type CreateSessionResponses = {
 export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];
 
 export type RevokeAllSessionsData = {
-    body: PasswordConfirmIn;
+    body: ConfirmIn;
     headers?: {
         /**
          * Authorization
@@ -11545,6 +11603,10 @@ export type GetRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type GetRecordsError = GetRecordsErrors[keyof GetRecordsErrors];
@@ -11600,6 +11662,10 @@ export type ExportRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type ExportRecordsError = ExportRecordsErrors[keyof ExportRecordsErrors];
@@ -11658,6 +11724,10 @@ export type RestoreRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type RestoreRecordsError = RestoreRecordsErrors[keyof RestoreRecordsErrors];
@@ -11718,6 +11788,10 @@ export type CheckRestoreErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type CheckRestoreError = CheckRestoreErrors[keyof CheckRestoreErrors];
@@ -11786,6 +11860,10 @@ export type ExportSpreadsheetErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type ExportSpreadsheetError = ExportSpreadsheetErrors[keyof ExportSpreadsheetErrors];

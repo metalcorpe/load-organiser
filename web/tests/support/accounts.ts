@@ -30,13 +30,27 @@ function clientIp(): string {
 	return `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
 }
 
+/** When each provider token's sign-in happened (Unix seconds), as the web server's sealed cookie would say. */
+const signedIn = new Map<string, number>();
+
+/**
+ * The bearer headers the web server sends: a provider token also says when its sign-in
+ * happened, which the API requires (sign out everywhere cuts off earlier sign-ins).
+ */
+export function bearerHeaders(bearer: string): Record<string, string> {
+	const at = signedIn.get(bearer);
+	return at === undefined
+		? { authorization: `Bearer ${bearer}` }
+		: { authorization: `Bearer ${bearer}`, 'x-organiser-signed-in-at': String(at) };
+}
+
 async function post(path: string, body: unknown, bearer?: string): Promise<Response> {
 	const headers: Record<string, string> = {
 		'content-type': 'application/json',
 		'x-organiser-proxy-key': proxyKey(),
 		'x-organiser-client-ip': clientIp()
 	};
-	if (bearer) headers.authorization = `Bearer ${bearer}`;
+	if (bearer) Object.assign(headers, bearerHeaders(bearer));
 	return fetch(`${api()}/api/skydiver/v1/auth${path}`, {
 		method: 'POST',
 		headers,
@@ -80,7 +94,7 @@ export async function createPasswordAccount(
 /** Direct API probe: does this raw session secret still authenticate? */
 export async function sessionStatus(secret: string): Promise<number> {
 	const response = await fetch(`${api()}/api/skydiver/v1/auth/session`, {
-		headers: { authorization: `Bearer ${secret}` }
+		headers: bearerHeaders(secret)
 	});
 	return response.status;
 }
@@ -110,7 +124,7 @@ export async function apiCall(
 ): Promise<Response> {
 	const headers: Record<string, string> = {};
 	if (body !== undefined) headers['content-type'] = 'application/json';
-	if (bearer) headers.authorization = `Bearer ${bearer}`;
+	if (bearer) Object.assign(headers, bearerHeaders(bearer));
 	return fetch(`${api()}/api/skydiver/v1${path}`, {
 		method,
 		headers,
@@ -160,7 +174,9 @@ export async function providerToken(email: string): Promise<string> {
 		body: JSON.stringify({ email })
 	});
 	if (response.status !== 200) throw new Error(`test token failed: ${response.status}`);
-	return ((await response.json()) as { access_token: string }).access_token;
+	const token = ((await response.json()) as { access_token: string }).access_token;
+	signedIn.set(token, Math.floor(Date.now() / 1000));
+	return token;
 }
 
 /**

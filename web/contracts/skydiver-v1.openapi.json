@@ -1812,6 +1812,39 @@
         "title": "ComponentUseOut",
         "type": "object"
       },
+      "ConfirmIn": {
+        "description": "A fresh confirmation: `code` (emailed) for provider sign-ins, `password` for\nthe legacy sessions until passwords go.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "title": "ConfirmIn",
+        "type": "object"
+      },
       "CurrencyOut": {
         "description": "Guidance computed from your own dated entries; not a verified status.",
         "properties": {
@@ -5827,21 +5860,6 @@
           "new_password"
         ],
         "title": "PasswordChangeIn",
-        "type": "object"
-      },
-      "PasswordConfirmIn": {
-        "properties": {
-          "password": {
-            "maxLength": 1024,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string"
-          }
-        },
-        "required": [
-          "password"
-        ],
-        "title": "PasswordConfirmIn",
         "type": "object"
       },
       "PersonOut": {
@@ -11118,7 +11136,7 @@
   "paths": {
     "/api/skydiver/v1/auth/account/deletion": {
       "post": {
-        "description": "Delete the caller's account and owned records now; needs the password.",
+        "description": "Delete the caller's account and owned records now; needs a fresh\nconfirmation (emailed code, or the password for legacy sessions).",
         "operationId": "deleteAccount",
         "parameters": [
           {
@@ -11142,7 +11160,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordConfirmIn"
+                "$ref": "#/components/schemas/ConfirmIn"
               }
             }
           },
@@ -11214,6 +11232,106 @@
           }
         },
         "summary": "Delete Account",
+        "tags": [
+          "skydiver-identity"
+        ]
+      }
+    },
+    "/api/skydiver/v1/auth/confirmation-code": {
+      "post": {
+        "description": "Email a fresh code to the caller's own linked address (provider sign-ins).\n\nThe same answer whether or not the address is over its hourly limit.",
+        "operationId": "sendConfirmationCode",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send Confirmation Code",
         "tags": [
           "skydiver-identity"
         ]
@@ -12152,6 +12270,7 @@
     },
     "/api/skydiver/v1/auth/sessions/revoke-all": {
       "post": {
+        "description": "Sign out everywhere; provider sign-ins confirm with a fresh emailed code.",
         "operationId": "revokeAllSessions",
         "parameters": [
           {
@@ -12175,7 +12294,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordConfirmIn"
+                "$ref": "#/components/schemas/ConfirmIn"
               }
             }
           },
@@ -23615,6 +23734,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Get Records",
@@ -23722,6 +23851,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Export Records",
@@ -23842,6 +23981,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Restore Records",
@@ -23962,6 +24111,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Check Restore",
@@ -24109,6 +24268,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Export Spreadsheet",

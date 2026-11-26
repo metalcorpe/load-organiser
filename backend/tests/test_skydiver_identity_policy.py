@@ -75,3 +75,34 @@ def test_credential_marker_changes_with_hash() -> None:
     assert policy.credential_marker("$argon2id$a") != policy.credential_marker(
         "$argon2id$b"
     )
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("1795719519", 1795719519),
+        (None, None),
+        ("", None),
+        ("-5", None),
+        ("1e9", None),
+        (" 1795719519", None),
+        ("١٧٩٥٧١٩٥١٩", None),  # non-ASCII digits
+        ("9" * 13, None),
+    ],
+)
+def test_parse_signed_in_at(raw: str | None, expected: int | None) -> None:
+    assert policy.parse_signed_in_at(raw) == expected
+
+
+def test_signed_in_in_time() -> None:
+    now = datetime(2026, 11, 26, 12, 0, 0, 500_000, tzinfo=UTC)
+    second = int(now.timestamp())
+    assert policy.signed_in_in_time(second - 3600, None, now)
+    assert not policy.signed_in_in_time(None, None, now)
+    # A provider clock up to a minute ahead is tolerated, further is not.
+    assert policy.signed_in_in_time(second + 60, None, now)
+    assert not policy.signed_in_in_time(second + 61, None, now)
+    # Sign out everywhere: earlier and same-second sign-ins no longer count.
+    assert not policy.signed_in_in_time(second - 1, now, now)
+    assert not policy.signed_in_in_time(second, now, now)
+    assert policy.signed_in_in_time(second + 1, now, now)

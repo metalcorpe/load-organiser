@@ -59,6 +59,7 @@ export const OPERATIONS = {
 	linkProviderSession: { method: 'POST', path: `${AUTH}/provider-session` },
 	deleteSession: { method: 'DELETE', path: `${AUTH}/session` },
 	revokeAllSessions: { method: 'POST', path: `${AUTH}/sessions/revoke-all` },
+	sendConfirmationCode: { method: 'POST', path: `${AUTH}/confirmation-code` },
 	deleteAccount: { method: 'POST', path: `${AUTH}/account/deletion` },
 	changePassword: { method: 'POST', path: `${AUTH}/password` },
 	resendVerification: { method: 'POST', path: `${AUTH}/email-verification` },
@@ -394,6 +395,14 @@ export interface RequestOptions {
 	rawBody?: Uint8Array<ArrayBuffer>;
 	/** Fresh password for an operation that requires it; sent only to the API. */
 	confirmPassword?: string;
+	/** Fresh emailed code for an operation that requires it (provider sign-ins). */
+	confirmCode?: string;
+	/**
+	 * When the provider sign-in behind `bearer` happened (Unix seconds, from the sealed
+	 * cookie). The API refuses a provider token without it, or from before the account's
+	 * last sign out everywhere; `createRequestApi` fills it in for this request's token.
+	 */
+	signedInAt?: number;
 	/** Opaque session secret from the HttpOnly cookie. */
 	bearer?: string;
 	/** Client address from the platform (`getClientAddress`), for API throttling. */
@@ -462,7 +471,13 @@ export function createApiTransport(options: TransportOptions): ApiTransport {
 			};
 			if (payload !== undefined) headers['content-type'] = spec.contentType ?? 'application/json';
 			if (call.confirmPassword) headers['x-organiser-confirm-password'] = call.confirmPassword;
-			if (call.bearer) headers.authorization = `Bearer ${call.bearer}`;
+			if (call.confirmCode) headers['x-organiser-confirm-code'] = call.confirmCode;
+			if (call.bearer) {
+				headers.authorization = `Bearer ${call.bearer}`;
+				if (call.signedInAt !== undefined && Number.isSafeInteger(call.signedInAt) && call.signedInAt > 0) {
+					headers['x-organiser-signed-in-at'] = String(call.signedInAt);
+				}
+			}
 			// Every call carries the key when one is configured: a hosted API can then
 			// refuse anything that did not come through this server (#161). The client
 			// address is forwarded only alongside it, so the API never trusts it alone.

@@ -66,6 +66,10 @@ class SkydiverAccountState(SQLModel, table=True):
     # The address that was verified; verification lapses if the email changes.
     email_verified_for: str | None = Field(default=None, max_length=255)
     created_at: datetime = Field(sa_column=_instant())
+    # Sign out everywhere: provider sign-ins that started earlier no longer count.
+    sessions_not_before: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
+    )
 
 
 class SkydiverSession(SQLModel, table=True):

@@ -137,6 +137,7 @@ class SqlIdentityStore:
             person_id=person.id,
             display_name=person.display_name,
             email_verified_at=verified,
+            sessions_not_before=state.sessions_not_before,
         )
 
     def profile(self, account_id: uuid.UUID, now: datetime) -> Profile:
@@ -195,6 +196,21 @@ class SqlIdentityStore:
                 col(SkydiverIdentityLink.subject) == subject,
             )
         ).scalar_one_or_none()
+
+    def linked_email(self, issuer: str, subject: str) -> str | None:
+        return self._s.execute(
+            select(col(SkydiverIdentityLink.email_at_link)).where(
+                col(SkydiverIdentityLink.issuer) == issuer,
+                col(SkydiverIdentityLink.subject) == subject,
+            )
+        ).scalar_one_or_none()
+
+    def set_sessions_not_before(self, account_id: uuid.UUID, cutoff: datetime) -> None:
+        self._s.execute(
+            update(SkydiverAccountState)
+            .where(col(SkydiverAccountState.account_id) == account_id)
+            .values(sessions_not_before=cutoff)
+        )
 
     def create_link(
         self,

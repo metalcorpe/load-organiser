@@ -93,6 +93,38 @@ describe('createApiTransport', () => {
 		expect(headers.get('x-organiser-confirm-password')).toBe('pass phrase');
 	});
 
+	it('sends when a provider sign-in happened with its bearer, never alone', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, {}));
+		const api = createApiTransport({ fetch, origin: ORIGIN });
+		await api.request('getSession', { bearer: 'eyJ.token', signedInAt: 1795719519 });
+		await api.request('getHealth', { signedInAt: 1795719519 });
+		await api.request('getSession', { bearer: 'eyJ.token', signedInAt: Number.NaN });
+		const sent = fetch.mock.calls.map(([, init]) => new Headers(init.headers).get('x-organiser-signed-in-at'));
+		expect(sent).toEqual(['1795719519', null, null]);
+	});
+
+	it('sends a fresh emailed code for restore in its own header', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, { outcome: 'restored' }));
+		await createApiTransport({ fetch, origin: ORIGIN }).request('restoreRecords', {
+			bearer: 'eyJ.token',
+			rawBody: new TextEncoder().encode('{}'),
+			confirmCode: '123456'
+		});
+		const headers = new Headers(fetch.mock.calls[0][1].headers);
+		expect(headers.get('x-organiser-confirm-code')).toBe('123456');
+		expect(headers.has('x-organiser-confirm-password')).toBe(false);
+	});
+
+	it('asks for a confirmation code with the bearer only', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(202, { status: 'accepted' }));
+		await createApiTransport({ fetch, origin: ORIGIN }).request('sendConfirmationCode', {
+			bearer: 'eyJ.token'
+		});
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/confirmation-code');
+		expect(init.method).toBe('POST');
+	});
+
 	it('sends an import file as CSV with its choices in the allowlisted query only', async () => {
 		const fetch = vi.fn<FetchLike>(async () => json(200, { outcome: 'imported' }));
 		const api = createApiTransport({ fetch, origin: ORIGIN });

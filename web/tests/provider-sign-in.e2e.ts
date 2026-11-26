@@ -4,7 +4,7 @@
  * code, the callback, the sealed session cookie, sign-out.
  */
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { mailedCode, providerAccount, signInByCode, uniqueEmail } from './support/accounts.ts';
+import { bearerHeaders, mailedCode, providerAccount, signInByCode, uniqueEmail } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 const ORIGIN = SECURE_ORIGIN;
@@ -66,7 +66,7 @@ test.describe('sign-in by email code', () => {
 test('an API call with a provider token reaches the linked account', async ({ request }) => {
 	const { email, token } = await providerAccount('api');
 	const response = await request.get(`${process.env.E2E_API_ORIGIN}/api/skydiver/v1/auth/session`, {
-		headers: { authorization: `Bearer ${token}` }
+		headers: bearerHeaders(token)
 	});
 	expect(response.status()).toBe(200);
 	expect(JSON.stringify(await response.json())).toContain(email);

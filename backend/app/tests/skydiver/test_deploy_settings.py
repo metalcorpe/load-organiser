@@ -1,6 +1,7 @@
 """#161 settings for a hosted deployment and the no-mail owner account command."""
 
 import uuid
+from typing import Literal
 
 import pytest
 
@@ -83,7 +84,9 @@ def test_a_settings_error_never_prints_the_values_it_received(
     assert "re_do_not_print_this_either" not in message
 
 
-def _with_issuer(issuer: str, environment: str = "local") -> Settings:
+def _with_issuer(
+    issuer: str, environment: Literal["local", "staging", "production"] = "local"
+) -> Settings:
     return Settings(
         PROJECT_NAME="x", DATABASE_URL=NEON, POSTGRES_SERVER="", POSTGRES_USER="",
         ENVIRONMENT=environment, SECRET_KEY="k" * 43, SKYDIVER_AUTH_ISSUER=issuer,

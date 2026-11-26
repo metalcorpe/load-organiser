@@ -35,6 +35,12 @@ export function openedAccessToken(cookies: Cookies): string | undefined {
 	return opened.get(cookies)?.access;
 }
 
+/** When the sign-in behind `access` happened, if it is this request's opened token. */
+export function openedSignedInAt(cookies: Cookies, access: string): number | undefined {
+	const tokens = opened.get(cookies);
+	return tokens && tokens.access === access ? tokens.signedInAt : undefined;
+}
+
 export function hasProviderCookie(cookies: Cookies): boolean {
 	return Boolean(cookies.get(sessionCookieName()));
 }
