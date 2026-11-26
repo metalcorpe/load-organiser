@@ -3,8 +3,10 @@
 import random
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import update
 from sqlmodel import Session, col
@@ -89,3 +91,17 @@ class Accounts:
         return self.service.login(
             email=address, password=PASSWORD, client_ip=random_ip()
         ).secret
+
+
+def every_report(
+    ok: Callable[..., Any], reviewer: str, status: str = "open"
+) -> list[dict[str, Any]]:
+    """All social reports of a status, walking the reviewer queue's pages."""
+    items: list[dict[str, Any]] = []
+    cursor = ""
+    while True:
+        page = ok("GET", f"/social/reports?status={status}{cursor}", reviewer)
+        items.extend(page["items"])
+        if not page["next_cursor"]:
+            return items
+        cursor = f"&cursor={page['next_cursor']}"

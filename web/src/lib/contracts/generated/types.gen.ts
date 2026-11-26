@@ -2785,6 +2785,8 @@ export type OwnProfileOut = {
     disciplines: Array<string>;
     /**
      * Discoverable
+     *
+     * Public: the same as visibility public.
      */
     discoverable: boolean;
     /**
@@ -2803,6 +2805,12 @@ export type OwnProfileOut = {
     hidden: boolean;
     home_venue: HomeVenueOut | null;
     /**
+     * Invite Code
+     *
+     * The code of your invite link, /people/{handle}?invite={code}. It opens your profile only at the link level (and the public level).
+     */
+    invite_code: string | null;
+    /**
      * Moderation Reason
      */
     moderation_reason: string | null;
@@ -2818,6 +2826,10 @@ export type OwnProfileOut = {
      * Version
      */
     version: number;
+    /**
+     * Visibility
+     */
+    visibility: 'private' | 'link' | 'public';
 };
 
 /**
@@ -3344,8 +3356,10 @@ export type ProfileIn = {
     disciplines?: Array<'belly' | 'freefly' | 'angle' | 'wingsuit' | 'canopy' | 'crw' | 'accuracy' | 'hop_and_pop' | 'tandem' | 'training'>;
     /**
      * Discoverable
+     *
+     * The older switch, used only without `visibility`: true is public, false is private.
      */
-    discoverable?: boolean;
+    discoverable?: boolean | null;
     /**
      * Display Name
      */
@@ -3366,6 +3380,12 @@ export type ProfileIn = {
      * Omit to create; the current version to edit.
      */
     version?: number | null;
+    /**
+     * Visibility
+     *
+     * private: approved followers only; link: also signed-in people with your invite link; public: in search and on the public web. Omitted: link for a new profile, unchanged for an edit.
+     */
+    visibility?: 'private' | 'link' | 'public' | null;
 };
 
 /**
@@ -3757,6 +3777,28 @@ export type ReportOut = {
      * Target Publishing Restricted
      */
     target_publishing_restricted: boolean;
+};
+
+/**
+ * ReportPageOut
+ */
+export type ReportPageOut = {
+    /**
+     * Items
+     */
+    items: Array<ReportOut>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` for the next page; null on the last.
+     */
+    next_cursor: string | null;
+    /**
+     * Open Count
+     *
+     * Every open report, whatever is listed.
+     */
+    open_count: number;
 };
 
 /**
@@ -4700,9 +4742,30 @@ export type SessionOut = {
 };
 
 /**
+ * ShareDefaultsOut
+ */
+export type ShareDefaultsOut = {
+    /**
+     * Audience
+     */
+    audience: 'followers' | 'public';
+    /**
+     * Remembered
+     *
+     * True: the audience and parts of your latest post; false: nothing published yet.
+     */
+    remembered: boolean;
+    /**
+     * Shares
+     */
+    shares: Array<'type' | 'venue' | 'altitude' | 'freefall'>;
+};
+
+/**
  * SharingOut
  */
 export type SharingOut = {
+    defaults: ShareDefaultsOut;
     jump: SourceOut;
     post: PostOut | null;
     profile: SharingProfileOut | null;
@@ -10262,6 +10325,57 @@ export type SaveOwnProfileResponses = {
 
 export type SaveOwnProfileResponse = SaveOwnProfileResponses[keyof SaveOwnProfileResponses];
 
+export type RenewInviteLinkData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/me/profile/invite';
+};
+
+export type RenewInviteLinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverSocialApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverSocialApiProblem;
+    /**
+     * Not Found
+     */
+    404: AppSkydiverSocialApiProblem;
+    /**
+     * Conflict
+     */
+    409: AppSkydiverSocialApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverSocialApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverSocialApiProblem;
+};
+
+export type RenewInviteLinkError = RenewInviteLinkErrors[keyof RenewInviteLinkErrors];
+
+export type RenewInviteLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnProfileOut;
+};
+
+export type RenewInviteLinkResponse = RenewInviteLinkResponses[keyof RenewInviteLinkResponses];
+
 export type SearchOpportunitiesData = {
     body?: never;
     path?: never;
@@ -10511,7 +10625,12 @@ export type GetPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}';
 };
 
@@ -10623,7 +10742,12 @@ export type BlockPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/block';
 };
 
@@ -10735,7 +10859,12 @@ export type FollowPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/follow';
 };
 
@@ -10796,6 +10925,10 @@ export type ListPersonPostsData = {
          * Before
          */
         before?: string | null;
+        /**
+         * Invite
+         */
+        invite?: string | null;
     };
     url: '/api/skydiver/v1/people/{handle}/posts';
 };
@@ -10852,7 +10985,12 @@ export type ReportPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/reports';
 };
 
@@ -12025,6 +12163,14 @@ export type ListSocialReportsData = {
          * Status
          */
         status?: string;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number | null;
     };
     url: '/api/skydiver/v1/social/reports';
 };
@@ -12060,11 +12206,9 @@ export type ListSocialReportsError = ListSocialReportsErrors[keyof ListSocialRep
 
 export type ListSocialReportsResponses = {
     /**
-     * Response Listsocialreports
-     *
      * Successful Response
      */
-    200: Array<ReportOut>;
+    200: ReportPageOut;
 };
 
 export type ListSocialReportsResponse = ListSocialReportsResponses[keyof ListSocialReportsResponses];

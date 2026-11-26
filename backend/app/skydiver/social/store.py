@@ -26,6 +26,7 @@ from sqlmodel import Session, col
 from app.skydiver.directory.service import EditConflict
 from app.skydiver.logbook.tables import SkydiverJumpEvent as E
 from app.skydiver.posts.tables import SkydiverJumpPost as T
+from app.skydiver.social import policy
 from app.skydiver.social.service import (
     Person,
     ProfileRow,
@@ -51,7 +52,10 @@ def _row(p: SkydiverProfile) -> ProfileRow:
         bio=p.bio,
         disciplines=tuple(p.disciplines or ()),
         home_venue_id=p.home_venue_id,
-        discoverable=p.discoverable,
+        visibility=policy.visibility(
+            discoverable=p.discoverable, link_access=p.link_access
+        ),
+        invite_code=p.invite_code,
         hidden=p.hidden_at is not None,
         publishing_restricted=p.publishing_restricted_at is not None,
         moderation_reason=p.moderation_reason,
@@ -140,6 +144,12 @@ class SqlSocialStore:
                     )
                 )
             self._s.flush()
+
+    def set_invite_code(self, person_id: uuid.UUID, code: str) -> bool:
+        result = self._s.execute(
+            update(P).where(col(P.person_id) == person_id).values(invite_code=code)
+        )
+        return bool(result.rowcount == 1)  # type: ignore[attr-defined]
 
     def moderate_profile(self, person_id: uuid.UUID, values: dict[str, Any]) -> None:
         # Reviewer state is not the owner's edit: the owner's version is unchanged.
@@ -364,7 +374,9 @@ class SqlSocialStore:
         )
         return result.first() is not None
 
-    def _reports(self, *where: Any, limit: int) -> list[Report]:
+    def _reports(
+        self, *where: Any, limit: int, oldest_first: bool = False
+    ) -> list[Report]:
         reporter = P.__table__.alias("reporter")  # type: ignore[attr-defined]
         target = P.__table__.alias("target")  # type: ignore[attr-defined]
         rows = self._s.execute(
@@ -380,7 +392,7 @@ class SqlSocialStore:
             .join(target, target.c.person_id == col(R.target_person_id))
             .outerjoin(reporter, reporter.c.person_id == col(R.reporter_person_id))
             .where(*where)
-            .order_by(col(R.id).desc())
+            .order_by(col(R.id).asc() if oldest_first else col(R.id).desc())
             .limit(limit)
         ).all()
         post_ids = {uuid.UUID(row[0].post_key) for row in rows if row[0].post_key}
@@ -420,8 +432,20 @@ class SqlSocialStore:
             )
         return out
 
-    def reports(self, status: str, limit: int) -> list[Report]:
-        return self._reports(col(R.status) == status, limit=limit)
+    def reports(self, status: str, after: uuid.UUID | None, limit: int) -> list[Report]:
+        # Ids are UUIDv7: their order is the order reports were made.
+        oldest_first = status == "open"
+        where = [col(R.status) == status]
+        if after is not None:
+            where.append(col(R.id) > after if oldest_first else col(R.id) < after)
+        return self._reports(*where, limit=limit, oldest_first=oldest_first)
+
+    def count_reports(self, status: str) -> int:
+        return int(
+            self._s.execute(
+                select(func.count()).select_from(R).where(col(R.status) == status)
+            ).scalar_one()
+        )
 
     def report(self, report_id: uuid.UUID) -> Report | None:
         found = self._reports(col(R.id) == report_id, limit=1)

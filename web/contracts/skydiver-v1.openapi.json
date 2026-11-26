@@ -5626,6 +5626,7 @@
             "type": "array"
           },
           "discoverable": {
+            "description": "Public: the same as visibility public.",
             "title": "Discoverable",
             "type": "boolean"
           },
@@ -5652,6 +5653,18 @@
               }
             ]
           },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The code of your invite link, /people/{handle}?invite={code}. It opens your profile only at the link level (and the public level).",
+            "title": "Invite Code"
+          },
           "moderation_reason": {
             "anyOf": [
               {
@@ -5674,6 +5687,15 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "link",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
@@ -5682,7 +5704,9 @@
           "bio",
           "disciplines",
           "home_venue",
+          "visibility",
           "discoverable",
+          "invite_code",
           "hidden",
           "publishing_restricted",
           "moderation_reason",
@@ -6757,9 +6781,16 @@
             "type": "array"
           },
           "discoverable": {
-            "default": false,
-            "title": "Discoverable",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older switch, used only without `visibility`: true is public, false is private.",
+            "title": "Discoverable"
           },
           "display_name": {
             "maxLength": 200,
@@ -6803,6 +6834,23 @@
             ],
             "description": "Omit to create; the current version to edit.",
             "title": "Version"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "link",
+                  "public"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "private: approved followers only; link: also signed-in people with your invite link; public: in search and on the public web. Omitted: link for a new profile, unchanged for an edit.",
+            "title": "Visibility"
           }
         },
         "required": [
@@ -7601,6 +7649,42 @@
           "target_publishing_restricted"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "ReportPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last.",
+            "title": "Next Cursor"
+          },
+          "open_count": {
+            "description": "Every open report, whatever is listed.",
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "open_count"
+        ],
+        "title": "ReportPageOut",
         "type": "object"
       },
       "ReportReceivedOut": {
@@ -9522,8 +9606,48 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "ShareDefaultsOut": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "followers",
+              "public"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "remembered": {
+            "description": "True: the audience and parts of your latest post; false: nothing published yet.",
+            "title": "Remembered",
+            "type": "boolean"
+          },
+          "shares": {
+            "items": {
+              "enum": [
+                "type",
+                "venue",
+                "altitude",
+                "freefall"
+              ],
+              "type": "string"
+            },
+            "title": "Shares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "audience",
+          "shares",
+          "remembered"
+        ],
+        "title": "ShareDefaultsOut",
+        "type": "object"
+      },
       "SharingOut": {
         "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/ShareDefaultsOut"
+          },
           "jump": {
             "$ref": "#/components/schemas/SourceOut"
           },
@@ -9557,6 +9681,7 @@
           "jump",
           "profile",
           "post",
+          "defaults",
           "publishing_open"
         ],
         "title": "SharingOut",
@@ -21014,6 +21139,105 @@
         ]
       }
     },
+    "/api/skydiver/v1/me/profile/invite": {
+      "post": {
+        "operationId": "renewInviteLink",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Renew Invite",
+        "tags": [
+          "skydiver-social"
+        ]
+      }
+    },
     "/api/skydiver/v1/opportunities": {
       "get": {
         "description": "Upcoming public opportunities (not yet ended), soonest first.",
@@ -21581,6 +21805,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -21788,6 +22029,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -21988,6 +22246,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -22113,6 +22388,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -22218,6 +22510,23 @@
             "schema": {
               "title": "Handle",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
             }
           },
           {
@@ -24519,6 +24828,7 @@
     },
     "/api/skydiver/v1/social/reports": {
       "get": {
+        "description": "Reports about profiles and shared jumps. Open: oldest first; closed: newest first.",
         "operationId": "listSocialReports",
         "parameters": [
           {
@@ -24529,6 +24839,41 @@
               "default": "open",
               "title": "Status",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
             }
           },
           {
@@ -24553,11 +24898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ReportOut"
-                  },
-                  "title": "Response Listsocialreports",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ReportPageOut"
                 }
               }
             },

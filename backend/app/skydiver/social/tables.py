@@ -57,7 +57,19 @@ class SkydiverProfile(SQLModel, table=True):
         default=None,
         sa_column=Column(ForeignKey("skydiver_venue.id"), nullable=True),
     )
+    # Visibility (policy.visibility): discoverable is public; otherwise link_access
+    # is the link level, and neither is private. A release that knows only
+    # `discoverable` inserts link_access false, so its profiles stay private.
     discoverable: bool = Field(default=False, sa_column=Column(Boolean, nullable=False))
+    link_access: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default=text("false")),
+    )
+    # The secret in the owner's invite link; kept across level changes, replaced on
+    # request. NULL for profiles made before the link level until they choose it.
+    invite_code: str | None = Field(
+        default=None, sa_column=Column(String(32), nullable=True)
+    )
     # Reviewer actions on reports; never set by the owner.
     hidden_at: datetime | None = Field(default=None, sa_column=_instant(True))
     publishing_restricted_at: datetime | None = Field(

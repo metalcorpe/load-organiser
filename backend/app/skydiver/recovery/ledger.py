@@ -62,8 +62,9 @@ REPLAY: dict[str, Replay] = {
         ("blocker_person_id", "blocked_person_id"),
         inserts=("blocker_person_id", "blocked_person_id", "created_at"),
     ),
-    "skydiver_profile": Replay(
-        ("person_id",), ("discoverable", "hidden_at", "publishing_restricted_at")
+    "skydiver_profile": Replay(  # link_access: migration c5e2a8f4b1d7
+        ("person_id",),
+        ("discoverable", "hidden_at", "publishing_restricted_at", "link_access"),
     ),
     # A component can only be deleted once no jump uses it, so links that the
     # restored copy still has were removed after the backup too.

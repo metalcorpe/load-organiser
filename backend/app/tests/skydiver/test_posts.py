@@ -31,7 +31,7 @@ from app.skydiver.records.store import sql_records_store_factory
 from app.skydiver.social.api import create_router as create_social_router
 from app.skydiver.social.service import SocialService
 from app.skydiver.social.store import sql_social_store_factory
-from app.tests.skydiver.support import PASSWORD, Accounts
+from app.tests.skydiver.support import PASSWORD, Accounts, every_report
 from app.tests.skydiver.test_social import NOW, SOURCE
 from app.tests.skydiver.test_social import Api as SocialApi
 
@@ -347,7 +347,7 @@ def test_post_reports_reach_reviewers_who_can_remove_the_post(api: Api) -> None:
     # A profile report by the same person is a separate report.
     api.ok("POST", f"/people/{handle}/reports", reporter, {"reason": "spam"}, status=202)  # fmt: skip
 
-    open_ = [r for r in api.ok("GET", "/social/reports", api.reviewer) if r["target"]["handle"] == handle]  # fmt: skip
+    open_ = [r for r in every_report(api.ok, api.reviewer) if r["target"]["handle"] == handle]  # fmt: skip
     assert len(open_) == 2
     about_post = next(r for r in open_ if r["post_id"] == post["id"])
     about_profile = next(r for r in open_ if r["post_id"] is None)
@@ -504,3 +504,38 @@ def test_a_publishing_pause_stops_new_disclosure_only(api: Api) -> None:
     finally:
         PUBLISHING["open"] = True
     assert api.published(owner, waiting)["audience"] == "public"
+
+
+def test_the_link_level_is_off_the_public_web(api: Api) -> None:
+    owner, handle = api.person()  # public
+    public = api.published(owner, api.jump(owner))
+    shared = api.published(owner, api.jump(owner), audience="followers")
+    profile = api.ok("GET", "/me/profile", owner)
+    body = {"display_name": profile["display_name"], "visibility": "link"}
+    api.ok("PUT", "/me/profile", owner, {**body, "version": profile["version"]})
+    # Public posts are withdrawn, as when a profile becomes private, and none can be made.
+    assert api.call("GET", f"/posts/{public['id']}", None).json() == NOT_FOUND
+    assert api.publish(owner, api.jump(owner)).json() == {"detail": "public_needs_discoverable"}  # fmt: skip
+    # A signed-in link holder opens the profile's page; follower posts stay for followers.
+    code = profile["invite_code"]
+    stranger = api.person()
+    path = f"/people/{handle}/posts"
+    assert api.call("GET", path, stranger[0]).json() == NOT_FOUND
+    assert api.call("GET", path, None, invite=code).json() == NOT_FOUND
+    assert api.ok("GET", path, stranger[0], invite=code)["items"] == []
+    assert api.ok("PUT", f"/people/{handle}/follow", stranger[0], invite=code)["state"] == "requested"  # fmt: skip
+    api.ok("POST", f"/me/people/requests/{stranger[1]}/approve", owner, status=204)
+    assert [p["id"] for p in api.ok("GET", path, stranger[0])["items"]] == [
+        shared["id"]
+    ]
+
+
+def test_the_share_page_remembers_the_last_audience_and_parts(api: Api) -> None:
+    owner, _ = api.person()
+    jump = api.jump(owner, exit_altitude=4000, altitude_unit="ft")
+    first = api.ok("GET", f"/me/jumps/{jump['id']}/sharing", owner)
+    assert first["defaults"] == {"audience": "followers", "shares": ["type"], "remembered": False}  # fmt: skip
+    api.published(owner, jump, shares=["venue", "type", "altitude"], audience="public")
+    nxt = api.jump(owner)
+    remembered = api.ok("GET", f"/me/jumps/{nxt['id']}/sharing", owner)["defaults"]
+    assert remembered == {"audience": "public", "shares": ["type", "venue", "altitude"], "remembered": True}  # fmt: skip
