@@ -140,6 +140,8 @@ class JumpV1(_Strict):
     aircraft: Annotated[str, Field(max_length=60)] | None = None
     # The exit weight on this jump in grams; optional within v1 (none: the usual).
     exit_weight_grams: Annotated[int, Field(ge=30_000, le=250_000)] | None = None
+    # On a tandem: the owner's part in it; optional within v1 (none: not recorded).
+    tandem_role: Literal["instructor", "passenger"] | None = None
 
 
 JumpEventKind = Literal[

@@ -33,7 +33,12 @@ from app.skydiver.history.tables import SkydiverExitWeight
 from app.skydiver.identity.tables import SkydiverPerson
 from app.skydiver.logbook import loading
 from app.skydiver.logbook.loading import WeightUnit
-from app.skydiver.logbook.policy import AltitudeDatum, AltitudeUnit, JumpType
+from app.skydiver.logbook.policy import (
+    AltitudeDatum,
+    AltitudeUnit,
+    JumpType,
+    TandemRole,
+)
 from app.skydiver.logbook.service import (
     BatchRecord,
     ComponentRef,
@@ -80,6 +85,10 @@ def _jump(row: SkydiverJump, component_ids: list[uuid.UUID]) -> Jump:
         venue_id=row.venue_id,
         place_id=row.place_id,
         jump_type=JumpType(row.jump_type),
+        # Only on a tandem, whatever an earlier release left in the column.
+        tandem_role=TandemRole(row.tandem_role)
+        if row.tandem_role and row.jump_type == JumpType.TANDEM
+        else None,
         jump_number=row.jump_number,
         exit_time=row.exit_time,
         time_zone=row.time_zone,

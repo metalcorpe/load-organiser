@@ -121,6 +121,11 @@ class SkydiverJump(SQLModel, table=True):
             "exit_weight_grams IS NULL OR exit_weight_grams BETWEEN 30000 AND 250000",
             name="ck_skydiver_jump_exit_weight",
         ),
+        # Values only, not tied to the type (rollover safety; the service clears it).
+        CheckConstraint(
+            "tandem_role IS NULL OR tandem_role IN ('instructor', 'passenger')",
+            name="ck_skydiver_jump_tandem_role",
+        ),
         Index("ix_skydiver_jump_owner_date", "owner_person_id", "jumped_on", "id"),
         Index("ix_skydiver_jump_owner_number", "owner_person_id", "jump_number"),
     )
@@ -141,6 +146,9 @@ class SkydiverJump(SQLModel, table=True):
         ),
     )
     jump_type: str = Field(max_length=16)
+    # On a tandem: whether the owner was the instructor or the passenger; null when
+    # not recorded (and on every other type). A passenger tandem adds no currency.
+    tandem_role: str | None = Field(default=None, max_length=12)
     jump_number: int | None = Field(default=None, sa_column=Column(Integer))
     exit_time: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
     time_zone: str | None = Field(default=None, max_length=64)

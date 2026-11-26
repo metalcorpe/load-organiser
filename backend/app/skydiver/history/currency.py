@@ -4,8 +4,9 @@ Guidance only: computed from the jumps the owner recorded, never a verified stat
 a licence check or a permission to jump. The licence is the owner's own statement.
 
 Only logged jumps count. A prior jump count (baseline) has no dates, so it adds no
-currency. Every jump type counts, tandem included: the logbook does not record
-whether the jumper was the tandem instructor or the passenger.
+currency. Every jump type counts except a tandem as the passenger, which is not a
+jump of your own; a tandem with no role recorded is counted (older entries and
+imports have none), and the web says so beside the result.
 """
 
 from dataclasses import dataclass
@@ -44,6 +45,16 @@ class Currency:
     last_jump_on: date | None
     # The last calendar day the guidance counts as current; None without a licence or jumps.
     current_until: date | None
+
+
+TANDEM = "tandem"
+PASSENGER = "passenger"
+
+
+def counts_toward_currency(jump_type: str, tandem_role: str | None) -> bool:
+    """Every logged jump but a tandem as the passenger (the store's query is the
+    same rule in SQL)."""
+    return not (jump_type == TANDEM and tandem_role == PASSENGER)
 
 
 def currency(licence: Licence, last_jump_on: date | None) -> Currency:

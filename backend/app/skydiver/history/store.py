@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Engine, delete, func, select, update
+from sqlalchemy import Engine, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlmodel import Session, col
 
@@ -15,6 +15,7 @@ from app.skydiver.access.sql import owned
 from app.skydiver.directory.service import EditConflict
 from app.skydiver.directory.tables import SkydiverProvisionalPlace
 from app.skydiver.gear.tables import SkydiverComponent
+from app.skydiver.history import currency
 from app.skydiver.history.currency import Licence
 from app.skydiver.history.policy import Baseline
 from app.skydiver.history.service import (
@@ -254,6 +255,22 @@ class SqlHistoryStore:
             )
         ).one()
         return first, last
+
+    def last_counted_on(self, actor: Actor) -> date | None:
+        """The latest jump that adds currency: any but a passenger tandem
+        (currency.counts_toward_currency)."""
+        last: date | None = self._s.execute(
+            select(func.max(col(J.jumped_on)))
+            .where(col(J.owner_person_id) == actor.person_id)
+            .where(
+                or_(
+                    col(J.jump_type) != currency.TANDEM,
+                    col(J.tandem_role).is_(None),
+                    col(J.tandem_role) != currency.PASSENGER,
+                )
+            )
+        ).scalar_one()
+        return last
 
     def per_day_since(self, actor: Actor, start: date) -> dict[date, int]:
         rows = self._s.execute(

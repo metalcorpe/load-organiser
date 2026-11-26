@@ -9,6 +9,7 @@ import { field } from './forms.ts';
 import { text } from './review-forms.ts';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TANDEM_ROLES = ['instructor', 'passenger'];
 const TIME = /^\d{2}:\d{2}$/;
 
 export type JumpBody = Record<string, unknown>;
@@ -70,6 +71,11 @@ export function jumpBody(data: FormData): { body: JumpBody } | { error: string }
 		body: {
 			jumped_on: jumpedOn,
 			jump_type: jumpType,
+			// Only a tandem has a role; the form hides it otherwise, but sends it without JS.
+			tandem_role:
+				jumpType === 'tandem' && TANDEM_ROLES.includes(field(data, 'tandem_role', { max: 12 }))
+					? field(data, 'tandem_role', { max: 12 })
+					: null,
 			venue_id: isUuid(venue) ? venue : null,
 			place_id: isUuid(place) ? place : null,
 			jump_number: numbers.jump_number,

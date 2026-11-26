@@ -270,6 +270,8 @@ def _check_jump(
     ):
         raise ArchiveInvalid(f"{where}.altitudes_incomplete")
     _rule(where, lambda: logbook.freefall_seconds(j.freefall_seconds))
+    if j.tandem_role is not None and j.jump_type != "tandem":
+        raise ArchiveInvalid(f"{where}.tandem_role_invalid")  # only on a tandem
     _rule(where, lambda: logbook.other_gear(j.other_gear))
     _text(where, "aircraft", j.aircraft, logbook.AIRCRAFT_MAX)
     _rule(where, lambda: loading.exit_weight_grams(j.exit_weight_grams))

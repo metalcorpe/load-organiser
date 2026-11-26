@@ -559,6 +559,21 @@
           "location": {
             "$ref": "#/components/schemas/LocationOut"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1813,7 +1828,7 @@
         "type": "object"
       },
       "CurrencyOut": {
-        "description": "Guidance computed from your own dated entries; not a verified status.",
+        "description": "An estimate from your own dated entries; not a verified status.",
         "properties": {
           "current_until": {
             "anyOf": [
@@ -1838,6 +1853,7 @@
                 "type": "null"
               }
             ],
+            "description": "Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).",
             "title": "Last Jump On"
           },
           "licence": {
@@ -3020,6 +3036,22 @@
             "description": "One of your private places.",
             "title": "Place Id"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3299,6 +3331,22 @@
             "title": "Source",
             "type": "string"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on a tandem; null when not recorded.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3450,6 +3498,21 @@
           },
           "location": {
             "$ref": "#/components/schemas/LocationOut"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
           },
           "wing_loading": {
             "$ref": "#/components/schemas/WingLoadingOut"
@@ -3700,6 +3763,22 @@
               }
             ],
             "title": "Place Id"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
           },
           "time_zone": {
             "anyOf": [

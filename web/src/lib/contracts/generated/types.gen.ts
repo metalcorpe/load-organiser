@@ -348,6 +348,10 @@ export type BatchItemOut = {
     jumped_on: string;
     location: LocationOut;
     /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Version
      */
     version: number;
@@ -909,7 +913,7 @@ export type ComponentUseOut = {
 /**
  * CurrencyOut
  *
- * Guidance computed from your own dated entries; not a verified status.
+ * An estimate from your own dated entries; not a verified status.
  */
 export type CurrencyOut = {
     /**
@@ -920,6 +924,8 @@ export type CurrencyOut = {
     current_until: string | null;
     /**
      * Last Jump On
+     *
+     * Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).
      */
     last_jump_on: string | null;
     /**
@@ -1553,6 +1559,12 @@ export type JumpIn = {
      */
     place_id?: string | null;
     /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      *
      * IANA time zone of `exit_time`, e.g. Europe/Madrid.
@@ -1688,6 +1700,12 @@ export type JumpOut = {
      */
     source: 'manual' | 'restored' | 'imported';
     /**
+     * Tandem Role
+     *
+     * Only on a tandem; null when not recorded.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      */
     time_zone: string | null;
@@ -1752,6 +1770,10 @@ export type JumpSummaryOut = {
      */
     jumped_on: string;
     location: LocationOut;
+    /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     wing_loading: WingLoadingOut;
 };
 
@@ -1835,6 +1857,12 @@ export type JumpUpdateIn = {
      * Place Id
      */
     place_id?: string | null;
+    /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     /**
      * Time Zone
      *

@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { fieldsFor } from '#lib/field-errors.ts';
 	import { KIND_LABEL } from '#lib/gear.ts';
-	import { DATUM_LABEL, JUMP_TYPE_LABEL } from '#lib/jumps.ts';
+	import { DATUM_LABEL, JUMP_TYPE_LABEL, TANDEM_ROLE_LABEL } from '#lib/jumps.ts';
 	import {
 		UNIT_LABEL,
 		formatWeight,
@@ -88,6 +88,10 @@
 	});
 
 	const v = (name: string) => values[name] ?? '';
+	// A tandem asks whether you were the instructor or the passenger (a passenger tandem adds no
+	// currency). Shown for a saved or echoed tandem without JS; `typeChosen` follows the select.
+	let typeChosen = $state<string | null>(null);
+	const tandem = $derived((typeChosen ?? v('jump_type')) === 'tandem');
 	const chosen = $derived(new Set(selected));
 	// A refused form keeps the unit its number was typed in.
 	const unit = $derived<WeightUnit>(
@@ -205,13 +209,30 @@
 		</div>
 		<div class="field">
 			<label for="jump_type">Type</label>
-			<select id="jump_type" name="jump_type" required>
+			<select
+				id="jump_type"
+				name="jump_type"
+				required
+				onchange={(event) => (typeChosen = event.currentTarget.value)}
+			>
 				{#each Object.entries(JUMP_TYPE_LABEL) as [value, label] (value)}
 					<option {value} selected={(v('jump_type') || 'unspecified') === value}>{label}</option>
 				{/each}
 			</select>
 		</div>
 	</div>
+	{#if tandem}
+		<fieldset class="field">
+			<legend>On this tandem you were</legend>
+			{#each Object.entries(TANDEM_ROLE_LABEL) as [value, label] (value)}
+				<label class="choice"
+					><input type="radio" name="tandem_role" {value} checked={v('tandem_role') === value} />
+					{label}</label
+				>
+			{/each}
+			<p class="hint">A tandem as the passenger does not count toward your jump currency.</p>
+		</fieldset>
+	{/if}
 
 	<!-- The essentials are enough to save: this button sends the whole form, folded
 	     sections included, exactly like the one at the end. -->

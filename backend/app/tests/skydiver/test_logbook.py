@@ -700,6 +700,37 @@ def test_aircraft_is_saved_corrected_and_searchable(api: Api) -> None:
     assert cleared["jump"]["aircraft"] is None
 
 
+def test_a_tandem_says_whether_you_were_the_instructor_or_the_passenger(
+    api: Api,
+) -> None:
+    owner = api.accounts.session()
+    place = api.place(owner)
+    sent = api.jump(owner, place_id=place["id"], jump_type="tandem", tandem_role="passenger")  # fmt: skip
+    assert sent.status_code == 201, sent.text
+    jump = sent.json()["jump"]
+    assert jump["tandem_role"] == "passenger"
+    assert api.ok("GET", "/jumps", owner)["items"][0]["tandem_role"] == "passenger"
+
+    edited = api.ok(
+        "PATCH", f"/jumps/{jump['id']}", owner,
+        {"tandem_role": "instructor", "version": jump["version"]},
+    )  # fmt: skip
+    assert edited["jump"]["tandem_role"] == "instructor"
+    assert edited["events"][-1]["detail"] == {
+        "tandem_role": {"from": "passenger", "to": "instructor"}
+    }
+    # Only a tandem has a role: another type drops it.
+    retyped = api.ok(
+        "PATCH", f"/jumps/{jump['id']}", owner,
+        {"jump_type": "belly", "version": edited["jump"]["version"]},
+    )  # fmt: skip
+    assert retyped["jump"]["tandem_role"] is None
+    other = api.jump(owner, place_id=place["id"], jumped_on="2026-10-01", tandem_role="passenger")  # fmt: skip
+    assert other.json()["jump"]["tandem_role"] is None
+    bad = api.jump(owner, place_id=place["id"], jump_type="tandem", tandem_role="pilot")
+    assert bad.status_code == 422
+
+
 def test_recent_aircraft_comes_from_the_owners_newest_jump_at_that_place(
     api: Api,
 ) -> None:

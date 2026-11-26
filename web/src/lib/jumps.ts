@@ -16,6 +16,20 @@ export const JUMP_TYPE_LABEL: Record<string, string> = {
 	other: 'Other'
 };
 
+/** On a tandem: the owner's part in it. A passenger tandem adds no currency. */
+export const TANDEM_ROLE_LABEL: Record<string, string> = {
+	instructor: 'Instructor',
+	passenger: 'Passenger'
+};
+
+/** "Tandem (passenger)": the type, with a tandem's role when one is recorded. */
+export function jumpTypeText(type: string, role: string | null | undefined): string {
+	const label = JUMP_TYPE_LABEL[type] ?? type;
+	return type === 'tandem' && role && TANDEM_ROLE_LABEL[role]
+		? `${label} (${TANDEM_ROLE_LABEL[role].toLowerCase()})`
+		: label;
+}
+
 export const DATUM_LABEL: Record<string, string> = {
 	unspecified: 'Not stated',
 	agl: 'Above ground (AGL)',
@@ -126,7 +140,8 @@ export function nextJumpValues(
 			deployment_altitude: jump.deployment_altitude?.toString() ?? '',
 			altitude_unit: jump.altitude_unit ?? '',
 			altitude_datum: jump.altitude_datum,
-			aircraft: jump.aircraft ?? ''
+			aircraft: jump.aircraft ?? '',
+			tandem_role: jump.tandem_role ?? ''
 		},
 		selected: jump.components.filter((c) => !c.archived).map((c) => c.id)
 	};

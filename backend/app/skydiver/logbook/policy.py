@@ -48,6 +48,24 @@ class JumpType(StrEnum):
     OTHER = "other"
 
 
+class TandemRole(StrEnum):
+    """On a tandem: the owner's part in it. A passenger tandem adds no currency."""
+
+    INSTRUCTOR = "instructor"
+    PASSENGER = "passenger"
+
+
+def tandem_role(value: str | None, jump_type: JumpType) -> TandemRole | None:
+    """The role on a tandem; None when not recorded, and always None on any other
+    type (a role sent with another type is dropped, not refused: the form hides it)."""
+    if value is None or jump_type is not JumpType.TANDEM:
+        return None
+    try:
+        return TandemRole(value)
+    except ValueError:
+        raise RuleError("tandem_role_invalid") from None
+
+
 class AltitudeUnit(StrEnum):
     FT = "ft"
     M = "m"

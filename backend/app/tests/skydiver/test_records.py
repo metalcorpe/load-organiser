@@ -287,10 +287,12 @@ def test_round_trip_into_an_empty_account(api: Api) -> None:
         1,
     )
     text = raw.decode()
-    # No credentials, roles or account identity travel in the file.
+    # No credentials, roles or account identity travel in the file (a jump's
+    # `tandem_role` is a logbook fact, not an account role: keys are matched).
     for absent in (
         "password",
-        "role",
+        '"role"',
+        '"roles"',
         "email",
         "session",
         "owner_person_id",
@@ -717,6 +719,25 @@ def test_an_earlier_file_without_aircraft_restores_with_none(api: Api) -> None:
     response = api.send("/records/restore/check", api.accounts.session(), bad)
     assert response.status_code == 422
     assert response.json()["problem"] == "jumps[0].aircraft_invalid"
+
+
+def test_a_tandem_role_is_exported_and_restored(api: Api) -> None:
+    place = _place()
+    target = api.accounts.session()
+    jumps = [
+        _jump(place_id=place["id"], jump_type="tandem", tandem_role="passenger"),
+        _jump(place_id=place["id"], jumped_on="2026-10-02", jump_type="tandem"),
+    ]
+    done = api.restore(target, json.dumps(_archive(places=[place], jumps=jumps)).encode())
+    assert done.status_code == 200, done.text
+    restored = json.loads(api.export(target))["records"]["jumps"]
+    # An earlier file has no role: restored as not recorded.
+    assert [j["tandem_role"] for j in restored] == ["passenger", None]
+    # A role on another type than a tandem is refused before any write.
+    jump = _jump(place_id=place["id"], tandem_role="instructor")
+    bad = json.dumps(_archive(places=[place], jumps=[jump])).encode()
+    response = api.send("/records/restore/check", api.accounts.session(), bad)
+    assert response.json()["problem"] == "jumps[0].tandem_role_invalid"
 
 
 def test_a_restored_history_never_carries_undo_markers(api: Api) -> None:

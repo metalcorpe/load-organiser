@@ -310,12 +310,19 @@ def test_currency_guidance_from_the_stated_licence_and_dated_entries(
     assert api.history(owner)["currency"]["current_until"] is None
 
     api.jump(owner, "2026-08-01")
-    api.jump(owner, "2026-10-10", jump_type="tandem")  # every type counts
+    # A tandem as the instructor counts, and so does one with no role recorded.
+    api.jump(owner, "2026-10-10", jump_type="tandem", tandem_role="instructor")
     c = api.history(owner)["currency"]
     assert (c["last_jump_on"], c["current_until"]) == ("2026-10-10", "2027-01-08")
+    # A tandem as the passenger is not a jump of your own: it adds no currency.
+    api.jump(owner, "2026-10-20", jump_type="tandem", tandem_role="passenger")
+    c = api.history(owner)["currency"]
+    assert (c["last_jump_on"], c["current_until"]) == ("2026-10-10", "2027-01-08")
+    api.jump(owner, "2026-10-15", jump_type="tandem")
+    assert api.history(owner)["currency"]["last_jump_on"] == "2026-10-15"
 
     api.ok("PUT", "/me/licence", owner, {"licence": "a"})
-    assert api.history(owner)["currency"]["current_until"] == "2026-12-09"
+    assert api.history(owner)["currency"]["current_until"] == "2026-12-14"
     api.ok("PUT", "/me/licence", owner, {"licence": "none"})
     assert api.ok("GET", "/me/licence", owner) == {"licence": "none"}
     assert api.history(owner)["currency"]["threshold_days"] is None

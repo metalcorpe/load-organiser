@@ -120,13 +120,16 @@ class LicenceOut(BaseModel):
 
 
 class CurrencyOut(BaseModel):
-    """Guidance computed from your own dated entries; not a verified status."""
+    """An estimate from your own dated entries; not a verified status."""
 
     licence: LicenceName
     threshold_days: int | None = Field(
         description="Days after the last jump the guidance allows; null without a licence."
     )
-    last_jump_on: date | None
+    last_jump_on: date | None = Field(
+        description="Your latest jump that counts: every logged jump except a tandem"
+        " as the passenger (a tandem with no role recorded counts)."
+    )
     current_until: date | None = Field(
         description=(
             "The last calendar day counted as current; null without a licence or"

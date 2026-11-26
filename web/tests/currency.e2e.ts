@@ -61,24 +61,27 @@ test.describe('jump currency', () => {
 		await expect(page.getByRole('region', { name: 'Jump currency' })).toContainText(
 			'Your currency shows here once you log a jump.'
 		);
-		// How it is calculated comes with a computed status, not before.
+		// What the estimate assumes comes with a computed status, not before.
 		await expect(
-			page.getByRole('region', { name: 'Jump currency' }).getByText('How this is calculated')
+			page.getByRole('list', { name: 'What the estimate assumes' })
 		).toHaveCount(0);
 
 		await logJump(email, day(-10));
 		await page.goto('/jumps');
 		await expect(page.getByTestId('currency-status')).toHaveText(
-			`Current until ${long(day(80))} (USPA guidance for a B licence: 90 days).`
+			`Estimated current until ${long(day(80))} (USPA guidance for a B licence: 90 days).`
 		);
 		await page.goto('/history');
-		await expect(page.getByTestId('currency-status')).toContainText(`Current until ${long(day(80))}`);
-		const currency = page.getByRole('region', { name: 'Jump currency' });
-		await expect(currency).toContainText('Guidance from the jumps in your logbook, not a qualification.');
-		await currency.getByText('How this is calculated').click();
-		await expect(currency).toContainText(
-			'the logbook does not record whether you were the instructor or the passenger'
+		await expect(page.getByTestId('currency-status')).toContainText(
+			`Estimated current until ${long(day(80))}`
 		);
+		const currency = page.getByRole('region', { name: 'Jump currency' });
+		await expect(currency).toContainText('An estimate from the jumps in your logbook, not a qualification.');
+		// The assumptions sit beside the result, not behind a disclosure.
+		const assumes = currency.getByRole('list', { name: 'What the estimate assumes' });
+		await expect(assumes).toBeVisible();
+		await expect(assumes).toContainText(`Counted from your latest logged jump that counts: ${long(day(-10))}.`);
+		await expect(assumes).toContainText('Every jump type counts except a tandem as the passenger.');
 	});
 
 	test('a jump longer ago than the licence allows is not current', async ({ page }) => {
@@ -88,7 +91,7 @@ test.describe('jump currency', () => {
 		await setLicence(page, 'A licence');
 		await page.goto('/jumps');
 		await expect(page.getByTestId('currency-status')).toHaveText(
-			`Not current since ${long(day(0))}: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.`
+			`Not current since ${long(day(0))}, by this estimate: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.`
 		);
 
 		// Day 60 is still current.
@@ -99,7 +102,33 @@ test.describe('jump currency', () => {
 		await setLicence(page, 'A licence');
 		await page.goto('/history');
 		await expect(page.getByTestId('currency-status')).toHaveText(
-			`Current until ${long(day(0))} (USPA guidance for an A licence: 60 days).`
+			`Estimated current until ${long(day(0))} (USPA guidance for an A licence: 60 days).`
+		);
+	});
+
+	test('a tandem logged as the passenger adds no currency; as the instructor it does', async ({
+		page
+	}) => {
+		const email = await createAccount({ label: 'tandem' });
+		await logJump(email, day(-20));
+		await signIn(page, email, '/profile');
+		await setLicence(page, 'B licence');
+
+		// Logged from the form: the role is asked once the type is Tandem.
+		await page.goto('/jumps/new');
+		await page.getByLabel('Place name').fill('Tandem strip');
+		await page.getByLabel('Country', { exact: true }).selectOption('PT');
+		await page.getByRole('button', { name: 'Use this place' }).click();
+		await page.getByLabel('Date', { exact: true }).fill(day(-5));
+		await expect(page.getByRole('radio', { name: 'Passenger' })).toHaveCount(0);
+		await page.getByLabel('Type', { exact: true }).selectOption('tandem');
+		await page.getByRole('radio', { name: 'Passenger' }).check();
+		await page.getByRole('button', { name: 'Save private jump' }).first().click();
+		await expect(page.getByText('Saved privately.')).toBeVisible();
+		await expect(page.getByText(/^Tandem \(passenger\) · /)).toBeVisible();
+		await page.goto('/history');
+		await expect(page.getByTestId('currency-status')).toHaveText(
+			`Estimated current until ${long(day(70))} (USPA guidance for a B licence: 90 days).`
 		);
 	});
 
