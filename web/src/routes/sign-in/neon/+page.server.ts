@@ -5,10 +5,10 @@
  * in a hidden field (`q`), re-checked each time, because form actions replace the URL's
  * query.
  */
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { field } from '#lib/server/forms.ts';
 import { redirectTo } from '#lib/server/neon/redirect.ts';
-import { takeChallenge } from '#lib/server/neon/cookies.ts';
+import { clearCodeEmail, readCodeEmail, storeCodeEmail, takeChallenge } from '#lib/server/neon/cookies.ts';
 import { allowedNext, signedAuthorizationQuery } from '#lib/server/neon/flow.ts';
 import { callbackUrl } from '#lib/server/neon/oidc.ts';
 import { neonDebug, neonSettings } from '#lib/server/neon/settings.ts';
@@ -60,13 +60,15 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
 		neonDebug(config, 'social return', session);
 		const next = await proceed(config, session, query);
 		if (next) redirectTo(config, next);
-		return { query, expired: false, googleFailed: true };
+		return { query, expired: false, googleFailed: true, codeEmail: null };
 	}
-	return { query: query ?? null, expired: !query, googleFailed: false };
+	// The code step (after "Email me a code" redirected here): the address is in a cookie.
+	const codeEmail = url.searchParams.get('step') === 'code' ? readCodeEmail(cookies) : undefined;
+	return { query: query ?? null, expired: !query, googleFailed: false, codeEmail: codeEmail ?? null };
 };
 
 export const actions: Actions = {
-	sendCode: async ({ request }) => {
+	sendCode: async ({ request, cookies }) => {
 		const config = settings();
 		const data = await request.formData();
 		const query = checkedQuery(field(data, 'q'));
@@ -79,10 +81,12 @@ export const actions: Actions = {
 		neonDebug(config, 'send code', outcome);
 		// The same answer whether or not the address has an account (design section 6).
 		if (!outcome.ok && outcome.status >= 500) return fail(503, { error: 'unavailable' as const, email });
-		return { sent: true as const, email };
+		// Back to this page with Neon's request in the URL, so a reload stays on the code step.
+		storeCodeEmail(cookies, email);
+		redirect(303, `/sign-in/neon?${query}&step=code`);
 	},
 
-	verifyCode: async ({ request }) => {
+	verifyCode: async ({ request, cookies }) => {
 		const config = settings();
 		const data = await request.formData();
 		const query = checkedQuery(field(data, 'q'));
@@ -101,6 +105,7 @@ export const actions: Actions = {
 		}
 		const next = await proceed(config, outcome, query);
 		if (!next) return fail(502, { error: 'unavailable' as const, email, sent: true as const });
+		clearCodeEmail(cookies);
 		redirectTo(config, next);
 	}
 };

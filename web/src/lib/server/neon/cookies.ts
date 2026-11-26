@@ -5,6 +5,7 @@ import { PENDING_MAX_AGE, decodePending, encodePending, type PendingSignIn } fro
 
 const PENDING = 'lo_neon_pending';
 const CHALLENGE = 'lo_neon_challenge';
+const CODE_EMAIL = 'lo_neon_code_email';
 
 function options(path: string) {
 	return { path, httpOnly: true, secure: cookieSecure(), sameSite: 'lax' as const, maxAge: PENDING_MAX_AGE };
@@ -38,4 +39,24 @@ export function takeChallenge(cookies: Cookies): string[] {
 	} catch {
 		return [];
 	}
+}
+
+/** The address a code was sent to, so the code step survives a reload without the address in the URL. */
+export function storeCodeEmail(cookies: Cookies, email: string): void {
+	cookies.set(CODE_EMAIL, encodeURIComponent(email), options('/sign-in/neon'));
+}
+
+export function readCodeEmail(cookies: Cookies): string | undefined {
+	const raw = cookies.get(CODE_EMAIL);
+	if (!raw || raw.length > 1024) return undefined;
+	try {
+		const email = decodeURIComponent(raw);
+		return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 ? email : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+export function clearCodeEmail(cookies: Cookies): void {
+	cookies.delete(CODE_EMAIL, options('/sign-in/neon'));
 }

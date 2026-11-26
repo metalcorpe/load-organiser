@@ -3,9 +3,12 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const sent = $derived(Boolean(form && 'sent' in form && form.sent));
-	const email = $derived((form && 'email' in form ? form.email : '') ?? '');
+	const sent = $derived(Boolean((form && 'sent' in form && form.sent) || data.codeEmail));
+	const email = $derived((form && 'email' in form ? form.email : data.codeEmail) ?? '');
 	const error = $derived(form && 'error' in form ? form.error : undefined);
+	// Neon's request stays in the address of every form, so the page that answers a form
+	// (and any reload of it) still has it.
+	const action = (name: string, step = '') => `?/${name}&${data.query ?? ''}${step}`;
 	const message = $derived(
 		error === 'email'
 			? 'Enter a valid email address.'
@@ -42,7 +45,7 @@
 	{#if !sent}
 		<p><a class="button" href={`/sign-in/neon/google?q=${encodeURIComponent(data.query ?? '')}`}>Continue with Google</a></p>
 
-		<form method="POST" action="?/sendCode" class="form" novalidate>
+		<form method="POST" action={action('sendCode')} class="form" novalidate>
 			<input type="hidden" name="q" value={data.query} />
 			<div class="field">
 				<label for="email">Email</label>
@@ -64,7 +67,7 @@
 		</form>
 	{:else}
 		<p class="lede">If {email} can sign in, a code is on its way. It expires after a few minutes.</p>
-		<form method="POST" action="?/verifyCode" class="form" novalidate>
+		<form method="POST" action={action('verifyCode', '&step=code')} class="form" novalidate>
 			<input type="hidden" name="q" value={data.query} />
 			<input type="hidden" name="email" value={email} />
 			<div class="field">
@@ -84,7 +87,7 @@
 				<button class="button" type="submit">Sign in</button>
 			</div>
 		</form>
-		<form method="POST" action="?/sendCode" class="form">
+		<form method="POST" action={action('sendCode')} class="form">
 			<input type="hidden" name="q" value={data.query} />
 			<input type="hidden" name="email" value={email} />
 			<button class="button-link" type="submit">Send a new code</button>
