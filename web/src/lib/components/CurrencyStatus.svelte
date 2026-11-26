@@ -35,7 +35,7 @@
 	{#if status.kind === 'no_licence'}
 		<p><a href="/profile/preferences#licence-heading">Set your licence</a> to see your jump currency.</p>
 	{:else if status.kind === 'no_jumps'}
-		<p>Your currency shows here once you log a jump.</p>
+		<p>Your currency shows here once you log a jump (a tandem as the passenger does not count).</p>
 	{:else}
 		<p data-testid="currency-status"><strong>{status.text}</strong></p>
 		<!-- An estimate, with what it rests on beside it, never behind a disclosure (#2.2). -->

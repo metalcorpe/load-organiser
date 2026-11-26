@@ -59,7 +59,7 @@ test.describe('jump currency', () => {
 		await setLicence(page, 'B licence');
 		await page.goto('/history');
 		await expect(page.getByRole('region', { name: 'Jump currency' })).toContainText(
-			'Your currency shows here once you log a jump.'
+			'Your currency shows here once you log a jump (a tandem as the passenger does not count).'
 		);
 		// What the estimate assumes comes with a computed status, not before.
 		await expect(
@@ -106,15 +106,14 @@ test.describe('jump currency', () => {
 		);
 	});
 
-	test('a tandem logged as the passenger adds no currency; as the instructor it does', async ({
+	test('a tandem logged as the passenger adds no currency', async ({
 		page
 	}) => {
 		const email = await createAccount({ label: 'tandem' });
-		await logJump(email, day(-20));
 		await signIn(page, email, '/profile');
 		await setLicence(page, 'B licence');
 
-		// Logged from the form: the role is asked once the type is Tandem.
+		// Logged from the form (a first place, typed in): the role is asked once the type is Tandem.
 		await page.goto('/jumps/new');
 		await page.getByLabel('Place name').fill('Tandem strip');
 		await page.getByLabel('Country', { exact: true }).selectOption('PT');
@@ -126,6 +125,12 @@ test.describe('jump currency', () => {
 		await page.getByRole('button', { name: 'Save private jump' }).first().click();
 		await expect(page.getByText('Saved privately.')).toBeVisible();
 		await expect(page.getByText(/^Tandem \(passenger\) · /)).toBeVisible();
+		// The passenger tandem alone: nothing counted yet.
+		await page.goto('/history');
+		await expect(page.getByRole('region', { name: 'Jump currency' })).toContainText(
+			'Your currency shows here once you log a jump (a tandem as the passenger does not count).'
+		);
+		await logJump(email, day(-20));
 		await page.goto('/history');
 		await expect(page.getByTestId('currency-status')).toHaveText(
 			`Estimated current until ${long(day(70))} (USPA guidance for a B licence: 90 days).`
