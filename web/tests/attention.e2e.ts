@@ -98,7 +98,7 @@ test.describe('what is waiting', () => {
 		// Someone asks to follow.
 		const asker = await apiSession(await createAccount({ label: 'asker' }));
 		await profile(asker, `ask${tag}`);
-		expect((await apiCall('POST', `/people/${handle}/follow`, { bearer: asker })).status).toBeLessThan(300);
+		expect((await apiCall('PUT', `/people/${handle}/follow`, { bearer: asker })).status).toBeLessThan(300);
 		// A plan for an event that is then cancelled.
 		const event = await cancelledListing(`Winter boogie ${tag}`, day(20), day(21));
 		const plan = await created('/plans', bearer, {
