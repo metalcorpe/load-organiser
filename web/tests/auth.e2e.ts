@@ -191,7 +191,7 @@ test.describe('sessions', () => {
 	});
 
 	test('an empty or malformed sign-in names the field and focuses it', async ({ page }) => {
-		await page.goto('/sign-in?returnTo=%2Frecords');
+		await page.goto('/sign-in?returnTo=%2Fprofile%2Fdata');
 		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
 		await page.getByRole('button', { name: 'Sign in' }).click();
 		await expect(page.getByRole('alert')).toHaveText('Enter your email address. Enter your password.');
@@ -208,7 +208,7 @@ test.describe('sessions', () => {
 		await expect(page.getByLabel('Password', { exact: true })).not.toHaveAttribute('aria-invalid', 'true');
 		// The return path survives the refusal.
 		await signIn(page, await createAccount());
-		await expect(page).toHaveURL(`${ORIGIN}/records`);
+		await expect(page).toHaveURL(`${ORIGIN}/profile/data`);
 	});
 
 	test('sign-in page: the password can be shown and hidden', async ({ page }) => {
@@ -224,16 +224,16 @@ test.describe('sessions', () => {
 
 	test('sign-in returns to the saved deep link', async ({ page }) => {
 		const email = await createAccount();
-		await page.goto('/records');
-		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Frecords`);
+		await page.goto('/profile/data');
+		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Fprofile%2Fdata`);
 		await signIn(page, email);
-		await expect(page).toHaveURL(`${ORIGIN}/records`);
-		await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
+		await expect(page).toHaveURL(`${ORIGIN}/profile/data`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
 	});
 
 	test('unconfirmed accounts see why private writes are blocked', async ({ page }) => {
 		const email = await createAccount({ verified: false });
-		await page.goto('/sign-in?returnTo=%2Frecords');
+		await page.goto('/sign-in?returnTo=%2Fprofile%2Fdata');
 		await signIn(page, email);
 		await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
 	});
@@ -320,7 +320,7 @@ test.describe('sessions', () => {
 		await page.goto('/profile');
 		await expect(page.getByTestId('account-email')).toHaveText(second);
 
-		for (const path of ['/jumps', '/places', '/plans', '/records', '/history', '/activity', '/saved']) {
+		for (const path of ['/jumps', '/places', '/plans', '/profile/data', '/history', '/activity', '/saved']) {
 			const html = await page.request.get(path);
 			expect(await html.text(), path).not.toContain(secret);
 			const data = await page.request.get(`${path}/__data.json`);

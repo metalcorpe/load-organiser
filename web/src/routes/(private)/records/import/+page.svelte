@@ -71,7 +71,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<p><a href="/records">Records</a></p>
+<p><a href="/profile/data">Your data</a></p>
 <h1>Import from a spreadsheet</h1>
 <PrivacyLabel />
 <p class="lede">

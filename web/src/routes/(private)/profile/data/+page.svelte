@@ -2,7 +2,7 @@
 	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import { formatDay } from '#lib/listings.ts';
-	import { describeCounts, recordsMessage } from '#lib/records.ts';
+	import { describeCounts, recordsMessage, spreadsheetMessage } from '#lib/records.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -12,6 +12,7 @@
 	const check = $derived(form && form.form === 'check' && 'check' in form ? form.check : null);
 	const result = $derived(form && form.form === 'restore' && 'result' in form ? form.result : null);
 	const day = (instant: string) => formatDay(instant.slice(0, 10));
+	const sheetError = $derived(spreadsheetMessage(data.sheet.error));
 </script>
 
 <svelte:head>
@@ -22,7 +23,10 @@
 <p><a href="/profile">Me</a></p>
 <h1>Your data</h1>
 <PrivacyLabel />
-<p class="lede">Download a copy of your records, or bring one back into empty records.</p>
+<p class="lede">
+	Copies of your records: a full export you can restore, a spreadsheet and a printable logbook.
+	<a href="/records/import">Import a logbook</a> from a spreadsheet instead.
+</p>
 
 {#if !data.records.ok}
 	<p class="form-error" role="alert">{recordsMessage(data.records.reason)}</p>
@@ -61,6 +65,63 @@
 			<button class="button" type="submit">Download export</button>
 		</div>
 	</form>
+</section>
+
+<section class="card" aria-labelledby="sheet-heading">
+	<h2 id="sheet-heading">Spreadsheet (CSV)</h2>
+	<p>Your jumps in one file for Excel, Numbers or Google Sheets.</p>
+	<p class="hint">
+		Not a full copy: exit time, time zone and the links on your jumps are left out, and gear is
+		plain text. For everything, use the export above.
+	</p>
+	<details class="included">
+		<summary>What's included?</summary>
+		<p>
+			Date, jump number, place, country, type, aircraft, altitudes and unit, freefall seconds, notes
+			and gear used.
+		</p>
+		<p>
+			The columns are the ones the spreadsheet import reads, so the file can be imported into
+			another account. On the way back gear used comes back as text, not as links to your gear, cut
+			to 200 characters, and a jump number used twice comes back only once (the import skips the
+			repeat).
+		</p>
+		<p>If a download fails, you can try again straight away.</p>
+	</details>
+	{#if sheetError}<p class="form-error" role="alert" id="sheet-error">{sheetError}</p>{/if}
+	<!-- novalidate: the server checks the dates and explains. -->
+	<form method="POST" action="/records/spreadsheet" class="form sheet-form" novalidate>
+		<div class="field">
+			<label for="sheet-from">From (optional)</label>
+			<input
+				id="sheet-from"
+				name="from"
+				type="date"
+				defaultValue={data.sheet.from}
+				aria-describedby={sheetError ? 'sheet-error' : undefined}
+			/>
+		</div>
+		<div class="field">
+			<label for="sheet-until">Until (optional)</label>
+			<input
+				id="sheet-until"
+				name="until"
+				type="date"
+				defaultValue={data.sheet.until}
+				aria-describedby={sheetError ? 'sheet-error' : undefined}
+			/>
+		</div>
+		<div class="form-actions">
+			<button class="button secondary" type="submit">Download as spreadsheet (CSV)</button>
+		</div>
+	</form>
+	<p class="hint">Leave the dates empty for every jump. One download every five minutes.</p>
+</section>
+
+<section class="card" aria-labelledby="print-heading">
+	<h2 id="print-heading">Printable logbook</h2>
+	<p>Your jumps on paper or as a PDF, twelve to a sheet, with a column for signatures.</p>
+	<p><a class="button secondary" href="/records/print">Open the printable logbook</a></p>
 </section>
 
 <section class="card" aria-labelledby="restore-heading">
@@ -166,6 +227,11 @@
 	.included p {
 		margin: 0 0 0.5rem;
 		font-size: 0.95rem;
+	}
+
+	.sheet-form {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+		align-items: end;
 	}
 
 	.card {

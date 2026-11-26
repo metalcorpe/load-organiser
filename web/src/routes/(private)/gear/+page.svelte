@@ -24,7 +24,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<p><a href="/records">Records</a></p>
+<p><a href="/profile">Me</a></p>
 <h1>Gear</h1>
 <PrivacyLabel />
 <p class="lede">Your containers, canopies and AADs, with the service dates and limits you track.</p>

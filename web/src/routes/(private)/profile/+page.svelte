@@ -100,8 +100,11 @@
 			heading: 'Your data',
 			items: [
 				{ href: '/records/import', label: 'Import a logbook', summary: 'From a spreadsheet (CSV)' },
-				{ href: '/profile/data', label: 'Export or restore', summary: 'All your records as one file' },
-				{ href: '/records/print', label: 'Printable logbook', summary: 'Paper or PDF, with a signature column' }
+				{
+					href: '/profile/data',
+					label: 'Export, spreadsheet and print',
+					summary: 'A file to restore, a CSV and a printable logbook'
+				}
 			]
 		},
 		{

@@ -40,7 +40,7 @@
 
 <div class="print-root">
 	<div class="no-print">
-		<p><a href="/records">Records</a> · <a href="/history">History</a></p>
+		<p><a href="/profile/data">Your data</a> · <a href="/history">History and statistics</a></p>
 		<h1>Printable logbook</h1>
 		<PrivacyLabel />
 		<p class="lede">

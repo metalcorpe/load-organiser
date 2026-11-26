@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { RecordsOut, RestoreCheckOut, RestoreOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
+import { dateParam } from '#lib/print.ts';
 import { call, failStatus, type Refusal } from '#lib/server/maintenance.ts';
 import { readRestoreUpload } from '#lib/server/restore-upload.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
@@ -29,7 +30,13 @@ export const load: PageServerLoad = async (event) => {
 		records: records.ok
 			? { ok: true as const, ...records.value }
 			: { ok: false as const, reason: records.reason },
-		exportRefused: event.url.searchParams.get('export')?.slice(0, 40) ?? null
+		exportRefused: event.url.searchParams.get('export')?.slice(0, 40) ?? null,
+		// A refused spreadsheet download comes back here with its reason and dates.
+		sheet: {
+			error: (event.url.searchParams.get('spreadsheet') ?? '').slice(0, 40) || null,
+			from: dateParam(event.url.searchParams.get('from')),
+			until: dateParam(event.url.searchParams.get('until'))
+		}
 	};
 };
 

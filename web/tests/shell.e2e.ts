@@ -27,7 +27,7 @@ test.describe('public shell', () => {
 		// Either reviewed listings or the honest empty state; never placeholder activity.
 		await expect(
 			page
-				.getByRole('region', { name: 'Listings' })
+				.getByRole('region', { name: 'Events' })
 				.or(page.getByRole('region', { name: 'No events listed yet' }))
 		).toBeVisible();
 
@@ -150,19 +150,19 @@ test.describe('private routes deny anonymous access', () => {
 	}
 
 	test('private data requests return a redirect instead of page data', async ({ request }) => {
-		const response = await request.get('/records/__data.json', { maxRedirects: 0 });
+		const response = await request.get('/profile/data/__data.json', { maxRedirects: 0 });
 		expect(response.headers()['cache-control']).toBe('no-store');
 		const body = await response.json();
-		expect(body).toMatchObject({ type: 'redirect', location: '/sign-in?returnTo=%2Frecords' });
+		expect(body).toMatchObject({ type: 'redirect', location: '/sign-in?returnTo=%2Fprofile%2Fdata' });
 		expect(JSON.stringify(body)).not.toContain('Not available yet');
 	});
 
 	test('direct navigation lands on the sign-in form', async ({ page }) => {
-		await page.goto('/records');
-		await expect(page).toHaveURL('/sign-in?returnTo=%2Frecords');
+		await page.goto('/profile/data');
+		await expect(page).toHaveURL('/sign-in?returnTo=%2Fprofile%2Fdata');
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 		await expect(page.getByText('Sign in to continue to the page you asked for.')).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Records' })).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Your data' })).toHaveCount(0);
 	});
 
 	test('the Explore switch moves between the public views, client-side', async ({ page }) => {
@@ -187,7 +187,7 @@ test.describe('upstream failure (API origin points at a closed port)', () => {
 
 	test('the events board tells a failed load apart from a date mistake', async ({ page }) => {
 		await page.goto('/?q=boogie');
-		const failure = page.getByRole('region', { name: 'Listings could not be loaded' });
+		const failure = page.getByRole('region', { name: 'Events could not be loaded' });
 		await expect(failure.getByRole('alert')).toHaveText(
 			'The service is unavailable right now. Try again later.'
 		);
@@ -199,7 +199,7 @@ test.describe('upstream failure (API origin points at a closed port)', () => {
 
 		// A "to" before "from" is answered without the service: the field, not a failure.
 		await page.goto('/?from=2027-07-10&to=2027-07-01');
-		await expect(page.getByRole('region', { name: 'Listings could not be loaded' })).toHaveCount(0);
+		await expect(page.getByRole('region', { name: 'Events could not be loaded' })).toHaveCount(0);
 		await expect(page.getByLabel('To', { exact: true })).toHaveAttribute('aria-invalid', 'true');
 	});
 
