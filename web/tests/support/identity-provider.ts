@@ -13,7 +13,12 @@
  * - any loopback `…/auth/callback` is an accepted redirect URI, and the login page is
  *   `/sign-in` on that same origin (e2e runs several previews on different ports);
  * - `POST /test/token {email}` with `x-test-key` mints tokens for that address directly, for
- *   tests that set data up through the API.
+ *   tests that set data up through the API; `GET /test/sessions?email=` counts that user's
+ *   provider sessions (to check that temporary ones end).
+ *
+ * Account calls the API makes (backend accounts.py): code sign-in without an authorization
+ * request (a provider session, as Better Auth answers), `/sign-out`, `/revoke-sessions`, and
+ * the Neon management API's user delete under `/api/v2/…`, with `IDP_ADMIN_KEY` as its key.
  *
  * Run: node tests/support/identity-provider.ts, with
  *   IDP_PORT, IDP_CLIENT_ID, IDP_CLIENT_SECRET, IDP_RESOURCE, IDP_OUTBOX, IDP_TEST_KEY
@@ -37,6 +42,7 @@ const clientSecret = setting('IDP_CLIENT_SECRET');
 const resource = new URL(setting('IDP_RESOURCE')).origin;
 const outbox = setting('IDP_OUTBOX');
 const testKey = setting('IDP_TEST_KEY');
+const adminKey = process.env.IDP_ADMIN_KEY || testKey;
 const accessTtl = Number(process.env.IDP_ACCESS_TTL || 3600);
 const signingKey = randomBytes(32);
 mkdirSync(outbox, { recursive: true });
@@ -71,6 +77,26 @@ const codes = new Map<string, { code: string; expiresAt: number; attempts: numbe
 const grants = new Map<string, Grant>();
 const accessTokens = new Map<string, Token>();
 const refreshTokens = new Map<string, Token>();
+/** Provider sessions (Better Auth's own, not OAuth tokens): token -> user. */
+const sessions = new Map<string, User>();
+const SESSION_COOKIE = '__Secure-neon-auth.session_token';
+
+function sessionOf(request: IncomingMessage): string | undefined {
+	const header = request.headers.authorization ?? '';
+	if (header.startsWith('Bearer ')) return header.slice(7);
+	for (const part of (request.headers.cookie ?? '').split(';')) {
+		const [name, value] = part.trim().split('=');
+		if (name === SESSION_COOKIE && value) return value;
+	}
+	return undefined;
+}
+
+function keyMatches(request: IncomingMessage, header: string, expected: string): boolean {
+	const raw = String(request.headers[header] ?? '');
+	const given = Buffer.from(header === 'authorization' ? raw.replace(/^Bearer /, '') : raw);
+	const want = Buffer.from(expected);
+	return given.length === want.length && timingSafeEqual(given, want);
+}
 
 const now = () => Math.floor(Date.now() / 1000);
 const token = (prefix: string) => `${prefix}.${randomBytes(30).toString('base64url')}`;
@@ -250,6 +276,17 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 				return json(response, 400, { code: 'INVALID_OTP' });
 			}
 			codes.delete(key);
+			if (oauth_query === undefined) {
+				// A plain code sign-in (the API's fresh confirmation): a provider session.
+				const user = userFor(email);
+				const session = token('tps');
+				sessions.set(session, user);
+				response.writeHead(200, {
+					'content-type': 'application/json',
+					'set-cookie': `${SESSION_COOKIE}=${session}; Path=/; HttpOnly; Secure; SameSite=Lax`
+				});
+				return response.end(JSON.stringify({ token: session, user: { id: user.sub, email: user.email } }));
+			}
 			const authorization = checkSigned(oauth_query);
 			if (!authorization) return json(response, 400, { code: 'INVALID_OAUTH_QUERY' });
 			const user = userFor(email);
@@ -350,6 +387,26 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 			return response.end();
 		}
 
+		case 'POST /sign-out': {
+			const session = sessionOf(request);
+			if (session) sessions.delete(session);
+			return json(response, 200, { success: true });
+		}
+
+		case 'POST /revoke-sessions': {
+			const user = sessions.get(sessionOf(request) ?? '');
+			if (!user) return json(response, 401, { code: 'UNAUTHORIZED' });
+			for (const [key, owner] of sessions) if (owner.sub === user.sub) sessions.delete(key);
+			return json(response, 200, { status: true });
+		}
+
+		case 'GET /test/sessions': {
+			if (!keyMatches(request, 'x-test-key', testKey)) return json(response, 401, { error: 'test key required' });
+			const email = (url.searchParams.get('email') ?? '').trim().toLowerCase();
+			const count = [...sessions.values()].filter((user) => user.email === email).length;
+			return json(response, 200, { count, exists: users.has(email) });
+		}
+
 		case 'POST /test/token': {
 			const given = Buffer.from(String(request.headers['x-test-key'] ?? ''));
 			const expected = Buffer.from(testKey);
@@ -363,8 +420,23 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
 			return json(response, 200, { access_token: issued.access, refresh_token: issued.refresh, sub: user.sub });
 		}
 
-		default:
+		default: {
+			// Neon management API: DELETE /api/v2/projects/{p}/branches/{b}/auth/users/{id}
+			const admin = /^\/api\/v2\/projects\/[^/]+\/branches\/[^/]+\/auth\/users\/([^/]+)$/.exec(url.pathname);
+			if (request.method === 'DELETE' && admin) {
+				if (!keyMatches(request, 'authorization', adminKey)) return json(response, 401, { error: 'unauthorized' });
+				const sub = decodeURIComponent(admin[1]);
+				const entry = [...users.entries()].find(([, user]) => user.sub === sub);
+				if (!entry) return json(response, 404, { error: 'not_found' });
+				users.delete(entry[0]);
+				for (const [key, owner] of sessions) if (owner.sub === sub) sessions.delete(key);
+				for (const map of [accessTokens, refreshTokens]) {
+					for (const [key, value] of map) if (value.user.sub === sub) map.delete(key);
+				}
+				return json(response, 200, { id: sub });
+			}
 			return json(response, 404, { error: 'not_found' });
+		}
 	}
 }
 
