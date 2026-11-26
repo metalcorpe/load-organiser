@@ -1,0 +1,141 @@
+/**
+ * The standards-only half (design section 3): this web server is a confidential OpenID
+ * Connect client of the issuer. Discovery, authorization code with PKCE, state and
+ * nonce, the token exchange, ID token validation (JWKS) and RFC 7662 introspection.
+ * Nothing here is specific to Neon.
+ */
+import * as oauth from 'oauth4webapi';
+import type { NeonAuthConfig } from './config.ts';
+import { PENDING_MAX_AGE, type PendingSignIn } from './flow.ts';
+
+export const CALLBACK_PATH = '/auth/callback';
+export const SCOPES = 'openid email profile offline_access';
+
+let cached: { issuer: string; server: oauth.AuthorizationServer; at: number } | undefined;
+
+/** The issuer's metadata, cached per isolate for an hour. */
+export async function authorizationServer(config: NeonAuthConfig): Promise<oauth.AuthorizationServer> {
+	if (cached && cached.issuer === config.issuer && Date.now() - cached.at < 3_600_000) return cached.server;
+	const issuer = new URL(config.issuer);
+	const response = await oauth.discoveryRequest(issuer, { algorithm: 'oidc', signal: AbortSignal.timeout(5000) });
+	const server = await oauth.processDiscoveryResponse(issuer, response);
+	cached = { issuer: config.issuer, server, at: Date.now() };
+	return server;
+}
+
+function client(config: NeonAuthConfig): oauth.Client {
+	return { client_id: config.clientId };
+}
+
+function clientAuth(config: NeonAuthConfig): oauth.ClientAuth {
+	return oauth.ClientSecretBasic(config.clientSecret);
+}
+
+export function callbackUrl(config: NeonAuthConfig): string {
+	return new URL(CALLBACK_PATH, config.appOrigin).href;
+}
+
+/** A new pending sign-in and the authorization URL to send the browser to. */
+export async function startAuthorization(
+	config: NeonAuthConfig,
+	returnTo: string | null,
+	nowSeconds: number
+): Promise<{ pending: PendingSignIn; url: string }> {
+	const server = await authorizationServer(config);
+	if (!server.authorization_endpoint) throw new Error('issuer has no authorization endpoint');
+	const pending: PendingSignIn = {
+		state: oauth.generateRandomState(),
+		nonce: oauth.generateRandomNonce(),
+		verifier: oauth.generateRandomCodeVerifier(),
+		returnTo,
+		startedAt: nowSeconds
+	};
+	const url = new URL(server.authorization_endpoint);
+	url.searchParams.set('response_type', 'code');
+	url.searchParams.set('client_id', config.clientId);
+	url.searchParams.set('redirect_uri', callbackUrl(config));
+	url.searchParams.set('scope', SCOPES);
+	url.searchParams.set('state', pending.state);
+	url.searchParams.set('nonce', pending.nonce);
+	url.searchParams.set('code_challenge', await oauth.calculatePKCECodeChallenge(pending.verifier));
+	url.searchParams.set('code_challenge_method', 'S256');
+	url.searchParams.set('resource', config.resource);
+	return { pending, url: url.href };
+}
+
+export interface SignedIn {
+	subject: string;
+	email: string | undefined;
+	emailVerified: boolean | undefined;
+	name: string | undefined;
+	accessToken: string;
+	refreshToken: string | undefined;
+	/** Seconds since the epoch. */
+	accessExpiresAt: number;
+	scope: string | undefined;
+}
+
+/**
+ * Checks the callback (state, issuer), exchanges the code with PKCE and the client
+ * secret, and validates the ID token (signature via JWKS, issuer, audience, nonce).
+ * Throws on anything wrong; the caller shows one plain message.
+ */
+export async function finishAuthorization(
+	config: NeonAuthConfig,
+	currentUrl: URL,
+	pending: PendingSignIn
+): Promise<SignedIn> {
+	const server = await authorizationServer(config);
+	const params = oauth.validateAuthResponse(server, client(config), currentUrl, pending.state);
+	const response = await oauth.authorizationCodeGrantRequest(
+		server,
+		client(config),
+		clientAuth(config),
+		params,
+		callbackUrl(config),
+		pending.verifier,
+		{ additionalParameters: { resource: config.resource }, signal: AbortSignal.timeout(5000) }
+	);
+	const result = await oauth.processAuthorizationCodeResponse(server, client(config), response, {
+		expectedNonce: pending.nonce,
+		requireIdToken: true,
+		maxAge: PENDING_MAX_AGE
+	});
+	const claims = oauth.getValidatedIdTokenClaims(result);
+	if (!claims) throw new Error('no ID token');
+	const now = Math.floor(Date.now() / 1000);
+	return {
+		subject: claims.sub,
+		email: typeof claims.email === 'string' ? claims.email : undefined,
+		emailVerified: typeof claims.email_verified === 'boolean' ? claims.email_verified : undefined,
+		name: typeof claims.name === 'string' ? claims.name : undefined,
+		accessToken: result.access_token,
+		refreshToken: result.refresh_token,
+		accessExpiresAt: now + (result.expires_in ?? 0),
+		scope: result.scope
+	};
+}
+
+export interface Introspection {
+	active: boolean;
+	subject: string | undefined;
+	clientId: string | undefined;
+	audience: string | string[] | undefined;
+	expiresAt: number | undefined;
+}
+
+/** RFC 7662: what the API will ask on every request (design section 3.3). */
+export async function introspect(config: NeonAuthConfig, token: string): Promise<Introspection> {
+	const server = await authorizationServer(config);
+	const response = await oauth.introspectionRequest(server, client(config), clientAuth(config), token, {
+		signal: AbortSignal.timeout(2000)
+	});
+	const result = await oauth.processIntrospectionResponse(server, client(config), response);
+	return {
+		active: result.active,
+		subject: result.sub,
+		clientId: result.client_id,
+		audience: result.aud,
+		expiresAt: result.exp
+	};
+}

@@ -1,6 +1,12 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 import { parseApiOrigin, parseAppOrigin } from './lib/server/api/origin.ts';
 import { parseCookieMode, parseDemoData, parseProxyKey } from './lib/server/session-config.ts';
+import {
+	parseNeonClientId,
+	parseNeonClientSecret,
+	parseNeonIssuer,
+	parseNeonResource
+} from './lib/server/neon/config.ts';
 
 export const variables = defineEnvVars({
 	API_ORIGIN: {
@@ -22,6 +28,23 @@ export const variables = defineEnvVars({
 		description:
 			"'true' on a local copy loaded with sample listings (scripts/dev.sh): every page says so once, instead of each listing carrying a development marker. Default 'false'.",
 		schema: parseDemoData
+	},
+	NEON_AUTH_ISSUER: {
+		description:
+			'Issuer (base URL) of Neon Managed Better Auth, e.g. https://ep-….neonauth.….aws.neon.tech/neondb/auth. With the other NEON_AUTH_* settings it turns on sign-in through Neon; unset means off.',
+		schema: parseNeonIssuer
+	},
+	NEON_AUTH_CLIENT_ID: {
+		description: 'This web app\'s OAuth client id at Neon (confidential client).',
+		schema: parseNeonClientId
+	},
+	NEON_AUTH_CLIENT_SECRET: {
+		description: 'This web app\'s OAuth client secret at Neon. Private; set as a secret, never committed.',
+		schema: parseNeonClientSecret
+	},
+	NEON_AUTH_RESOURCE: {
+		description: 'The API the access tokens are for (OAuth resource), e.g. https://load-organiser.fastapicloud.dev.',
+		schema: parseNeonResource
 	},
 	API_PROXY_KEY: {
 		description:

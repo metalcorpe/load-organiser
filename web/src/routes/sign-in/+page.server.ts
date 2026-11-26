@@ -6,6 +6,7 @@ import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
 import { signIn, signOut } from '#lib/server/identity.ts';
 import { readSessionSecret, storeSession } from '#lib/server/session.ts';
+import { signedAuthorizationQuery } from '#lib/server/neon/flow.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const NOTICES = new Set([
@@ -18,6 +19,8 @@ const NOTICES = new Set([
 ]);
 
 export const load: PageServerLoad = ({ locals, url }) => {
+	// Neon's signed authorization request (sign-in through Neon, preview): its own page.
+	if (signedAuthorizationQuery(url, Math.floor(Date.now() / 1000))) redirect(303, `/sign-in/neon${url.search}`);
 	const returnTo = safeReturnPath(url.searchParams.get('returnTo'));
 	// Signed in already, or just now, without a destination: the Logbook.
 	if (locals.viewer) redirect(303, returnTo ?? '/jumps');
