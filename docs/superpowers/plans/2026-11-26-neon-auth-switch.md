@@ -60,6 +60,18 @@ Branch: `feat/neon-auth`. Owner decision 2026-11-26: no separate gate phase; che
     started before it. Immediate, provider-independent, testable locally. Neon's browser sessions are also
     revoked (`/revoke-sessions` with the session the code check made). Cost if wrong: a refresh token on
     another device stays valid at Neon (useless against this app) until it expires.
+  - Codex review of B (2026-11-26), all accepted: (1) every provider-session API call carries the sign-in
+    time; the web server always sets it itself; missing, malformed or future times are refused, and the
+    cutoff is read from the database on every request. (2) The sign-in time is the ID token's `auth_time`
+    (when the person authenticated), not the callback time, so a Neon session left from before the cutoff
+    cannot mint a "new" sign-in. (3) Spec records Better Auth 1.7.12; GHSA-2f9c-7xj7-gh55 (concurrent OTP
+    guesses beat the attempt limit) is fixed in 1.7.16: confirm Neon's version or backport before relying on
+    its limits (owner/gate item). (4) Throttles per spec section 6: sends per account and per IP, failed
+    checks per account+IP, reserved atomically before the provider call. (5) Sign out everywhere calls
+    `/revoke-sessions` with the temporary session (which ends it too); deletion and restore sign it out
+    explicitly; cleanup failures are logged and do not undo the operation. (6) Deviation from spec 3.4/G5:
+    refresh tokens at Neon stay valid until they expire (useless against this app); real-Neon contract
+    tests stay (replay, wrong account, expiry, attempts, temporary session ended).
   - **Deletion** deletes the Neon user through Neon's management API (`neon-auth user delete`; key held by
     the API only), with the spec's `deletion_intent` row and retries.
 - **C. Removal.** `/sign-in` starts the provider flow (a page only for notices); the sheet, `/register`,
