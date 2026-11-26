@@ -47,6 +47,7 @@ async function logJump(page: Page): Promise<string> {
 
 test.describe('shared jump summaries', () => {
 	test('preview, publish to followers, widen to public, withdraw on edit', async ({ browser }) => {
+		test.slow(); // three people, two edits; WebKit on a phone took close to 30s
 		const tag = randomBytes(3).toString('hex');
 		const alex = await newPerson(browser, 'poster');
 		const sam = await newPerson(browser, 'reader');
@@ -136,10 +137,11 @@ test.describe('shared jump summaries', () => {
 	test('share right after saving: profile first, back to the share, remembered choices', async ({
 		browser
 	}) => {
+		test.slow(); // two jumps, a profile and two publishes
 		const tag = randomBytes(3).toString('hex');
 		const sharer = await newPerson(browser, 'sharer');
 		const { page } = sharer;
-		await logJump(page);
+		const first = await logJump(page);
 		// The saved confirmation offers Share.
 		await page.getByRole('status').getByRole('link', { name: 'Share', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Create a public profile first' })).toBeVisible();
@@ -161,7 +163,10 @@ test.describe('shared jump summaries', () => {
 		await expect(page.getByText('Published.', { exact: true })).toBeVisible();
 
 		// The next jump's share opens on the remembered audience and parts.
-		await logJump(page);
+		await page.goto(`/jumps/${first}`);
+		await page.getByRole('link', { name: 'Log the next jump' }).click();
+		await page.getByRole('button', { name: 'Save private jump' }).first().click();
+		await expect(page.getByText('Saved privately.')).toBeVisible();
 		await page.getByRole('status').getByRole('link', { name: 'Share', exact: true }).click();
 		await expect(page.getByText(/It starts from your last share: public, with jump type\./)).toBeVisible();
 		await expect(page.getByRole('article')).toContainText('Freefly');
@@ -196,6 +201,7 @@ test.describe('shared jump summaries', () => {
 	});
 
 	test('the feed and dropzone activity show only what each reader may see', async ({ browser }) => {
+		test.slow(); // three readers and four audience changes; close to 30s on WebKit
 		const tag = randomBytes(3).toString('hex');
 		const name = `Fd${tag} Skydive`;
 		const created = await apiCall('POST', '/directory/venues', {
