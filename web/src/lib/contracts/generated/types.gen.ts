@@ -1137,9 +1137,9 @@ export type GearDueOut = {
     /**
      * Basis
      *
-     * `entered`: your own date. `interval`: your latest repack plus `interval_days`.
+     * `entered`: your own date. `interval`: your latest repack plus `interval_days`. `unknown`: nothing recorded to count from.
      */
-    basis: 'entered' | 'interval';
+    basis: 'entered' | 'interval' | 'unknown';
     component: DueComponentOut;
     /**
      * Counted Since
@@ -1150,7 +1150,7 @@ export type GearDueOut = {
     /**
      * Due On
      *
-     * Still in time on this day; overdue after it. Null for a jump limit.
+     * Still in time on this day; overdue after it. Null for a jump limit and an unknown repack date.
      */
     due_on: string | null;
     /**
@@ -1160,7 +1160,7 @@ export type GearDueOut = {
     /**
      * Interval Source
      *
-     * Set when the default interval applies.
+     * Set when the default interval applies: you have not chosen an interval for this reserve, so 180 days is assumed.
      */
     interval_source: 'USPA / FAA 14 CFR 105.43' | null;
     /**
@@ -1183,8 +1183,10 @@ export type GearDueOut = {
     jumps_used?: number | null;
     /**
      * Kind
+     *
+     * `reserve_repack_unknown`: a reserve with no repack recorded, so when its repack is due is unknown (only with `unknown=true`).
      */
-    kind: 'reserve_repack' | 'service' | 'end_of_life' | 'jump_limit';
+    kind: 'reserve_repack' | 'reserve_repack_unknown' | 'service' | 'end_of_life' | 'jump_limit';
     /**
      * Label
      *
@@ -1194,15 +1196,15 @@ export type GearDueOut = {
     /**
      * Service Kind
      *
-     * The service entry it comes from (for a jump limit: the one that restarts the count); null for an end of life.
+     * The service entry it comes from (for a jump limit: the one that restarts the count; for an unknown repack: `repack`); null for an end of life.
      */
     service_kind: 'repack' | 'inspection' | 'maintenance' | 'aad_service' | 'other' | null;
     /**
      * Status
      *
-     * `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
+     * `unknown`: an unknown repack date. `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
      */
-    status: 'overdue' | 'soon' | 'later';
+    status: 'overdue' | 'soon' | 'later' | 'unknown';
 };
 
 /**
@@ -7756,7 +7758,14 @@ export type ListGearDueData = {
         authorization?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Unknown
+         *
+         * Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.
+         */
+        unknown?: boolean;
+    };
     url: '/api/skydiver/v1/gear/due';
 };
 

@@ -3,6 +3,7 @@
 	import TextArea from '#lib/components/TextArea.svelte';
 	import { page } from '$app/state';
 	import DueList from '#lib/components/DueList.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
 	import { localToday } from '#lib/currency.ts';
 	import {
@@ -10,9 +11,11 @@
 		KIND_LABEL,
 		METHOD_LABEL,
 		RELATION_LABEL,
-		REPACK_INTERVAL_LABEL,
+		REPACK_INTERVAL_DEFAULT,
 		SERVICE_LABEL,
-		gearMessage
+		gearMessage,
+		intervalChoice,
+		type IntervalChoice
 	} from '#lib/gear.ts';
 	import { formatDay } from '#lib/listings.ts';
 	import type { PageProps } from './$types';
@@ -47,6 +50,16 @@
 		today = localToday();
 	});
 	const PRECISION: Record<number, string> = { 4: 'year only', 7: 'month only', 10: 'exact day' };
+	// The interval is a choice the owner makes, never a silent default (#2.1). The echoed
+	// choice after a refused save, else the stored interval read back as its choice.
+	const savedChoice = $derived(
+		(echoed?.repack_interval as IntervalChoice | undefined) ||
+			intervalChoice(c?.repack_interval_days)
+	);
+	const repackUnknown = $derived(data.due.some((item) => item.kind === 'reserve_repack_unknown'));
+	const intervalAssumed = $derived(
+		data.due.some((item) => item.kind === 'reserve_repack' && item.interval_source)
+	);
 </script>
 
 <svelte:head>
@@ -76,6 +89,23 @@
 {/if}
 {#if !data.emailVerified}
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save gear.</p>
+{/if}
+<!-- Said first, before the details: no reminder can come without a date to count from. -->
+{#if c && !c.archived && repackUnknown}
+	<Notice title="Repack date unknown" tone="warn">
+		<p>
+			No repack is recorded for this reserve, so the app cannot say when the next one is due. It
+			may already be overdue.
+		</p>
+		<p><a href="#service-heading">Add its latest repack</a>, from the reserve's data card.</p>
+	</Notice>
+{:else if c && !c.archived && intervalAssumed}
+	<Notice title="Repack interval not chosen" tone="warn">
+		<p>
+			The next repack date below assumes {REPACK_INTERVAL_DEFAULT} days. Choose the interval that
+			applies to you under Repack interval.
+		</p>
+	</Notice>
 {/if}
 
 <form method="POST" action="?/save" class="form" novalidate>
@@ -168,21 +198,39 @@
 		</div>
 	{/if}
 	{#if showInterval}
-		<div class="field">
-			<label for="repack_interval_days">Repack interval in days (optional)</label>
-			<input
-				id="repack_interval_days"
-				name="repack_interval_days"
-				inputmode="numeric"
-				maxlength="3"
-				aria-describedby="repack-interval-hint"
-				defaultValue={v('repack_interval_days', c?.repack_interval_days?.toString())}
-			/>
+		<fieldset class="field">
+			<legend>Repack interval</legend>
 			<p class="hint" id="repack-interval-hint">
-				Empty: {REPACK_INTERVAL_LABEL}. The next repack is counted from your last recorded repack,
-				unless you entered a due date with it.
+				The next repack is counted from your last recorded repack, unless you entered a due date with
+				it. Your country's rule may differ from USPA's.
 			</p>
-		</div>
+			<label class="choice"
+				><input type="radio" name="repack_interval" value="unset" checked={savedChoice === 'unset'} />
+				Not chosen yet ({REPACK_INTERVAL_DEFAULT} days is assumed, and said wherever the date appears)</label
+			>
+			<label class="choice"
+				><input type="radio" name="repack_interval" value="uspa" checked={savedChoice === 'uspa'} />
+				{REPACK_INTERVAL_DEFAULT} days (USPA / FAA 14 CFR 105.43)</label
+			>
+			<label class="choice"
+				><input type="radio" name="repack_interval" value="own" checked={savedChoice === 'own'} />
+				My own interval</label
+			>
+			<div class="field">
+				<label for="repack_interval_days">Days, for your own interval</label>
+				<input
+					id="repack_interval_days"
+					name="repack_interval_days"
+					inputmode="numeric"
+					maxlength="3"
+					aria-describedby="repack-interval-hint"
+					defaultValue={v(
+						'repack_interval_days',
+						savedChoice === 'own' ? c?.repack_interval_days?.toString() : ''
+					)}
+				/>
+			</div>
+		</fieldset>
 	{/if}
 	<div class="field">
 		<label for="end_of_life_on">End of life (optional)</label>
@@ -295,7 +343,7 @@
 		</section>
 	{/if}
 
-	<h2>Service history</h2>
+	<h2 id="service-heading">Service history</h2>
 	<p class="hint">
 		Repacks, inspections and repairs, for your own planning. Your rigger and the manufacturer decide
 		whether the item is airworthy.

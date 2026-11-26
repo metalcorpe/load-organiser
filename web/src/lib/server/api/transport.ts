@@ -189,8 +189,14 @@ export const OPERATIONS = {
 		query: ['archived'],
 		maxBodyBytes: 1024 * 1024
 	},
-	// At most 50 components, each with a few dates: one call for all of them.
-	listGearDue: { method: 'GET', path: `${BETA}/gear/due`, maxBodyBytes: 1024 * 1024 },
+	// At most 50 components, each with a few dates: one call for all of them. `unknown`: also
+	// reserves with no repack recorded.
+	listGearDue: {
+		method: 'GET',
+		path: `${BETA}/gear/due`,
+		query: ['unknown'],
+		maxBodyBytes: 1024 * 1024
+	},
 	createComponent: { method: 'POST', path: `${BETA}/gear/components` },
 	getComponent: {
 		method: 'GET',

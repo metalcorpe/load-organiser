@@ -261,6 +261,19 @@ def test_due_dates_come_from_the_owners_own_records(api: Api) -> None:
     )  # fmt: skip
     assert bad.status_code == 422
 
+    # A reserve with no repack recorded: its repack date is unknown, said only to a
+    # client that asks for it (an older web would not know the kind).
+    unknown = api.component(owner, kind="reserve", label="Spare reserve")["component"]
+    assert all(d["component"]["id"] != unknown["id"] for d in api.ok("GET", "/gear/due", owner))  # fmt: skip
+    listed = api.ok("GET", "/gear/due?unknown=true", owner)
+    # After everything overdue, before everything due soon.
+    assert [d["status"] for d in listed] == ["overdue", "overdue", "unknown", "soon", "later"]  # fmt: skip
+    gap = listed[2]
+    assert (gap["component"]["label"], gap["kind"]) == ("Spare reserve", "reserve_repack_unknown")  # fmt: skip
+    assert (gap["due_on"], gap["basis"], gap["interval_days"], gap["service_kind"]) == (None, "unknown", None, "repack")  # fmt: skip
+    service(unknown, "repack", "2026-10-20")
+    assert all(d["kind"] != "reserve_repack_unknown" for d in api.ok("GET", "/gear/due?unknown=true", owner))  # fmt: skip
+
     # Owner-scoped: nobody else sees any of it; no session, no answer.
     assert api.ok("GET", "/gear/due", api.accounts.session()) == []
     assert api.call("GET", "/gear/due").status_code == 401

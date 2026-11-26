@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { localToday } from '#lib/currency.ts';
 	import { formatDay } from '#lib/listings.ts';
-	import { KIND_LABEL, RELATION_LABEL, gearMessage } from '#lib/gear.ts';
+	import { KIND_LABEL, RELATION_LABEL, gearMessage, repackUnknown } from '#lib/gear.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -17,6 +17,8 @@
 	});
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? gearMessage(form.error) : undefined;
+	// Reserves with no repack recorded: said on their row too, not only in the due list.
+	const unknown = $derived(repackUnknown(data.due));
 </script>
 
 <svelte:head>
@@ -51,8 +53,8 @@
 			<DueList items={data.due} {today} label="Due dates" detailed />
 		{/if}
 		<p class="hint">
-			From the dates you entered and, for a reserve, your last recorded repack. Your rigger and the
-			manufacturer decide whether gear is airworthy.
+			From the dates you entered and, for a reserve, your last recorded repack and the interval you
+			chose. Your rigger and the manufacturer decide whether gear is airworthy.
 		</p>
 	</section>
 {/if}
@@ -73,6 +75,9 @@
 				</span>
 				{#if item.rig}<span class="meta">In {item.rig.rig_label} since {formatDay(item.rig.from_on)}</span>{/if}
 				{#if item.next_due}<span class="meta">Next due: {formatDay(item.next_due)}</span>{/if}
+				{#if unknown.has(item.component.id)}<span class="meta"
+						><strong>Repack date unknown:</strong> no repack recorded.</span
+					>{/if}
 			</li>
 		{/each}
 	</ul>

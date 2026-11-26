@@ -68,7 +68,14 @@ export const load: PageServerLoad = async (event) => {
 		// Gaps and repeats in the jumper's own numbering: first, unfiltered page only.
 		home ? call<JumpNumberingOut>(api, 'getJumpNumbering', { bearer: secret }) : null,
 		// Dates coming due on the jumper's gear: one owner-scoped call for all of it.
-		home ? call<GearDueOut[]>(api, 'listGearDue', { bearer: secret }, isList) : null,
+		home
+			? call<GearDueOut[]>(
+					api,
+					'listGearDue',
+					{ bearer: secret, query: { unknown: 'true' } },
+					isList
+				)
+			: null,
 		// Saved listings and plans of the next 60 days: one owner-scoped call.
 		home
 			? call<ComingUpOut>(

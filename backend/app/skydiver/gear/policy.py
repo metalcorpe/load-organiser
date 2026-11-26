@@ -232,6 +232,8 @@ def end_of_life(value: date | None) -> date | None:
 
 class DueKind(StrEnum):
     RESERVE_REPACK = "reserve_repack"  # a reserve's latest repack
+    # A reserve with no repack recorded: its date is unknown, never guessed.
+    REPACK_UNKNOWN = "reserve_repack_unknown"
     SERVICE = "service"  # any other service entry's own due date
     END_OF_LIFE = "end_of_life"  # the date the owner entered
     JUMP_LIMIT = "jump_limit"  # the owner's jump-count limit
@@ -241,6 +243,7 @@ class DueStatus(StrEnum):
     OVERDUE = "overdue"  # the due date has passed
     SOON = "soon"  # due today or within DUE_SOON_DAYS
     LATER = "later"
+    UNKNOWN = "unknown"  # nothing recorded to count from
 
 
 @dataclass(frozen=True)
@@ -303,6 +306,14 @@ def due_dates(
     if end_of_life_on is not None:
         found.append(Due(DueKind.END_OF_LIFE, end_of_life_on))
     return sorted(found, key=lambda d: (d.due_on, d.kind.value))
+
+
+def repack_unknown(kind: ComponentKind, service: Iterable[ServiceFact]) -> bool:
+    """A reserve with no repack recorded: when it is due cannot be known from the
+    owner's records, so it is said plainly instead of left out (#2.1)."""
+    return kind is ComponentKind.RESERVE and not any(
+        fact.kind is ServiceKind.REPACK for fact in service
+    )
 
 
 def due_status(due_on: date, today: date) -> DueStatus:
