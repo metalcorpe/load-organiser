@@ -44,6 +44,8 @@ async function logJump(page: Page): Promise<string> {
 
 test.describe('shared jump summaries', () => {
 	test('preview, publish to followers, widen to public, withdraw on edit', async ({ browser }) => {
+		// Three people, each signing in through the provider: longer than the default 30 s.
+		test.setTimeout(90_000);
 		const tag = randomBytes(3).toString('hex');
 		const alex = await newPerson(browser, 'poster');
 		const sam = await newPerson(browser, 'reader');
@@ -145,6 +147,8 @@ test.describe('shared jump summaries', () => {
 	});
 
 	test('the feed and dropzone activity show only what each reader may see', async ({ browser }) => {
+		// Three people, each signing in through the provider: longer than the default 30 s.
+		test.setTimeout(90_000);
 		const tag = randomBytes(3).toString('hex');
 		const name = `Fd${tag} Skydive`;
 		const created = await apiCall('POST', '/directory/venues', {
