@@ -46,6 +46,8 @@ describe('pending sign-in cookie', () => {
 		expect(decodePending(undefined, NOW)).toBeUndefined();
 		expect(decodePending('not-base64!', NOW)).toBeUndefined();
 		expect(decodePending(encodePending({ ...pending, returnTo: 'https://evil.example' }), NOW)).toBeUndefined();
+		expect(decodePending(encodePending({ ...pending, returnTo: '//evil.example' }), NOW)).toBeUndefined();
+		expect(decodePending(encodePending({ ...pending, returnTo: '/\\evil.example' }), NOW)).toBeUndefined();
 		expect(decodePending(encodePending({ ...pending, verifier: 'short' }), NOW)).toBeUndefined();
 		expect(decodePending(encodePending(pending), NOW + 601)).toBeUndefined();
 	});

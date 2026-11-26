@@ -5,9 +5,9 @@ import { firstInvalid, signInErrors } from '#lib/account-form.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
 import { signIn, signOut } from '#lib/server/identity.ts';
-import { readSessionSecret, storeSession } from '#lib/server/session.ts';
+import { clearSession, readSessionSecret, storeSession } from '#lib/server/session.ts';
 import { signedAuthorizationQuery } from '#lib/server/neon/flow.ts';
-import { sessionSealingConfigured } from '#lib/server/neon/session.ts';
+import { endSession, isProviderSession, sessionSealingConfigured } from '#lib/server/neon/session.ts';
 import { neonSettings } from '#lib/server/neon/settings.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -59,8 +59,15 @@ export const actions: Actions = {
 		}
 
 		// A new sign-in replaces any session this browser still holds.
-		const previous = readSessionSecret(cookies);
-		if (previous) await signOut(api, previous);
+		// Including a session signed in through the provider: ended there, so the new
+		// password session is the only one this browser holds.
+		if (isProviderSession(cookies)) {
+			await endSession(cookies, neonSettings());
+		} else {
+			const previous = readSessionSecret(cookies);
+			if (previous) await signOut(api, previous);
+		}
+		clearSession(cookies);
 		storeSession(cookies, outcome.value.secret, new Date(outcome.value.viewer.sessionExpiresAt));
 		// Drop any cached pages (including back/forward cache) from a previous account.
 		locals.clearSiteCache = true;

@@ -6,10 +6,17 @@
  */
 import { error, redirect } from '@sveltejs/kit';
 import { createRequestApi } from '#lib/server/api/client.ts';
-import { linkProviderSession } from '#lib/server/identity.ts';
+import { linkProviderSession, signOut } from '#lib/server/identity.ts';
+import { safeReturnPath } from '#lib/safe-return.ts';
 import { takePending } from '#lib/server/neon/cookies.ts';
 import { finishAuthorization } from '#lib/server/neon/oidc.ts';
-import { hasProviderCookie, sessionSealingConfigured, storeTokens } from '#lib/server/neon/session.ts';
+import {
+	endSession,
+	hasProviderCookie,
+	isProviderSession,
+	sessionSealingConfigured,
+	storeTokens
+} from '#lib/server/neon/session.ts';
 import { neonSettings } from '#lib/server/neon/settings.ts';
 import { clearSession, readSessionSecret } from '#lib/server/session.ts';
 import type { PageServerLoad } from './$types';
@@ -37,8 +44,14 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		return { reason: 'unavailable' as const };
 	}
 
-	// A new sign-in replaces whatever this browser held, and its cached pages.
-	if (readSessionSecret(cookies) || hasProviderCookie(cookies)) clearSession(cookies);
+	// A new sign-in ends whatever this browser held, where it was issued, and its cached pages.
+	if (isProviderSession(cookies)) {
+		await endSession(cookies, config);
+	} else {
+		const previous = readSessionSecret(cookies);
+		if (previous) await signOut(createRequestApi(), previous);
+	}
+	if (hasProviderCookie(cookies) || readSessionSecret(cookies)) clearSession(cookies);
 	await storeTokens(cookies, {
 		access: signedIn.accessToken,
 		refresh: signedIn.refreshToken,
@@ -46,5 +59,5 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		signedInAt: now
 	});
 	locals.clearSiteCache = true;
-	redirect(303, pending.returnTo ?? '/jumps');
+	redirect(303, safeReturnPath(pending.returnTo) ?? '/jumps');
 };

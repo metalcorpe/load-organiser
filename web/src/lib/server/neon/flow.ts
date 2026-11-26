@@ -54,7 +54,8 @@ export function decodePending(raw: string | undefined, nowSeconds: number): Pend
 	if (typeof state !== 'string' || !TOKEN.test(state)) return undefined;
 	if (typeof nonce !== 'string' || !TOKEN.test(nonce)) return undefined;
 	if (typeof verifier !== 'string' || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) return undefined;
-	if (returnTo !== null && (typeof returnTo !== 'string' || !returnTo.startsWith('/'))) return undefined;
+	// Only an in-app path (checked again with safeReturnPath before any redirect).
+	if (returnTo !== null && (typeof returnTo !== 'string' || !/^\/(?![/\\])/.test(returnTo))) return undefined;
 	if (typeof startedAt !== 'number' || nowSeconds - startedAt > PENDING_MAX_AGE || startedAt > nowSeconds + 60) {
 		return undefined;
 	}
