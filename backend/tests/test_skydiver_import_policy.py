@@ -377,3 +377,21 @@ def test_rows_carry_their_own_unit_country_deployment_and_gear() -> None:
     assert [(p.row, p.code) for p in problems] == [
         (3, "country_invalid"), (4, "altitude_unit_invalid"), (5, "deployment_above_exit"),
     ]  # fmt: skip
+
+
+def test_one_import_adds_at_most_two_thousand_jumps_of_a_longer_file() -> None:
+    assert policy.IMPORT_MAX == 2_000
+    assert policy.MAX_ROWS == 20_000  # a whole logbook at the cap fits in one file
+
+
+def test_a_chosen_date_range_enters_the_fingerprint_only_when_given() -> None:
+    raw = b"Date,Place\n2024-01-01,A\n"
+    columns = policy.mapping(policy.read_table(raw).headings, {})
+    plain = policy.fingerprint(raw, Options(), columns)
+    # A file imported before choosing existed keeps its fingerprint.
+    assert plain == policy.fingerprint(
+        raw, Options(from_on=None, until_on=None), columns
+    )
+    early = policy.fingerprint(raw, Options(until_on=date(2019, 12, 31)), columns)
+    late = policy.fingerprint(raw, Options(from_on=date(2020, 1, 1)), columns)
+    assert len({plain, early, late}) == 3

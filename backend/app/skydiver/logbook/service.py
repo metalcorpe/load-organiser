@@ -34,7 +34,8 @@ from app.skydiver.logbook.policy import AltitudeDatum, AltitudeUnit, JumpType
 
 DEFAULT_PAGE = 20
 MAX_PAGE = 50
-# Printing reads the whole logbook (at most MAX_JUMPS) in few requests.
+# Printing reads a date range in pages of this size (the web asks for at most 2,000
+# jumps, ten pages, a printout).
 MAX_PRINT_PAGE = 200
 
 

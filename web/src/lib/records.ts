@@ -25,7 +25,7 @@ export function describeCounts(counts: Record<string, number>): string {
 export const RECORDS_MESSAGES: Record<string, string> = {
 	file_required: 'Choose an export file (.json).',
 	password_required: 'Enter your password to restore.',
-	archive_too_large: 'That file is larger than the 8 MiB restore limit. Nothing was changed.',
+	archive_too_large: 'That file is larger than the 40 MiB restore limit. Nothing was changed.',
 	archive_malformed:
 		'That file is not a Load Organiser export (it is not a JSON export of this format). Nothing was changed.',
 	archive_version_unsupported:

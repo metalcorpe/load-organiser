@@ -1,6 +1,6 @@
 """Private milestones derived from the owner's own entries. Plain values, no I/O.
 
-Computed on read from the owner's detailed entries (at most 2,000; one pass), never
+Computed on read from the owner's detailed entries (at most 20,000; one pass), never
 stored, shared or shown as badges. Entries are taken in logbook order: by date, then
 on the same day by the jumper's own jump number (numbered entries first), then exit
 time (timed entries first), and last by entry id. Entry ids are uuid7, so the last

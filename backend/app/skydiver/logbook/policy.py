@@ -16,7 +16,7 @@ from app.skydiver.directory import policy as directory_policy
 from app.skydiver.directory.policy import DirectoryRuleError as RuleError
 
 # Working design limits (release brief; architecture A7), not measured capacity.
-MAX_JUMPS = 2000
+MAX_JUMPS = 20_000
 NOTES_MAX = 2000
 LINKS_MAX = 5
 LINK_MAX = 2048

@@ -26,6 +26,11 @@ interface Operation {
 	readonly timeoutMs?: number;
 	/** Return the JSON response as text, unparsed (export files are passed through). */
 	readonly raw?: boolean;
+	/**
+	 * With `raw`: a successful body as a byte stream, never held whole, that errors once it
+	 * passes `maxBodyBytes` (an export of a long logbook is tens of MB).
+	 */
+	readonly stream?: boolean;
 	/** A successful response of this media type instead of JSON (with `raw`); errors stay JSON. */
 	readonly accept?: 'text/csv';
 	/** Media type of a raw body other than JSON (a spreadsheet import sends CSV). */
@@ -48,7 +53,10 @@ const IMPORT_QUERY = [
 	'col_country',
 	'col_unit',
 	'col_deployment',
-	'col_gear'
+	'col_gear',
+	// The rows chosen to import from a long file, by date.
+	'from_on',
+	'until_on'
 ] as const;
 
 export const OPERATIONS = {
@@ -289,7 +297,9 @@ export const OPERATIONS = {
 		method: 'GET',
 		path: `${BETA}/records/export`,
 		raw: true,
-		maxBodyBytes: 9 * 1024 * 1024,
+		stream: true,
+		// The API's restore limit: a logbook at the 20,000-jump cap exports at about 15 MiB.
+		maxBodyBytes: 40 * 1024 * 1024,
 		timeoutMs: 30_000
 	},
 	checkRestore: { method: 'POST', path: `${BETA}/records/restore/check`, timeoutMs: 30_000 },
@@ -311,7 +321,7 @@ export const OPERATIONS = {
 		timeoutMs: 60_000
 	},
 	listJumpImports: { method: 'GET', path: `${BETA}/jumps/imports` },
-	// The logbook as CSV in one call (2,000 jumps at most; notes make it a few MB).
+	// The logbook as CSV in one call (20,000 jumps at most: about 2 MiB, more with long notes).
 	exportSpreadsheet: {
 		method: 'GET',
 		path: `${BETA}/records/spreadsheet`,
@@ -389,8 +399,11 @@ export function isUuid(value: unknown): value is string {
 export interface RequestOptions {
 	/** JSON body for POST operations. */
 	body?: unknown;
-	/** Exact bytes to send instead of `body` (a restore or import file, fingerprinted upstream). */
-	rawBody?: Uint8Array<ArrayBuffer>;
+	/**
+	 * Exact bytes to send instead of `body` (a restore or import file, fingerprinted
+	 * upstream). An uploaded file is sent as it is, without another copy in memory.
+	 */
+	rawBody?: Uint8Array<ArrayBuffer> | Blob;
 	/** Fresh password for an operation that requires it; sent only to the API. */
 	confirmPassword?: string;
 	/** Opaque session secret from the HttpOnly cookie. */
@@ -507,6 +520,13 @@ export function createApiTransport(options: TransportOptions): ApiTransport {
 					: { kind: 'upstream_error', status: response.status };
 			}
 
+			if (spec.raw && spec.stream && response.ok) {
+				const body = streamBounded(response, bodyLimit);
+				return body === null
+					? { kind: 'invalid_response' }
+					: { kind: 'response', status: response.status, body };
+			}
+
 			try {
 				const text = await readBounded(response, bodyLimit);
 				if (text === null) return { kind: 'invalid_response' };
@@ -558,6 +578,29 @@ function buildPath(operation: Operation, call: RequestOptions): string | null {
 function parseRetryAfter(raw: string | null): number | undefined {
 	if (!raw || !/^\d{1,6}$/.test(raw)) return undefined;
 	return Number(raw);
+}
+
+/**
+ * The body as a stream that errors (and cancels upstream) once it passes `maxBytes`;
+ * `null` when it declares more.
+ */
+function streamBounded(response: Response, maxBytes: number): ReadableStream<Uint8Array> | null {
+	const declared = Number(response.headers.get('content-length'));
+	if (Number.isFinite(declared) && declared > maxBytes) {
+		void response.body?.cancel();
+		return null;
+	}
+	if (!response.body) return new Response('').body;
+	let total = 0;
+	return response.body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				total += chunk.byteLength;
+				if (total > maxBytes) controller.error(new Error('response_too_large'));
+				else controller.enqueue(chunk);
+			}
+		})
+	);
 }
 
 /** Reads at most `maxBytes` of the body; returns `null` (and cancels) when it is larger. */

@@ -14,7 +14,12 @@ export const POST: RequestHandler = async ({ locals, url, cookies }) => {
 	const secret = readSessionSecret(cookies);
 	if (!secret) redirect(303, '/sign-in');
 	const result = await createRequestApi().request('exportRecords', { bearer: secret });
-	if (result.kind !== 'response' || result.status !== 200 || typeof result.body !== 'string') {
+	// A stream (transport `stream`): a long logbook's file is never held whole here.
+	if (
+		result.kind !== 'response' ||
+		result.status !== 200 ||
+		!(result.body instanceof ReadableStream)
+	) {
 		const reason =
 			result.kind === 'response' && result.status === 429
 				? 'too_many_attempts'

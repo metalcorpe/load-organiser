@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
 /**
  * The owner's logbook as a spreadsheet (CSV) download. A POST (same-origin form,
  * Origin checked by SvelteKit), so no link prefetch or crawler can spend the rate
- * limit. One API call returns the whole file (at most 2,000 jumps); it is passed on
+ * limit. One API call returns the whole file (at most 20,000 jumps); it is passed on
  * with a byte-order mark so Excel reads it as UTF-8. The name holds no account detail.
  */
 export const POST: RequestHandler = async ({ locals, url, cookies, request }) => {

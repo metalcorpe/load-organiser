@@ -2,7 +2,13 @@
 	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
 	import { count } from '#lib/history.ts';
 	import { formatDay } from '#lib/listings.ts';
-	import { formatFreefall, paginate, printMessage, type Totals } from '#lib/print.ts';
+	import {
+		MAX_PRINT_JUMPS,
+		formatFreefall,
+		paginate,
+		printMessage,
+		type Totals
+	} from '#lib/print.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -94,7 +100,11 @@
 				records; a signature is the signer's own confirmation.
 			</p>
 			{#if r.incomplete}
-				<p class="form-error" role="alert">Only the first {count(r.jumps.length)} are shown.</p>
+				<p class="form-error" role="alert">
+					Only the first {count(r.jumps.length)} are shown: one printout holds at most
+					{count(MAX_PRINT_JUMPS)}. Choose a shorter date range, such as a year at a time, to print
+					the rest. Totals brought forward carry on from the earlier jumps.
+				</p>
 			{/if}
 			{#if last}
 				<p class="sheet-meta" role="status">

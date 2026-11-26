@@ -16,7 +16,8 @@ Paper logbooks, FlySight, GPX, FIT and other device files are out of scope.
 
 ## The file
 
-- At most 1 MiB and 2,000 data rows (the logbook limit), at most 100 columns.
+- At most 1 MiB and 20,000 data rows (the logbook limit), at most 100 columns.
+- One import adds at most 2,000 jumps (one bounded transaction). From a longer file, or when the logbook has less room, the person chooses a date range (`from_on`, `until_on`, inclusive) to import, then imports the rest the same way. The check lists the readable rows per year of the whole file to choose from. Rows outside the range are counted as not chosen, never as problems. The page states the logbook cap, the room left and the per-import limit before a file is chosen, and never suggests deleting jumps to make room.
 - UTF-8 with or without a byte-order mark, UTF-16 with a byte-order mark, otherwise read as Windows-1252. The page says when Windows-1252 was used.
 - Comma, semicolon or tab separated: the separator used most in the heading line, outside double quotes, wins (ties: comma, then semicolon, then tab).
 - The first non-empty row holds the headings. Blank rows are ignored but still counted, so row numbers match the file: row 1 is the first row under the headings.
@@ -86,11 +87,11 @@ Skipped rows are never imported; the jumper fixes the file and checks again if t
 
 ## Whole-file refusals
 
-Nothing is written when: the file is too large or unreadable, has no headings, too many rows or columns, no date or place column, two fields on one column (`mapping_invalid`), new places but no country (`country_required`), nothing left to import (`nothing_to_import`), the import would pass 2,000 jumps (`jump_limit_reached`) or 200 private places (`place_limit_reached`), or the file and choices differ from the ones checked (`import_changed`).
+Nothing is written when: the file is too large or unreadable, has no headings, too many rows or columns, no date or place column, two fields on one column (`mapping_invalid`), new places but no country (`country_required`), nothing left to import (`nothing_to_import`), the chosen rows are more than one import adds (`selection_required`), the range is reversed (`date_range_invalid`), the import would pass 20,000 jumps (`jump_limit_reached`) or 200 private places (`place_limit_reached`), or the file and choices differ from the ones checked (`import_changed`).
 
 ## Repeats, concurrency and undo
 
-- The fingerprint is the SHA-256 of the exact file bytes plus the date order, unit, country and the columns used. The same fingerprint again answers "already imported" with the original counts and writes nothing. After an undo the same file can be imported again.
+- The fingerprint is the SHA-256 of the exact file bytes plus the date order, unit, country, the columns used and the chosen date range when one is given (so each range of one file is its own import, and files imported before choosing existed keep their fingerprint). The same fingerprint again answers "already imported" with the original counts and writes nothing. After an undo the same file can be imported again.
 - The import row claims the person's next import number and the fingerprint, both unique per person, so two simultaneous imports of the same file write it once.
 - The jump and place limits are counted behind the same per-person gate (a row lock on the person, `access.sql.lock_owner`) that adding a private place by hand already used; logging a jump by hand now takes it too. An import and a hand-made jump or place at the same time therefore cannot both pass a limit.
 - Undo takes the same per-person gate first, so it never deletes a place an import is reusing, and an import never counts as a duplicate a jump that an undo is deleting. It sets its time only where it is still empty, so a second undo answers `already_undone` and changes nothing. Another person's import answers exactly like a missing one.
@@ -105,6 +106,6 @@ Untested or known limits:
 - Real spreadsheets exported by specific logbook apps or Excel versions have not been tried; the synonym list is a first guess.
 - An import running at the same time as a restore into empty records is not covered by a test; restore's own recount is the only guard there.
 - The import row and its undo time are not in the erasure ledger. After a database restore from backup, an undo made later is replayed as jump and place deletions, but the import still lists as not undone.
-- Big files (2,000 rows) were tested for the limit only, not for response time on the production host.
+- Big files (2,500 rows imported in two ranges; a 20,000-jump logbook seeded directly) were tested for the limits and on the test machine only, not for response time on the production host.
 - The file has to be chosen again for each step (no JavaScript upload state is kept), which is clumsy on phones; not validated with users.
 - Sending the import form twice (a double click) imports once; the second answer says the file was already imported and was not imported a second time. The button is not disabled while the first request runs.

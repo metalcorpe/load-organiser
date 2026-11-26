@@ -32,7 +32,7 @@ export const JUMP_MESSAGES: Record<string, string> = {
 		'This jump changed since you opened it (perhaps in another tab). Nothing was saved. Reload to see the current details.',
 	client_key_reused: 'This form was already sent with different details. Reload and try again.',
 	jump_deleted: 'This jump was saved and later deleted. It was not saved again.',
-	jump_limit_reached: 'You have reached the limit of 2,000 jumps.',
+	jump_limit_reached: 'You have reached the limit of 20,000 jumps.',
 	jump_date_required: 'Enter the date of the jump.',
 	jump_date_in_future: 'The date cannot be in the future.',
 	jump_date_invalid: 'Check the date.',

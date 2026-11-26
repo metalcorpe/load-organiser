@@ -5,7 +5,7 @@ import { formatLoading } from './wing-loading.ts';
 
 /** Rows on one printed sheet: fits A4 or Letter in landscape with room for signatures. */
 export const ROWS_PER_PAGE = 12;
-/** The logbook holds at most 2,000 jumps; the page never asks for more. */
+/** A printout holds at most this many jumps; a longer logbook is printed a range at a time. */
 export const MAX_PRINT_JUMPS = 2000;
 export const NOTES_MAX = 80;
 
