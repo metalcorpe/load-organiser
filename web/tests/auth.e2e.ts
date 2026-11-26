@@ -33,13 +33,13 @@ test.describe('where sign-in starts and returns', () => {
 	test('the old account pages lead to sign-in, keeping a safe destination', async ({ request }) => {
 		for (const path of ['/register', '/forgot-password', '/reset-password?token=x', '/verify-email?token=x']) {
 			const response = await request.get(path, { maxRedirects: 0 });
-			expect(response.status(), path).toBe(308);
-			expect(response.headers().location, path).toBe('/sign-in');
+			expect(response.status(), path).toBe(303);
+			expect(response.headers().location, path).toBe('/sign-in?notice=passwordless');
 		}
 		const kept = await request.get('/register?returnTo=%2Frecords', { maxRedirects: 0 });
-		expect(kept.headers().location).toBe('/sign-in?returnTo=%2Frecords');
+		expect(kept.headers().location).toBe('/sign-in?notice=passwordless&returnTo=%2Frecords');
 		const unsafe = await request.get('/register?returnTo=https%3A%2F%2Fevil.example', { maxRedirects: 0 });
-		expect(unsafe.headers().location).toBe('/sign-in');
+		expect(unsafe.headers().location).toBe('/sign-in?notice=passwordless');
 	});
 
 	test('a private page signs in by code and returns to it', async ({ page }) => {
@@ -56,6 +56,26 @@ test.describe('where sign-in starts and returns', () => {
 		await finishCodeSignIn(page, uniqueEmail('header'));
 		await expect(page).toHaveURL(`${ORIGIN}/dz`);
 		await expect(page.getByTestId('current-account')).toBeVisible();
+	});
+
+	test('an old reset link explains that passwords are gone', async ({ page }) => {
+		await page.goto('/reset-password?token=old-link');
+		await expect(page.getByRole('heading', { name: 'Passwords are gone' })).toBeVisible();
+		await expect(page.getByText('your records are unchanged')).toBeVisible();
+		await page.getByRole('link', { name: 'Sign in with Google or an email code' }).click();
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
+	});
+
+	test('on the code step the address can be changed and a new code is confirmed', async ({ page }) => {
+		await page.goto('/sign-in');
+		await page.getByLabel('Email').fill(uniqueEmail('typo'));
+		await page.getByRole('button', { name: 'Email me a code' }).click();
+		await expect(page.getByLabel('Code')).toBeVisible();
+		await page.getByRole('button', { name: 'Email me a new code' }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'We sent a new code' })).toBeVisible();
+		await page.getByRole('link', { name: 'Use a different address' }).click();
+		await expect(page.getByLabel('Email')).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Continue with Google' })).toBeVisible();
 	});
 
 	test('a notice is shown before signing in again', async ({ page }) => {

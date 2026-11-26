@@ -266,10 +266,15 @@ def test_sending_needs_a_signed_in_provider_session(harness: Harness) -> None:
     assert harness.accounts.sent == [person.email]
 
 
-def test_an_address_over_its_send_limit_gets_the_same_answer(harness: Harness) -> None:
+def test_an_address_over_its_send_limit_is_told_so(harness: Harness) -> None:
+    """Signed in, asking for one's own address: saying "sent" when nothing was sent hides a
+    failure and reveals nothing (deviation from the sign-in page's neutral answer, spec 6)."""
     person = harness.person()
-    assert [person.ask_code() for _ in range(4)] == [202, 202, 202, 202]
+    assert [person.ask_code() for _ in range(4)] == [202, 202, 202, 429]
     assert harness.accounts.sent == [person.email] * 3
+    over = harness.client.post(f"{PREFIX}/confirmation-code", headers=person.headers())
+    assert over.json() == {"detail": "too_many_attempts"}
+    assert int(over.headers["retry-after"]) > 0
 
 
 def test_sending_from_one_address_is_limited(harness: Harness) -> None:
@@ -497,6 +502,8 @@ def test_a_deleted_identity_cannot_sign_in_again(harness: Harness) -> None:
     _delete(person)
     relink = harness.client.post(f"{PREFIX}/provider-session", headers=person.headers())
     assert relink.status_code == 401
+    # Said apart from an ordinary refusal, so the person learns to wait, not to retry now.
+    assert relink.json() == {"detail": "identity_deleted"}
     assert _accounts_with(person.email) == 0
 
 

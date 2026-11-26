@@ -19,6 +19,7 @@ from app.skydiver.identity.policy import parse_signed_in_at
 from app.skydiver.identity.service import (
     CodeRejected,
     ConfirmationFailed,
+    IdentityDeleted,
     IdentityError,
     IdentityService,
     InvalidCredentials,
@@ -114,6 +115,7 @@ class Problem(BaseModel):
 _STATUS: dict[type[IdentityError], int] = {
     NotAuthenticated: status.HTTP_401_UNAUTHORIZED,
     NotLinked: status.HTTP_401_UNAUTHORIZED,
+    IdentityDeleted: status.HTTP_401_UNAUTHORIZED,
     ProviderUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
     ProviderEmailUnverified: status.HTTP_403_FORBIDDEN,
     InvalidCredentials: status.HTTP_401_UNAUTHORIZED,

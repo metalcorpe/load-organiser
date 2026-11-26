@@ -20,17 +20,14 @@ export interface Viewer {
 }
 
 export type Reason =
-	| 'invalid_credentials'
 	| 'not_authenticated'
 	| 'too_many_attempts'
 	| 'registration_closed'
-	| 'invalid_or_expired_token'
-	| 'password_too_short'
-	| 'password_too_long'
-	| 'password_confirmation_failed'
 	/** The emailed code was wrong, expired, already used or for someone else. */
 	| 'code_confirmation_failed'
 	| 'mail_unavailable'
+	/** The account was deleted; the provider user is still being removed (design 3.4). */
+	| 'identity_deleted'
 	/** The provider has no verified email for this identity, so it cannot be linked. */
 	| 'email_unverified'
 	| 'invalid_input'
@@ -41,17 +38,13 @@ export type Reason =
 export type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Reason; retryAfter?: number };
 
 const KNOWN = new Set<Reason>([
-	'invalid_credentials',
 	'not_authenticated',
 	'too_many_attempts',
 	'registration_closed',
-	'invalid_or_expired_token',
-	'password_too_short',
-	'password_too_long',
-	'password_confirmation_failed',
 	'code_confirmation_failed',
 	'mail_unavailable',
-	'email_unverified'
+	'email_unverified',
+	'identity_deleted'
 ]);
 
 async function call(

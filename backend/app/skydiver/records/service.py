@@ -310,13 +310,18 @@ class RecordsService:
     def restore(
         self, actor: Actor, raw: bytes, *, before_write: Callable[[], None]
     ) -> Outcome:
-        """`before_write` runs once, only when a write will be attempted (throttle)."""
+        """`before_write` runs once, only when a write will be attempted: the file is
+        valid, not already restored here and the records are empty (fresh confirmation,
+        throttle). Emptiness is checked again inside the write."""
         archive, digest = parse(raw)
         policy.check(archive, self._latest_local_date())
         with self._stores() as store:
             done = store.receipt(actor, digest)
+            occupied = any(store.managed_counts(actor).values())
         if done:
             return Outcome("already_restored", digest, done.counts, done.restored_at)
+        if occupied:
+            raise RecordsNotEmpty()
         before_write()
         plan = self._plan(archive)
         now = self._clock()

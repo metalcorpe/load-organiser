@@ -9,17 +9,17 @@
 	// Neon's request stays in the address of every form, so the page that answers a form
 	// (and any reload of it) still has it.
 	const action = (name: string, step = '') => `?/${name}&${data.query ?? ''}${step}`;
-	const message = $derived(
-		error === 'email'
-			? 'Enter a valid email address.'
-			: error === 'code'
-				? 'That code did not work. Check it, or ask for a new one.'
-				: error === 'unavailable'
-					? 'The sign-in service could not be reached. Try again shortly.'
-					: error === 'expired'
-						? 'This sign-in took too long. Start again.'
-						: undefined
-	);
+	const MESSAGES: Record<string, string> = {
+		email: 'Enter a valid email address.',
+		code: 'That code did not work. Check it, or ask for a new one.',
+		code_expired: 'That code has expired. Ask for a new one.',
+		attempts: 'Too many wrong codes. Ask for a new one.',
+		limited: 'Too many codes were asked for just now. Wait a few minutes, then try again.',
+		unavailable: 'The sign-in service could not be reached. Try again shortly.',
+		expired: 'This sign-in took too long. Start again.'
+	};
+	const message = $derived(error ? MESSAGES[error] : undefined);
+	const google = $derived(`/sign-in/neon/google?q=${encodeURIComponent(data.query ?? '')}`);
 </script>
 
 <svelte:head>
@@ -27,11 +27,11 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<h1>Sign in</h1>
+<h1>Sign in or join</h1>
 
 {#if data.expired || error === 'expired'}
 	<Notice title="Sign-in expired" tone="warn">
-		<p>This sign-in link is no longer valid. <a href="/auth/start">Start again</a>.</p>
+		<p>This sign-in link is no longer valid. <a href="/auth/start" data-sveltekit-reload>Start again</a>.</p>
 	</Notice>
 {:else}
 	{#if data.googleFailed}
@@ -43,7 +43,9 @@
 	{#if message}<p class="form-error" role="alert" id="neon-error">{message}</p>{/if}
 
 	{#if !sent}
-		<p><a class="button" href={`/sign-in/neon/google?q=${encodeURIComponent(data.query ?? '')}`}>Continue with Google</a></p>
+		<p class="lede">Use Google or your email address. The first sign-in creates your account; if you already
+			have one, use the address it was made with.</p>
+		<p><a class="button" href={google}>Continue with Google</a></p>
 
 		<form method="POST" action={action('sendCode')} class="form" novalidate>
 			<input type="hidden" name="q" value={data.query} />
@@ -66,7 +68,11 @@
 			</div>
 		</form>
 	{:else}
-		<p class="lede">If {email} can sign in, a code is on its way. It expires after a few minutes.</p>
+		<p class="lede">
+			Check <span class="wrap-anywhere">{email}</span> for a sign-in code (also the spam folder). It works for
+			about 5 minutes.
+		</p>
+		{#if data.resent}<p role="status">We sent a new code. Use the newest one.</p>{/if}
 		<form method="POST" action={action('verifyCode', '&step=code')} class="form" novalidate>
 			<input type="hidden" name="q" value={data.query} />
 			<input type="hidden" name="email" value={email} />
@@ -90,9 +96,12 @@
 		<form method="POST" action={action('sendCode')} class="form">
 			<input type="hidden" name="q" value={data.query} />
 			<input type="hidden" name="email" value={email} />
-			<button class="button-link" type="submit">Send a new code</button>
+			<input type="hidden" name="resend" value="1" />
+			<button class="button-link" type="submit">Email me a new code</button>
 		</form>
+		<p>
+			<a href={`/sign-in/neon?${data.query ?? ''}`}>Use a different address</a> or
+			<a href={google}>continue with Google</a>.
+		</p>
 	{/if}
 {/if}
-
-<p class="hint">Preview: sign-in through Neon. It does not sign you in to the app yet.</p>

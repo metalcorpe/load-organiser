@@ -8,7 +8,9 @@
 			? 'New accounts are not open yet. If you already have an account, sign in with its email address.'
 			: data.reason === 'unverified'
 				? 'Your sign-in did not include a confirmed email address. Use an email code instead.'
-				: data.reason === 'expired'
+				: data.reason === 'deleted'
+					? 'This account was deleted and is still being removed from the sign-in service. Try again in a few minutes; signing in then starts a new, empty account.'
+					: data.reason === 'expired'
 					? 'This sign-in took too long or was started in another tab.'
 					: data.reason === 'unavailable'
 						? 'The service could not be reached. Try again shortly.'
@@ -24,5 +26,5 @@
 <h1>Sign in</h1>
 
 <Notice title="Sign-in did not finish" tone="warn">
-	<p>{message} <a href="/auth/start">Start again</a>.</p>
+	<p>{message} <a href={data.start} data-sveltekit-reload>Start again</a>.</p>
 </Notice>

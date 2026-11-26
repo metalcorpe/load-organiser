@@ -17,13 +17,20 @@
 {:else if data.notice === 'account-deleted'}
 	<Notice title="Account deleted" tone="ok">
 		<p>
-			Your account and everything it held have been deleted, and every session has ended. Signing
-			in again with the same address starts a new, empty account.
+			Your account and everything it held have been deleted, and every session has ended. In a few
+			minutes, signing in again with the same address starts a new, empty account.
 		</p>
 	</Notice>
 {:else if data.notice === 'signed-out-everywhere'}
 	<Notice title="Signed out everywhere" tone="ok">
 		<p>Every session for your account has ended, including this one.</p>
+	</Notice>
+{:else if data.notice === 'passwordless'}
+	<Notice title="Passwords are gone" tone="ok">
+		<p>
+			Sign in with Google or a code we email you. Use the address your account was made with; your
+			records are unchanged.
+		</p>
 	</Notice>
 {:else if data.notice === 'signed-out-unconfirmed'}
 	<Notice title="Signed out on this device" tone="warn">

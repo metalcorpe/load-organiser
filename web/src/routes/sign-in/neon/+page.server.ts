@@ -60,11 +60,17 @@ export const load: PageServerLoad = async ({ url, cookies }) => {
 		neonDebug(config, 'social return', session);
 		const next = await proceed(config, session, query);
 		if (next) redirectTo(config, next);
-		return { query, expired: false, googleFailed: true, codeEmail: null };
+		return { query, expired: false, googleFailed: true, codeEmail: null, resent: false };
 	}
 	// The code step (after "Email me a code" redirected here): the address is in a cookie.
 	const codeEmail = url.searchParams.get('step') === 'code' ? readCodeEmail(cookies) : undefined;
-	return { query: query ?? null, expired: !query, googleFailed: false, codeEmail: codeEmail ?? null };
+	return {
+		query: query ?? null,
+		expired: !query,
+		googleFailed: false,
+		codeEmail: codeEmail ?? null,
+		resent: url.searchParams.get('resent') === '1'
+	};
 };
 
 export const actions: Actions = {
@@ -77,13 +83,19 @@ export const actions: Actions = {
 		if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
 			return fail(400, { error: 'email' as const, email });
 		}
+		const resend = field(data, 'resend', { max: 4 }) === '1';
 		const outcome = await sendCode(config, email);
 		neonDebug(config, 'send code', outcome);
-		// The same answer whether or not the address has an account (design section 6).
+		// The same answer whether or not the address has an account (design section 6). A rate
+		// limit is said plainly: the provider applies it before any lookup, so it reveals nothing
+		// about the address, and pretending a code was sent leaves the person waiting for nothing.
 		if (!outcome.ok && outcome.status >= 500) return fail(503, { error: 'unavailable' as const, email });
+		if (!outcome.ok && (outcome.status === 429 || outcome.code === 'TOO_MANY_ATTEMPTS')) {
+			return fail(429, { error: 'limited' as const, email, sent: resend });
+		}
 		// Back to this page with Neon's request in the URL, so a reload stays on the code step.
 		storeCodeEmail(cookies, email);
-		redirect(303, `/sign-in/neon?${query}&step=code`);
+		redirect(303, `/sign-in/neon?${query}&step=code${resend ? '&resent=1' : ''}`);
 	},
 
 	verifyCode: async ({ request, cookies }) => {
@@ -97,11 +109,15 @@ export const actions: Actions = {
 		const outcome = await signInWithCode(config, email, code, query);
 		neonDebug(config, 'code sign-in', outcome);
 		if (!outcome.ok) {
-			return fail(outcome.status >= 500 ? 503 : 400, {
-				error: outcome.status >= 500 ? ('unavailable' as const) : ('code' as const),
-				email,
-				sent: true as const
-			});
+			const reason =
+				outcome.status >= 500
+					? ('unavailable' as const)
+					: outcome.status === 429 || outcome.code === 'TOO_MANY_ATTEMPTS'
+						? ('attempts' as const)
+						: outcome.code === 'OTP_EXPIRED'
+							? ('code_expired' as const)
+							: ('code' as const);
+			return fail(outcome.status >= 500 ? 503 : 400, { error: reason, email, sent: true as const });
 		}
 		const next = await proceed(config, outcome, query);
 		if (!next) return fail(502, { error: 'unavailable' as const, email, sent: true as const });

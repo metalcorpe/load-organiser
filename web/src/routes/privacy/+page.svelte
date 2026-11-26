@@ -89,16 +89,22 @@
 	<h2 id="account">Your account and sign-in</h2>
 	<ul>
 		<li>
-			Your email address is used to sign in, to confirm the address, for password resets, and to tell
-			you if someone tries to register with it again.
+			There are no passwords. You sign in with Google or with a one-time code sent to your email
+			address. Sign-in runs on Neon Auth, the sign-in service of our database provider, Neon: it
+			holds your email address (and, with Google, your Google account's name and address) and sends
+			the code emails. It never sees your records.
 		</li>
 		<li>
-			Signing in sets one cookie that your browser cannot read from page scripts. A sign-in lasts at
-			most seven days and is not extended by use; up to five can be active at once.
+			Your email address is used to sign in and for those codes, which also confirm sign out
+			everywhere, deleting your account and restoring records.
 		</li>
 		<li>
-			You can sign out everywhere from <a href="/profile/account">Account and security</a>. Changing your password
-			signs out your other devices; a password reset signs out all of them.
+			Signing in sets one cookie that your browser cannot read from page scripts. A sign-in ends after
+			30 days without use, and at most 90 days after you signed in.
+		</li>
+		<li>
+			You can sign out everywhere from <a href="/profile/account">Account and security</a>; that ends
+			every sign-in to your account, on every device.
 		</li>
 		<li>No advertising or analytics scripts run on these pages.</li>
 	</ul>
@@ -120,7 +126,7 @@
 		From <a href="/profile/data">Your data</a> you can download your records as one JSON file at any
 		time: jumps and their history, gear, prior jump count, licence, private places, saved listings and plans.
 		It contains your private notes and serial numbers, so keep it safe. It does not include your
-		password, email address, profile, posts or anyone else's records.
+		email address, profile, posts or anyone else's records.
 	</p>
 	<p>
 		A restore brings an export back into empty records only. It never overwrites or merges, and does
@@ -132,7 +138,7 @@
 <section aria-labelledby="deletion">
 	<h2 id="deletion">Deleting your account</h2>
 	<p>
-		From <a href="/profile/account">Account and security</a>, with your password. Deletion is immediate and cannot
+		From <a href="/profile/account">Account and security</a>, with a code we email you. Deletion is immediate and cannot
 		be undone, so export first if you want a copy. It removes your account, sessions, public profile,
 		follows both ways, blocks, posts, logbook, gear, places, history, saved listings, plans, and
 		reports made by or about you.
@@ -165,7 +171,6 @@
 			not come back. The most recent of these changes can still come back.
 		</li>
 		<li>Everyone has to sign in again.</li>
-		<li>If you changed your password after the backup, you will need to reset it by email.</li>
 		<li>Other edits and records created after the backup may be lost.</li>
 	</ul>
 	<details>
@@ -204,7 +209,7 @@
 <section aria-labelledby="feedback">
 	<h2 id="feedback">Feedback</h2>
 	<p>
-		Signed in with a confirmed email address, you can
+		Signed in, you can
 		<a href="/submit?kind=feedback">send feedback about the beta</a>, suggest a listing or correct one,
 		and follow what happened to it on the same page. To report a profile or post, use "Report" on
 		its page.

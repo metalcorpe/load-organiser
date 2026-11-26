@@ -16,10 +16,23 @@ export interface SessionTokens {
 	accessExpiresAt: number;
 	/** When the person signed in, seconds since the epoch (absolute lifetime). */
 	signedInAt: number;
+	/** When the session was last refreshed while in use, seconds since the epoch (idle lifetime). */
+	lastActiveAt: number;
 }
 
-/** Seven days from sign-in, whatever the tokens say (design section 6). */
-export const ABSOLUTE_LIFETIME = 7 * 24 * 3600;
+/**
+ * A session ends after 30 days without use and, whatever the use, 90 days after sign-in.
+ * Owner decision 2026-11-26 (product review): a weekly sign-in at the dropzone was too often;
+ * sign out everywhere, deletion and restore still ask for a fresh emailed code. Replaces the
+ * spec's seven-day absolute lifetime (section 6).
+ */
+export const IDLE_LIFETIME = 30 * 24 * 3600;
+export const ABSOLUTE_LIFETIME = 90 * 24 * 3600;
+
+/** When the cookie (and so the session) ends: the earlier of the idle and absolute ends. */
+export function cookieExpiry(tokens: SessionTokens): number {
+	return Math.min(tokens.lastActiveAt + IDLE_LIFETIME, tokens.signedInAt + ABSOLUTE_LIFETIME);
+}
 const VERSION = 'v1';
 
 function b64url(bytes: Uint8Array): string {
@@ -80,7 +93,13 @@ export async function seal(tokens: SessionTokens, cookieName: string, currentKey
 	const { id, key } = await importKey(currentKey);
 	const iv = crypto.getRandomValues(new Uint8Array(12));
 	const plain = new TextEncoder().encode(
-		JSON.stringify({ a: tokens.access, r: tokens.refresh ?? null, e: tokens.accessExpiresAt, s: tokens.signedInAt })
+		JSON.stringify({
+			a: tokens.access,
+			r: tokens.refresh ?? null,
+			e: tokens.accessExpiresAt,
+			s: tokens.signedInAt,
+			l: tokens.lastActiveAt
+		})
 	);
 	const cipher = new Uint8Array(
 		await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: associated(cookieName) }, key, plain)
@@ -124,11 +143,14 @@ export async function unseal(
 		} catch {
 			return undefined;
 		}
-		const { a, r, e, s } = (parsed ?? {}) as Record<string, unknown>;
+		const { a, r, e, s, l } = (parsed ?? {}) as Record<string, unknown>;
 		if (typeof a !== 'string' || !a || typeof e !== 'number' || typeof s !== 'number') return undefined;
 		if (r !== null && typeof r !== 'string') return undefined;
-		if (nowSeconds - s > ABSOLUTE_LIFETIME || s > nowSeconds + 60) return undefined;
-		return { access: a, refresh: r ?? undefined, accessExpiresAt: e, signedInAt: s };
+		// Sealed before the idle time existed: last used at sign-in.
+		const lastActiveAt = typeof l === 'number' ? l : s;
+		const tokens = { access: a, refresh: r ?? undefined, accessExpiresAt: e, signedInAt: s, lastActiveAt };
+		if (s > nowSeconds + 60 || nowSeconds > cookieExpiry(tokens)) return undefined;
+		return tokens;
 	}
 	return undefined;
 }

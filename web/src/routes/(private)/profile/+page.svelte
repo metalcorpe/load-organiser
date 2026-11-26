@@ -86,7 +86,7 @@
 				{
 					href: '/profile/account',
 					label: 'Account and security',
-					summary: 'Password, signing out everywhere, deleting your account'
+					summary: 'How you sign in, signing out everywhere, deleting your account'
 				}
 			]
 		},

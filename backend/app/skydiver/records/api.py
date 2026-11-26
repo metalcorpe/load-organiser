@@ -327,21 +327,23 @@ def create_router(
         code = request.headers.get(CODE_HEADER) or None
         ip = client_ip(request)
         started = access.signed_in_at(request)
+
+        def confirm_then_count() -> None:
+            # Only once the file is valid, not already restored and the records are empty:
+            # a refused file never uses up the emailed code (or a password attempt).
+            identity().confirm(
+                secret=secret,
+                password=password,
+                code=code,
+                client_ip=ip,
+                signed_in_at=started,
+            )
+            consume(RESTORE_RULE, actor)
+
         try:
             raw = await _raw(request)
-            await run_in_threadpool(
-                lambda: identity().confirm(
-                    secret=secret,
-                    password=password,
-                    code=code,
-                    client_ip=ip,
-                    signed_in_at=started,
-                )
-            )
             result = await run_in_threadpool(
-                lambda: service().restore(
-                    actor, raw, before_write=lambda: consume(RESTORE_RULE, actor)
-                )
+                lambda: service().restore(actor, raw, before_write=confirm_then_count)
             )
         except Errors as error:
             return _problem(error)

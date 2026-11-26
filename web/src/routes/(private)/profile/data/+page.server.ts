@@ -41,7 +41,10 @@ export const actions: Actions = {
 	sendCode: async (event) => {
 		const secret = secretFor(event);
 		const outcome = await sendConfirmationCode(createRequestApi(), secret, event.getClientAddress());
-		if (!outcome.ok) return fail(statusFor(outcome.reason), { form: 'restore', error: outcome.reason });
+		if (!outcome.ok) {
+			const error = outcome.reason === 'too_many_attempts' ? 'code_send_limited' : outcome.reason;
+			return fail(statusFor(outcome.reason), { form: 'restore', error });
+		}
 		return { form: 'restore', codeSent: true };
 	},
 
@@ -77,7 +80,8 @@ export const actions: Actions = {
 			return fail(failStatus(result), {
 				form: 'restore',
 				error: result.reason,
-				problem: problemOf(result)
+				problem: problemOf(result),
+				codeSent: true
 			});
 		}
 		return { form: 'restore', result: result.value };

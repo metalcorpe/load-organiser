@@ -9,7 +9,7 @@ import { SESSION_ENCRYPTION_KEY, SESSION_ENCRYPTION_KEY_PREVIOUS } from '$app/en
 import { cookieSecure } from '../session.ts';
 import type { NeonAuthConfig } from './config.ts';
 import { refreshTokens, revokeToken } from './oidc.ts';
-import { ABSOLUTE_LIFETIME, seal, unseal, type SessionTokens } from './sealed.ts';
+import { cookieExpiry, seal, unseal, type SessionTokens } from './sealed.ts';
 
 /** Refresh when the access token has less than this many seconds left. */
 export const REFRESH_MARGIN = 300;
@@ -54,7 +54,7 @@ export async function storeTokens(cookies: Cookies, tokens: SessionTokens): Prom
 		httpOnly: true,
 		secure: cookieSecure(),
 		sameSite: 'lax',
-		expires: new Date((tokens.signedInAt + ABSOLUTE_LIFETIME) * 1000)
+		expires: new Date(cookieExpiry(tokens) * 1000)
 	});
 	opened.set(cookies, tokens);
 }
@@ -86,7 +86,9 @@ export async function openSession(cookies: Cookies, config: NeonAuthConfig | und
 			access: refreshed.access,
 			refresh: refreshed.refresh,
 			accessExpiresAt: refreshed.accessExpiresAt,
-			signedInAt: tokens.signedInAt
+			signedInAt: tokens.signedInAt,
+			// In use: the idle lifetime starts again (the absolute one does not).
+			lastActiveAt: now()
 		});
 		return;
 	}
@@ -107,6 +109,12 @@ export async function endSession(cookies: Cookies, config: NeonAuthConfig | unde
 	}
 	clearTokens(cookies);
 	return confirmed;
+}
+
+/** When this request's session ends (seconds), from the sealed cookie. */
+export function openedSessionEnds(cookies: Cookies): number | undefined {
+	const tokens = opened.get(cookies);
+	return tokens ? cookieExpiry(tokens) : undefined;
 }
 
 /** Whether this request carries a session signed in through the provider. */

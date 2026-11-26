@@ -385,8 +385,6 @@ export interface RequestOptions {
 	body?: unknown;
 	/** Exact bytes to send instead of `body` (a restore or import file, fingerprinted upstream). */
 	rawBody?: Uint8Array<ArrayBuffer>;
-	/** Fresh password for an operation that requires it; sent only to the API. */
-	confirmPassword?: string;
 	/** Fresh emailed code for an operation that requires it (provider sign-ins). */
 	confirmCode?: string;
 	/**
@@ -462,7 +460,6 @@ export function createApiTransport(options: TransportOptions): ApiTransport {
 				accept: spec.accept ? `${spec.accept}, application/json` : 'application/json'
 			};
 			if (payload !== undefined) headers['content-type'] = spec.contentType ?? 'application/json';
-			if (call.confirmPassword) headers['x-organiser-confirm-password'] = call.confirmPassword;
 			if (call.confirmCode) headers['x-organiser-confirm-code'] = call.confirmCode;
 			if (call.bearer) {
 				headers.authorization = `Bearer ${call.bearer}`;

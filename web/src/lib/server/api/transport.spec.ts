@@ -83,14 +83,14 @@ describe('createApiTransport', () => {
 		await createApiTransport({ fetch, origin: ORIGIN }).request('restoreRecords', {
 			bearer: 'secret',
 			rawBody: raw,
-			confirmPassword: 'pass phrase'
+			confirmCode: '123456'
 		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://api.example.org/api/skydiver/v1/records/restore');
 		expect(init.body).toBe(raw);
 		const headers = new Headers(init.headers);
 		expect(headers.get('content-type')).toBe('application/json');
-		expect(headers.get('x-organiser-confirm-password')).toBe('pass phrase');
+		expect(headers.get('x-organiser-confirm-code')).toBe('123456');
 	});
 
 	it('sends when a provider sign-in happened with its bearer, never alone', async () => {

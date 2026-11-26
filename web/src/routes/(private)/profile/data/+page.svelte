@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
 	import Notice from '#lib/components/Notice.svelte';
+	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
 	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { formatDay } from '#lib/listings.ts';
 	import { describeCounts, recordsMessage } from '#lib/records.ts';
@@ -52,7 +53,7 @@
 			and listings they point to.
 		</p>
 		<p>
-			It does not contain your password, sessions, email address or any other person's records.
+			It does not contain your sessions, email address or any other person's records.
 		</p>
 	</details>
 	{#if data.exportRefused}
@@ -138,6 +139,7 @@
 		</div>
 	</form>
 
+	<CodeRequestForm id="restore" form="restore" />
 	<form method="POST" action="?/restore" class="form" enctype="multipart/form-data" novalidate>
 		{#if errorFor('restore')}
 			<p class="form-error" role="alert">{errorFor('restore')}</p>
@@ -147,7 +149,7 @@
 			<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to restore.</p>
 		{/if}
 		<!-- The code first: asking for one reloads the page, which clears a chosen file. -->
-		<FreshConfirmation id="restore" form="restore" {codeSent} email={data.email} />
+		<FreshConfirmation id="restore" {codeSent} email={data.email} focusCode={codeSent && !errorFor('restore')} />
 		<div class="field">
 			<label for="restore_archive">Export file to restore</label>
 			<input id="restore_archive" name="archive" type="file" accept=".json,application/json" />

@@ -306,6 +306,13 @@ class NotLinked(NotAuthenticated):
     code = "not_linked"
 
 
+class IdentityDeleted(NotAuthenticated):
+    """This provider identity's account was deleted and the provider user is still being
+    removed; once it is, signing in again starts a new account."""
+
+    code = "identity_deleted"
+
+
 class ProviderUnavailableError(IdentityError):
     """The sign-in provider could not confirm the token: fail closed, retry later."""
 
@@ -590,7 +597,7 @@ class IdentityService:
             self._delete_provider_user(
                 self._accounts, verified.issuer, verified.subject
             )
-        raise NotAuthenticated()
+        raise IdentityDeleted()
 
     @property
     def has_provider_accounts(self) -> bool:
@@ -782,8 +789,9 @@ class IdentityService:
     ) -> None:
         """Ask the provider to email a sign-in code to the caller's own linked address.
 
-        Never an address from the request. Over the per-address limit the answer is
-        the same as for a sent code; only the per-IP limit is visible (design 6).
+        Never an address from the request. Both limits are visible (Throttled): the caller
+        is signed in and the address is their own, so a neutral "sent" would only hide a
+        failure (deviation from the sign-in page's neutral answer, design 6).
         """
         if not self._is_provider_token(secret):
             raise NotAuthenticated()
@@ -796,7 +804,8 @@ class IdentityService:
                 rule=policy.CODE_SEND_ADDRESS, key=policy.normalize_email(caller.email)
             )
         except Throttled:
-            return
+            self.refund(hit_id=ip_hit)
+            raise
         try:
             accounts.send_code(caller.email)
         except AccountsUnavailable:

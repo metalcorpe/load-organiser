@@ -107,6 +107,18 @@ Branch: `feat/neon-auth`. Owner decision 2026-11-26: no separate gate phase; che
   wrong: dead copy for one step. **The register-form FormGuard test is dropped**; the two others now use the
   public profile handle and the new code field (whose errors now name the `code` field). Cost if wrong:
   FormGuard's own-field-error branch is untested until a form with per-field errors returns.
+- **Product review fixes (2026-11-26, owner: "implement all").** Rulings that change the spec:
+  - **Sessions slide:** 30 days idle, 90 days absolute (sealed cookie `lastActiveAt`, extended on each hourly
+    refresh), replacing the seven-day absolute lifetime of section 6. Fresh codes still guard sign out
+    everywhere, deletion and restore. Cost if wrong: a stolen cookie lives longer (still ended by sign out
+    everywhere and the cutoff). Neon's own refresh-token lifetime may end a session sooner (untested).
+  - **Send limits are visible** for a signed-in person's own confirmation codes (429 with the reason), and a
+    provider 429 on the sign-in page says "too many codes" instead of "sent": the neutral answer of section 6
+    only protects account existence, which neither case reveals. Cost if wrong: none found.
+  - **Restore confirms only before a real write:** the code (or password) is checked after the file is valid,
+    not already restored and the records are empty, so a refused file never uses up a code.
+  - **A deleted identity still at the provider** gets `identity_deleted` and its own message, not "service
+    unavailable". Old password links answer 303 (not cached) with a "passwords are gone" notice.
 - **C. Removal.** `/sign-in` starts the provider flow (a page only for notices); the sheet, `/register`,
   `/verify-email`, `/forgot-password`, `/reset-password` (redirect to `/sign-in`), the account page's
   password section, the API's password endpoints and the unconfirmed-email states go; auth/account suites

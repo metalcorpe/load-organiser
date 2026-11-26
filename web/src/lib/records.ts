@@ -34,6 +34,7 @@ export const RECORDS_MESSAGES: Record<string, string> = {
 	records_not_empty:
 		'Restore only works into empty records, and yours already hold entries. Nothing was changed. Your existing records stay as they are and can be exported.',
 	code_required: 'Ask for a code, then enter it to restore.',
+	code_send_limited: 'You asked for several codes in the last hour. Use the newest one you received, or try again later.',
 	code_confirmation_failed: 'That code is wrong, expired or already used. Ask for a new one. Nothing was changed.',
 	too_many_attempts: 'Too many attempts. Wait a while and try again.',
 	email_unverified: 'Confirm your email address before restoring records.',

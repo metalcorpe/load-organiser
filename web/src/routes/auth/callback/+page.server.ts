@@ -26,14 +26,16 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 	if (!config || !sessionSealingConfigured()) error(404, 'Not found');
 	const now = Math.floor(Date.now() / 1000);
 	const pending = takePending(cookies, now);
-	if (!pending) return { reason: 'expired' as const };
+	if (!pending) return { reason: 'expired' as const, start: '/auth/start' };
+	// Starting again keeps where the person was going.
+	const start = pending.returnTo ? `/auth/start?returnTo=${encodeURIComponent(pending.returnTo)}` : '/auth/start';
 
 	let signedIn;
 	try {
 		signedIn = await finishAuthorization(config, url, pending);
 	} catch (cause) {
 		console.warn('[neon] callback failed:', cause instanceof Error ? `${cause.name}: ${cause.message}` : typeof cause);
-		return { reason: 'failed' as const };
+		return { reason: 'failed' as const, start };
 	}
 
 	const linked = await linkProviderSession(
@@ -43,9 +45,10 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		getClientAddress()
 	);
 	if (!linked.ok) {
-		if (linked.reason === 'registration_closed') return { reason: 'closed' as const };
-		if (linked.reason === 'email_unverified') return { reason: 'unverified' as const };
-		return { reason: 'unavailable' as const };
+		if (linked.reason === 'registration_closed') return { reason: 'closed' as const, start };
+		if (linked.reason === 'email_unverified') return { reason: 'unverified' as const, start };
+		if (linked.reason === 'identity_deleted') return { reason: 'deleted' as const, start };
+		return { reason: 'unavailable' as const, start };
 	}
 
 	// A new sign-in ends whatever this browser held, where it was issued, and its cached pages.
@@ -56,7 +59,8 @@ export const load: PageServerLoad = async ({ url, cookies, locals, getClientAddr
 		access: signedIn.accessToken,
 		refresh: signedIn.refreshToken,
 		accessExpiresAt: signedIn.accessExpiresAt,
-		signedInAt: signedIn.authTime
+		signedInAt: signedIn.authTime,
+		lastActiveAt: now
 	});
 	locals.clearSiteCache = true;
 	redirect(303, safeReturnPath(pending.returnTo) ?? '/jumps');

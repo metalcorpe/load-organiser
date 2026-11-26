@@ -3,7 +3,13 @@ import { safeReturnPath } from '#lib/safe-return.ts';
 import { signedAuthorizationQuery } from '#lib/server/neon/flow.ts';
 import type { PageServerLoad } from './$types';
 
-const NOTICES = new Set(['signed-out', 'signed-out-everywhere', 'signed-out-unconfirmed', 'account-deleted']);
+const NOTICES = new Set([
+	'signed-out',
+	'signed-out-everywhere',
+	'signed-out-unconfirmed',
+	'account-deleted',
+	'passwordless'
+]);
 
 /**
  * Sign-in goes through the provider (Google or an email code; design 3.1). This page only

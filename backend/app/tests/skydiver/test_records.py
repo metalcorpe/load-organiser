@@ -798,3 +798,28 @@ def test_the_accounts_own_exit_weight_wins_over_the_files(api: Api) -> None:
     assert api.restore(target, raw).status_code == 200
     kept = api.ok("GET", "/me/exit-weight", target)["exit_weight"]
     assert kept == {"grams": 75_500, "value": 75.5, "unit": "kg"}
+
+
+def test_a_refused_file_never_spends_the_confirmation(api: Api) -> None:
+    """The file and the emptiness are checked before the fresh confirmation is used, so a
+    wrong file or non-empty records do not cost an emailed code (or a password attempt)."""
+    owner, target = api.accounts.session(), api.accounts.session()
+    api.ok("POST", "/places", owner, {"name": "Strip", "country": "PT"}, 201)
+    raw = api.export(owner)
+    wrong = "not the password at all"
+    malformed = api.send("/records/restore", target, b"{not json", password=wrong)
+    assert malformed.json()["detail"] != "password_confirmation_failed", malformed.text
+    not_empty = api.restore(owner, raw, password=wrong)
+    assert (not_empty.status_code, not_empty.json()) == (
+        409,
+        {"detail": "records_not_empty"},
+    )
+    # A file already restored here answers so without asking again (nothing is written).
+    assert api.restore(target, raw).json()["outcome"] == "restored"
+    again = api.restore(target, raw, password=wrong)
+    assert (again.status_code, again.json()["outcome"]) == (200, "already_restored")
+    # A file that would be written still needs the confirmation.
+    other = api.accounts.session()
+    refused = api.restore(other, raw, password=wrong)
+    assert refused.json() == {"detail": "password_confirmation_failed"}
+    assert api.ok("GET", "/records", other)["empty"]

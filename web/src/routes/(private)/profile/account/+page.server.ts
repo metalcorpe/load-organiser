@@ -8,7 +8,7 @@ import {
 	sendConfirmationCode,
 	type Confirmation
 } from '#lib/server/identity.ts';
-import { endSession } from '#lib/server/neon/session.ts';
+import { endSession, openedSessionEnds } from '#lib/server/neon/session.ts';
 import { neonSettings } from '#lib/server/neon/settings.ts';
 import { clearSession, readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
@@ -19,14 +19,16 @@ import type { Actions, PageServerLoad } from './$types';
  * everywhere and account deletion. Each change needs a fresh code emailed to the person's own
  * address (design 3.4).
  */
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const viewer = requireViewer(locals.viewer, url);
+	// The session's own end (idle or absolute), not the access token's hourly expiry.
+	const ends = openedSessionEnds(cookies);
 	return {
 		account: {
 			email: viewer.email,
 			displayName: viewer.displayName,
 			emailVerified: viewer.emailVerified,
-			sessionExpiresAt: viewer.sessionExpiresAt
+			sessionExpiresAt: ends ? new Date(ends * 1000).toISOString() : viewer.sessionExpiresAt
 		}
 	};
 };
@@ -58,7 +60,10 @@ export const actions: Actions = {
 		const target = field(await request.formData(), 'for', { max: 32 });
 		const form = CODE_FORMS.has(target) ? target : 'revokeAll';
 		const outcome = await sendConfirmationCode(createRequestApi(), secret, getClientAddress());
-		if (!outcome.ok) return fail(statusFor(outcome.reason), { form, error: outcome.reason });
+		if (!outcome.ok) {
+			const error = outcome.reason === 'too_many_attempts' ? 'code_send_limited' : outcome.reason;
+			return fail(statusFor(outcome.reason), { form, error });
+		}
 		return { form, codeSent: true };
 	},
 
@@ -68,7 +73,10 @@ export const actions: Actions = {
 		const confirmation = confirmationFrom(data);
 		if (typeof confirmation === 'string') return fail(400, { form: 'revokeAll', error: confirmation });
 		const outcome = await revokeAllSessions(createRequestApi(), secret, confirmation, getClientAddress());
-		if (!outcome.ok) return fail(statusFor(outcome.reason), { form: 'revokeAll', error: outcome.reason });
+		if (!outcome.ok) {
+			// A code was sent for this form (one was typed): keep saying so.
+			return fail(statusFor(outcome.reason), { form: 'revokeAll', error: outcome.reason, codeSent: true });
+		}
 		await signOutHere(cookies);
 		locals.clearSiteCache = true;
 		redirect(303, '/sign-in?notice=signed-out-everywhere');
@@ -84,7 +92,7 @@ export const actions: Actions = {
 		if (typeof confirmation === 'string') return fail(400, { form: 'deleteAccount', error: confirmation });
 		const outcome = await deleteAccount(createRequestApi(), secret, confirmation, getClientAddress());
 		if (!outcome.ok) {
-			return fail(statusFor(outcome.reason), { form: 'deleteAccount', error: outcome.reason });
+			return fail(statusFor(outcome.reason), { form: 'deleteAccount', error: outcome.reason, codeSent: true });
 		}
 		await signOutHere(cookies);
 		locals.clearSiteCache = true;

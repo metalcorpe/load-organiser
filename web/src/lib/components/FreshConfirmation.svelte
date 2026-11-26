@@ -1,22 +1,29 @@
 <!--
 	A fresh confirmation inside a form (design 3.4): a button that emails a code to the person's
-	own address (it submits the same form to `?/sendCode`, so it works without script) and a
-	field for that code.
+	own address and a field for that code. The button submits a CodeRequestForm with the same
+	`id`, placed before this form (plain posts; no script needed). Once a code was sent, the
+	code field takes focus and its description says where the code went.
 -->
 <script lang="ts">
 	let {
 		id,
-		form,
 		codeSent,
-		email
+		email,
+		focusCode = false
 	}: {
 		/** Prefix for element ids, unique on the page. */
 		id: string;
-		/** The form's name, sent to `?/sendCode` so the answer lands on the right form. */
-		form: string;
 		codeSent: boolean;
 		email: string;
+		/** Just sent, with nothing else to report: move focus to the code field. */
+		focusCode?: boolean;
 	} = $props();
+
+	/** After "Email me a code", the next thing to do is type the code. */
+	function focusNow(input: HTMLInputElement) {
+		input.focus({ preventScroll: true });
+		input.scrollIntoView({ block: 'center' });
+	}
 </script>
 
 <div class="field">
@@ -27,7 +34,7 @@
 			We email a code to <span class="wrap-anywhere">{email}</span> to confirm it is you.
 		{/if}
 	</p>
-	<button class="button secondary" type="submit" formaction="?/sendCode" name="for" value={form}>
+	<button class="button secondary" type="submit" form="{id}-send">
 		{codeSent ? 'Email me a new code' : 'Email me a code'}
 	</button>
 </div>
@@ -41,5 +48,6 @@
 		autocomplete="one-time-code"
 		maxlength="16"
 		aria-describedby="{id}-code-hint"
+		{@attach focusCode ? focusNow : undefined}
 	/>
 </div>

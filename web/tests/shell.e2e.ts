@@ -214,7 +214,7 @@ test.describe('upstream failure (API origin points at a closed port)', () => {
 		// so the viewer cannot be confirmed, but the provider still revokes the tokens.
 		const now = Math.floor(Date.now() / 1000);
 		const sealed = await seal(
-			{ access: await providerToken(uniqueEmail('unconfirmed')), refresh: undefined, accessExpiresAt: now + 3600, signedInAt: now },
+			{ access: await providerToken(uniqueEmail('unconfirmed')), refresh: undefined, accessExpiresAt: now + 3600, signedInAt: now, lastActiveAt: now },
 			COOKIE,
 			process.env.E2E_SESSION_KEY ?? ''
 		);

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
+	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
 	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
 	import type { PageProps } from './$types';
@@ -37,10 +38,13 @@
 			<dt>Name</dt>
 			<dd>{account.displayName}</dd>
 		{/if}
-		<dt>Email</dt>
-		<dd data-testid="email-status">{account.emailVerified ? 'Confirmed' : 'Not confirmed'}</dd>
+		<dt>Signs in with</dt>
+		<dd>Google or a code emailed to this address</dd>
 		<dt>Session ends</dt>
-		<dd>{expires} UTC <span class="hint">(sessions last seven days)</span></dd>
+		<dd>
+			{expires} UTC
+			<span class="hint">(after 30 days without use, and at most 90 days after you signed in)</span>
+		</dd>
 	</dl>
 </section>
 
@@ -50,14 +54,15 @@
 	<p>
 		Ends every session for this account, including this one. Confirm with a code we email you.
 	</p>
+	<CodeRequestForm id="revoke" form="revokeAll" />
 	<form method="POST" action="?/revokeAll" class="form" novalidate>
 		{#if errorFor('revokeAll')}
 			<p class="form-error" role="alert">{errorFor('revokeAll')}</p>
 		{/if}
 		<FreshConfirmation
 			id="revoke"
-			form="revokeAll"
 			codeSent={codeSentFor('revokeAll')}
+			focusCode={codeSentFor('revokeAll') && !errorFor('revokeAll')}
 			email={account.email}
 		/>
 		<div class="form-actions">
@@ -79,14 +84,15 @@
 		wrote. People who already saw or copied something you shared publicly keep their copy.
 		<a href="/privacy#deletion">More about what deletion removes and keeps</a>.
 	</p>
+	<CodeRequestForm id="delete" form="deleteAccount" />
 	<form method="POST" action="?/deleteAccount" class="form" novalidate>
 		{#if errorFor('deleteAccount')}
 			<p class="form-error" role="alert">{errorFor('deleteAccount')}</p>
 		{/if}
 		<FreshConfirmation
 			id="delete"
-			form="deleteAccount"
 			codeSent={codeSentFor('deleteAccount')}
+			focusCode={codeSentFor('deleteAccount') && !errorFor('deleteAccount')}
 			email={account.email}
 		/>
 		<label class="choice"><input type="checkbox" name="confirm" /> Delete my account and records</label>
@@ -113,9 +119,16 @@
 
 	dl {
 		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.35rem 1rem;
+		gap: 0.1rem;
 		margin: 0 0 1rem;
+	}
+
+	/* Two columns only where there is room; narrow screens stack, as everywhere (app.css). */
+	@media (min-width: 30.0625rem) {
+		dl {
+			grid-template-columns: max-content 1fr;
+			gap: 0.35rem 1rem;
+		}
 	}
 
 	dt {

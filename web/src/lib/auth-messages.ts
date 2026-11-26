@@ -4,6 +4,7 @@ export const AUTH_MESSAGES: Record<string, string> = {
 	not_authenticated: 'Your session has ended. Sign in again.',
 	too_many_attempts: 'Too many attempts. Wait a while, then try again.',
 	code_required: 'Enter the code from the email.',
+	code_send_limited: 'You asked for several codes in the last hour. Use the newest one you received, or try again later.',
 	code_confirmation_failed: 'That code is wrong, expired or already used. Ask for a new one.',
 	confirm_delete: 'Tick the box to confirm that you want to delete your account.',
 	mail_unavailable: 'Email cannot be sent right now, so this cannot continue. Try again later.',
