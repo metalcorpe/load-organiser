@@ -190,7 +190,7 @@
 	{:else}
 		{#if data.saveIntent}
 			<p role="status">
-				You signed in to save this listing. Its current status is shown above; save it if you
+				You signed in to save this event. Its current status is shown above; save it if you
 				still want to.
 			</p>
 		{/if}
@@ -205,6 +205,13 @@
 		</p>
 	{/if}
 </section>
+
+{#if item.starts_on && item.ends_on}
+	<p class="calendar">
+		<a href="/events/{item.id}/calendar.ics" download>Add to your calendar</a>
+		<span class="hint">(an .ics file for any calendar app; the dates as listed today)</span>
+	</p>
+{/if}
 
 <ListingDetails
 	sourceUrl={item.source_url}

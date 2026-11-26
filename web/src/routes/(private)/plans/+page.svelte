@@ -150,6 +150,11 @@
 					<span class="meta">Private place: {plan.place.name}</span>
 				{/if}
 				{#if plan.note}<span class="meta note">{plan.note}</span>{/if}
+				<span class="meta"
+					><a href="/plans/{plan.id}/calendar.ics" download
+						>Add to your calendar<span class="visually-hidden">: {plan.title}</span></a
+					> (.ics file)</span
+				>
 				<details>
 					<summary>Edit or delete</summary>
 					<form method="POST" action="?/update" class="form" novalidate>
@@ -229,6 +234,11 @@
 					{/if}
 					<span class="row">
 						{#if item}<a href="/plans?opportunity={item.id}">Plan a visit</a>{/if}
+						{#if item && item.starts_on && item.ends_on}
+							<a href="/events/{item.id}/calendar.ics" download
+								>Add to calendar<span class="visually-hidden">: {item.title}</span></a
+							>
+						{/if}
 						<form method="POST" action="?/unsave">
 							<input type="hidden" name="id" value={entry.opportunity_id} />
 							<button class="button secondary small" type="submit">Remove</button>
