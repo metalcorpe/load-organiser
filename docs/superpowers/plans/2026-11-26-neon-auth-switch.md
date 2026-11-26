@@ -22,6 +22,9 @@ Branch: `feat/neon-auth`. Owner decision 2026-11-26: no separate gate phase; che
   password marker until the legacy credential columns go. Cost if wrong: an address someone else controls at
   Google could claim an account with that address; Google only reports `email_verified` for addresses it has
   verified.
+- **Test provider before the removal (order change).** The local test identity provider (step 5's first
+  item) is built before passwords go, so the e2e suite, which signs in with a password in about 30 files,
+  moves over file by file and stays green at every commit. Cost if wrong: none to the result, only order.
 - **One Neon client for web and API.** The API introspects with the same confidential client credentials
   as the web server (both are ours). Cost if wrong: one secret to rotate in two places.
 

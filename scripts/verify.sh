@@ -172,19 +172,40 @@ stage_storybook() {
 # its Playwright run in $SCRATCH/e2e-<i>.env.
 e2e_stack() {
   local i=$1 n=$2 db=verify_e2e env_file outbox proxy_key api_port port_base
+  local idp_port idp_secret idp_test_key session_key
   [ "$n" -gt 1 ] && db="verify_e2e_$i"
   api_port=$((${VERIFY_API_PORT:-8144} + i - 1))
+  idp_port=$((${VERIFY_IDP_PORT:-8244} + i - 1))
   port_base=$((${E2E_PORT_BASE:-4173} + 10 * (i - 1)))
-  log "e2e: stack $i of $n: fresh database $db, API on :$api_port, previews from :$port_base"
+  log "e2e: stack $i of $n: fresh database $db, API on :$api_port, test sign-in provider on :$idp_port, previews from :$port_base"
   env_file=$(backend_env "$db")
   outbox="$SCRATCH/outbox-$i"
   proxy_key=$(secret 24)
+  idp_secret=$(secret 24)
+  idp_test_key=$(secret 24)
+  session_key=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
   mkdir -p "$outbox"
   cat >>"$env_file" <<EOF
 export SKYDIVER_REGISTRATION_OPEN=true SKYDIVER_SUBMISSIONS_OPEN=true SKYDIVER_PUBLISHING_OPEN=true SKYDIVER_MAX_ACCOUNTS=1000
 export SKYDIVER_WEB_ORIGIN=https://127.0.0.1:$((port_base + 2)) SKYDIVER_WEB_PROXY_KEY=$proxy_key
 export SKYDIVER_MAIL_OUTBOX_DIR=$outbox
+export SKYDIVER_AUTH_ISSUER=http://127.0.0.1:$idp_port SKYDIVER_AUTH_CLIENT_ID=e2e-web-client
+export SKYDIVER_AUTH_CLIENT_SECRET=$idp_secret SKYDIVER_AUTH_RESOURCE=http://127.0.0.1:$api_port
 EOF
+  # The local stand-in for Neon (design section 11); sign-in codes go to the same outbox.
+  (cd "$SCRATCH/empty" && exec env -i PATH="$PATH" HOME="$HOME" IDP_PORT="$idp_port" \
+    IDP_CLIENT_ID=e2e-web-client IDP_CLIENT_SECRET="$idp_secret" IDP_RESOURCE="http://127.0.0.1:$api_port" \
+    IDP_OUTBOX="$outbox" IDP_TEST_KEY="$idp_test_key" node "$W/tests/support/identity-provider.ts") \
+    >"$SCRATCH/idp-$i.log" 2>&1 &
+  API_PIDS="$API_PIDS $!"
+  for _ in $(seq 1 20); do
+    curl -sf "http://127.0.0.1:$idp_port/health" >/dev/null && break
+    sleep 0.25
+  done
+  curl -sf "http://127.0.0.1:$idp_port/health" >/dev/null || {
+    tail -20 "$SCRATCH/idp-$i.log" >&2
+    exit 1
+  }
   recreate_db "$env_file" "$db"
   (cd "$SCRATCH/empty" && exec env -i PATH="$PATH" HOME="$HOME" bash -c \
     ". '$env_file'; exec uv run --project '$B' uvicorn app.main:app --host 127.0.0.1 --port $api_port --app-dir '$B'") \
@@ -211,6 +232,8 @@ EOF
 export E2E_API_ORIGIN=http://127.0.0.1:$api_port E2E_MAIL_OUTBOX=$outbox E2E_API_PROXY_KEY=$proxy_key
 export E2E_REVIEWER_EMAIL=$reviewer_email E2E_REVIEWER_PASSWORD=$reviewer_password
 export E2E_PORT_BASE=$port_base
+export E2E_IDP_ISSUER=http://127.0.0.1:$idp_port E2E_IDP_CLIENT_ID=e2e-web-client E2E_IDP_CLIENT_SECRET=$idp_secret
+export E2E_IDP_TEST_KEY=$idp_test_key E2E_SESSION_KEY=$session_key
 EOF
   [ "$n" -gt 1 ] && echo "export E2E_OUTPUT_DIR=test-results/stack-$i" >>"$SCRATCH/e2e-$i.env"
   return 0

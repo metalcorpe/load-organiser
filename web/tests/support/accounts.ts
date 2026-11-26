@@ -3,9 +3,10 @@
  * the public API with the test proxy key, so each gets its own client address and
  * the per-IP registration limit applies per account rather than to the whole run.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
+import type { Page } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery staple';
 export const NEW_PASSWORD = 'a different long passphrase';
@@ -113,4 +114,61 @@ export async function apiCall(
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body)
 	});
+}
+
+/** Sign-in code the test identity provider mailed to `to` at or after `since` (ms). */
+export async function mailedCode(to: string, since: number): Promise<string> {
+	for (let attempt = 0; attempt < 40; attempt++) {
+		const files = readdirSync(outbox())
+			.map((file) => ({ file, at: statSync(join(outbox(), file)).mtimeMs }))
+			.filter(({ at }) => at >= since - 1000)
+			.sort((a, b) => b.at - a.at);
+		for (const { file } of files) {
+			const message = JSON.parse(readFileSync(join(outbox(), file), 'utf8')) as { to: string; text: string };
+			const match = message.to === to ? /sign-in code is ([0-9]{6})/.exec(message.text) : null;
+			if (match) return match[1];
+		}
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	throw new Error(`no sign-in code for ${to}`);
+}
+
+/**
+ * Signs `email` in through the browser, as a person does: our sign-in page, an emailed code
+ * (from the test identity provider), back to `returnTo`. The first sign-in creates the account.
+ */
+export async function signInByCode(page: Page, email: string, returnTo = '/jumps'): Promise<void> {
+	const since = Date.now();
+	await page.goto(`/auth/start?returnTo=${encodeURIComponent(returnTo)}`);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a code' }).click();
+	const code = page.getByLabel('Code');
+	await code.waitFor();
+	await code.fill(await mailedCode(email, since));
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	const path = returnTo.split('?')[0];
+	await page.waitForURL((url) => url.pathname === path);
+}
+
+/** An access token for `email` straight from the test identity provider (no browser). */
+export async function providerToken(email: string): Promise<string> {
+	const response = await fetch(`${required('E2E_IDP_ISSUER')}/test/token`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-test-key': required('E2E_IDP_TEST_KEY') },
+		body: JSON.stringify({ email })
+	});
+	if (response.status !== 200) throw new Error(`test token failed: ${response.status}`);
+	return ((await response.json()) as { access_token: string }).access_token;
+}
+
+/**
+ * A new account signed in through the provider, and its access token for direct API calls.
+ * Linking is the same call the web server makes after the callback.
+ */
+export async function providerAccount(label = 'jumper'): Promise<{ email: string; token: string }> {
+	const email = uniqueEmail(label);
+	const token = await providerToken(email);
+	const linked = await post('/provider-session', {}, token);
+	if (linked.status !== 200) throw new Error(`linking failed: ${linked.status}`);
+	return { email, token };
 }

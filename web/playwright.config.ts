@@ -12,6 +12,12 @@ import { PLAIN_ORIGIN, PLAIN_PORT, SECURE_PORT, UNREACHABLE_PORT } from './tests
 const apiOrigin = process.env.E2E_API_ORIGIN ?? 'http://127.0.0.1:8144';
 const unreachableOrigin = 'http://127.0.0.1:9';
 const proxyKey = process.env.E2E_API_PROXY_KEY ?? '';
+const idp = {
+	issuer: process.env.E2E_IDP_ISSUER ?? '',
+	clientId: process.env.E2E_IDP_CLIENT_ID ?? '',
+	clientSecret: process.env.E2E_IDP_CLIENT_SECRET ?? '',
+	sessionKey: process.env.E2E_SESSION_KEY ?? ''
+};
 
 interface Preview {
 	port: number;
@@ -24,6 +30,16 @@ const preview = ({ port, api, inspector, https = false }: Preview) => {
 	const origin = `${https ? 'https' : 'http'}://127.0.0.1:${port}`;
 	const vars = [`API_ORIGIN:${api}`, `APP_ORIGIN:${origin}`];
 	if (https && proxyKey) vars.push(`API_PROXY_KEY:${proxyKey}`);
+	// Sign-in through the local test identity provider (scripts/verify.sh starts one per stack).
+	if (idp.issuer) {
+		vars.push(
+			`NEON_AUTH_ISSUER:${idp.issuer}`,
+			`NEON_AUTH_CLIENT_ID:${idp.clientId}`,
+			`NEON_AUTH_CLIENT_SECRET:${idp.clientSecret}`,
+			`NEON_AUTH_RESOURCE:${apiOrigin}`,
+			`SESSION_ENCRYPTION_KEY:${idp.sessionKey}`
+		);
+	}
 	return {
 		command:
 			`wrangler dev .svelte-kit/cloudflare/_worker.js --port ${port} --ip 127.0.0.1 ` +

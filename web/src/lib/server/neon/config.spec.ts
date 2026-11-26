@@ -23,6 +23,11 @@ describe('Neon sign-in settings', () => {
 		expect(() => parseNeonIssuer('not a url')).toThrow(/absolute/);
 	});
 
+	it('allows http only for a loopback issuer (the local test provider)', () => {
+		expect(parseNeonIssuer('http://127.0.0.1:8244')).toBe('http://127.0.0.1:8244');
+		expect(() => parseNeonIssuer('http://10.0.0.5:8244')).toThrow(/https/);
+	});
+
 	it('checks the client id and secret shapes', () => {
 		expect(parseNeonClientId('rqNlIQDsDPMNWfeGICVEapNPqVUpRxSO')).toBe('rqNlIQDsDPMNWfeGICVEapNPqVUpRxSO');
 		expect(() => parseNeonClientId('a b')).toThrow(/format/);

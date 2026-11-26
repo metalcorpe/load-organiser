@@ -1,6 +1,7 @@
 import secrets
 import warnings
 from typing import Annotated, Any, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import (
     AnyUrl,
@@ -156,6 +157,30 @@ class Settings(BaseSettings):
             raise ValueError(
                 "LEGACY_API_ENABLED is only allowed when ENVIRONMENT=local"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _auth_issuer_is_https(self) -> Self:
+        # https, or the local test identity provider on a loopback address (design 11).
+        raw = self.SKYDIVER_AUTH_ISSUER
+        if not raw:
+            return self
+        url = urlsplit(raw.strip())
+        loopback = url.hostname in ("127.0.0.1", "localhost", "::1")
+        local_test = url.scheme == "http" and loopback and self.ENVIRONMENT == "local"
+        if (
+            (url.scheme != "https" and not local_test)
+            or not url.hostname
+            or url.query
+            or url.fragment
+            or url.username
+            or url.password
+        ):
+            raise ValueError(
+                "SKYDIVER_AUTH_ISSUER must be a plain https URL "
+                "(http only for a loopback test provider when ENVIRONMENT=local)"
+            )
+        self.SKYDIVER_AUTH_ISSUER = raw.strip().rstrip("/")
         return self
 
     @model_validator(mode="after")

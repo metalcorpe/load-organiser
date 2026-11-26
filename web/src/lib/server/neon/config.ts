@@ -5,7 +5,10 @@
  */
 import { isLoopbackOrigin } from '../api/origin.ts';
 
-/** The issuer, e.g. https://ep-….neonauth.….aws.neon.tech/neondb/auth (https, no trailing slash). */
+/**
+ * The issuer, e.g. https://ep-….neonauth.….aws.neon.tech/neondb/auth (no trailing slash).
+ * https, or http on a loopback address only: the local test identity provider (design 11).
+ */
 export function parseNeonIssuer(raw: string | undefined): string | undefined {
 	if (raw === undefined || raw.trim() === '') return undefined;
 	let url: URL;
@@ -14,7 +17,9 @@ export function parseNeonIssuer(raw: string | undefined): string | undefined {
 	} catch {
 		throw new Error('NEON_AUTH_ISSUER must be an absolute https URL');
 	}
-	if (url.protocol !== 'https:') throw new Error('NEON_AUTH_ISSUER must use https');
+	if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopbackOrigin(url.origin))) {
+		throw new Error('NEON_AUTH_ISSUER must use https unless it is a loopback address');
+	}
 	if (url.search || url.hash || url.username || url.password) {
 		throw new Error('NEON_AUTH_ISSUER must be a plain URL without query, fragment or credentials');
 	}
