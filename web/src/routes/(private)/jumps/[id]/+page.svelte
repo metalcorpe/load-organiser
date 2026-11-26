@@ -108,7 +108,7 @@
 {#if page.url.searchParams.get('saved')}
 	<!-- The moment to share: offered on the confirmation, private until a preview is published. -->
 	<p role="status" class="ok saved">
-		Saved privately.{#if !data.post}
+		<span>Saved privately.</span>{#if !data.post}
 			<a class="share" href="{base}/share">Share</a>{/if}
 	</p>
 {/if}
