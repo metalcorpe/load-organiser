@@ -1,9 +1,18 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import JumpForm from '#lib/components/JumpForm.svelte';
 	import LocationPicker from '#lib/components/LocationPicker.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import { directoryMessage } from '#lib/directory-messages.ts';
+	import {
+		clearDraft,
+		continueHref,
+		deviceStorage,
+		savedKey,
+		unsavedDraft,
+		type JumpDraft
+	} from '#lib/jump-draft.ts';
 	import { jumpMessage } from '#lib/jumps.ts';
 	import type { PageProps } from './$types';
 
@@ -28,9 +37,26 @@
 	// the duplicate check exactly. Choosing "Log the next jump" already says it is another
 	// jump; a resend of the same form is still recognised by its key.
 	const nextWithoutNumber = $derived(Boolean(data.prefill) && !values.jump_number);
+	// Gear: what was sent, else the previous jump's ("Log the next jump"), else the usual rig.
 	const selected = $derived(
-		echoed ? (echoed.component_ids ?? '').split(',').filter(Boolean) : (data.prefill?.selected ?? [])
+		echoed
+			? (echoed.component_ids ?? '').split(',').filter(Boolean)
+			: (data.prefill?.selected ?? data.usualRig?.ids ?? [])
 	);
+	// A key already used for other details cannot be sent again: this form gets a new one.
+	const freshKey = $derived(saveForm && 'error' in saveForm && saveForm.error === 'client_key_reused');
+
+	// The picker: a jump kept on this device and not sent yet can be continued from here.
+	let kept = $state<JumpDraft | null>(null);
+	onMount(() => {
+		const storage = deviceStorage();
+		if (!data.chosen && storage) kept = unsavedDraft(storage, data.draftOwner, savedKey(document.cookie));
+	});
+	function discardKept() {
+		const storage = deviceStorage();
+		if (storage) clearDraft(storage, data.draftOwner);
+		kept = null;
+	}
 	const duplicateOf = $derived(saveForm && 'duplicateOf' in saveForm ? saveForm.duplicateOf : null);
 	// Keep the search and chosen place in the action URL so a refusal re-renders here.
 	const query = $derived(
@@ -73,7 +99,7 @@
 		gear={data.gear.items}
 		{selected}
 		keys={{
-			jump: values.client_key || data.keys.jump,
+			jump: (!freshKey && values.client_key) || data.keys.jump,
 			component: values.new_component_key || data.keys.component
 		}}
 		submitLabel={duplicateOf ? 'Save as a distinct jump' : 'Save private jump'}
@@ -83,9 +109,23 @@
 		loading={data.loading}
 		error={saveForm && 'error' in saveForm ? saveForm.error : null}
 		openFilled={false}
+		draft={{ owner: data.draftOwner, restore: !saveForm }}
+		usualRig={data.usualRig}
 	/>
 	{#if !data.gear.ok}<p class="hint">Your gear could not be loaded; you can still save the jump.</p>{/if}
 {:else}
+	{#if kept}
+		<Notice title="A jump not saved yet" tone="warn">
+			<p>
+				You were entering a jump{kept.where ? ` at ${kept.where.name}` : ''}; it is kept on this device
+				and is not in your logbook. Choose a place below to carry it there, or:
+			</p>
+			<p class="draft-actions">
+				{#if continueHref(kept)}<a class="button" href={continueHref(kept)}>Continue it</a>{/if}
+				<button class="button secondary" type="button" onclick={discardKept}>Discard it</button>
+			</p>
+		</Notice>
+	{/if}
 	<LocationPicker
 		base="/jumps/new"
 		q={data.picker?.q ?? ''}
@@ -95,3 +135,12 @@
 		error={form && form.form === 'place' && 'error' in form ? directoryMessage(form.error) : undefined}
 	/>
 {/if}
+
+<style>
+	.draft-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
+</style>

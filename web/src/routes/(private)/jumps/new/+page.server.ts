@@ -1,25 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
-import type {
-	ComponentDetailOut,
-	JumpDetailOut,
-	JumpNumberingOut,
-	RecentAircraftOut
-} from '#lib/contracts/index.ts';
+import type { ComponentDetailOut, JumpDetailOut } from '#lib/contracts/index.ts';
 import { isCountryCode } from '#lib/countries.ts';
-import { nextJumpValues, numberHint, proposedNumber } from '#lib/jumps.ts';
+import { DRAFT_DAYS, SAVED_COOKIE } from '#lib/jump-draft.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
-import { isUuid } from '#lib/server/api/transport.ts';
 import { createPlace } from '#lib/server/directory.ts';
 import { field } from '#lib/server/forms.ts';
 import { jumpBody, newComponent } from '#lib/server/jump-form.ts';
-import {
-	chosenLocation,
-	gearFor,
-	loadingFor,
-	pickerData,
-	placesFor,
-	recentLocations
-} from '#lib/server/jump-page.ts';
+import { loadNewJump } from '#lib/server/new-jump.ts';
 import { call, failStatus } from '#lib/server/maintenance.ts';
 import { echo } from '#lib/server/review-forms.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
@@ -36,55 +23,13 @@ function secretFor(event: Pick<RequestEvent, 'locals' | 'url' | 'cookies'>): str
 export const load: PageServerLoad = async (event) => {
 	const viewer = requireViewer(event.locals.viewer, event.url);
 	const secret = secretFor(event);
-	const api = createRequestApi();
-	const places = await placesFor(api, secret);
-	const chosen = await chosenLocation(api, secret, event.url, places ?? []);
-	// "Log the next jump": start from one of the caller's own jumps. Another person's id
-	// answers not found, exactly like a missing one, and then the form starts empty.
-	const from = event.url.searchParams.get('from');
-	const source =
-		chosen && isUuid(from)
-			? await call<JumpDetailOut>(api, 'getJump', { bearer: secret, id: from })
-			: null;
-	const sameDay = event.url.searchParams.get('day') === 'same';
-	const prefill = source?.ok ? nextJumpValues(source.value.jump, { sameDay }) : null;
-	// Without "Log the next jump", propose one after the highest number recorded (editable).
-	// A jumper who never numbered a jump gets no proposal; a failed read just gives none.
-	const numbering =
-		chosen && !prefill
-			? await call<JumpNumberingOut>(api, 'getJumpNumbering', { bearer: secret })
-			: null;
-	const highest = numbering?.ok ? numbering.value.highest : null;
-	// Without "Log the next jump", the aircraft of the newest jump at this place that
-	// recorded one (editable). One call; a failed read just leaves the field empty.
-	const recent =
-		chosen && !prefill
-			? await call<RecentAircraftOut>(api, 'getRecentAircraft', {
-					bearer: secret,
-					query: {
-						venue_id: chosen.venueId ?? undefined,
-						place_id: chosen.placeId ?? undefined
-					}
-				})
-			: null;
-	const aircraft = recent?.ok ? recent.value.aircraft : null;
-	// The usual exit weight and the highest wing loading of the other jumps, for the note.
-	// One call; without an answer the form has no note.
-	const loading = chosen ? await loadingFor(api, secret) : null;
-	const next = proposedNumber(highest);
-	const suggestion = next === null ? null : { number: String(next), hint: numberHint(highest) };
+	// Every read starts at once; suggestions never hold the form back (new-jump.ts).
+	const data = await loadNewJump(createRequestApi(), secret, event.url);
 	return {
+		...data,
 		emailVerified: viewer.emailVerified,
-		placesOk: places !== null,
-		places: places ?? [],
-		chosen,
-		picker: chosen ? null : await pickerData(api, event.url),
-		recent: chosen ? [] : await recentLocations(api, secret),
-		gear: chosen ? await gearFor(api, secret) : { ok: true, items: [] },
-		prefill,
-		suggestion,
-		aircraft,
-		loading,
+		// The account the form belongs to: its kept draft is stored under this (jump-draft.ts).
+		draftOwner: viewer.personId,
 		// One key per rendered form; a refused or unconfirmed send reuses it.
 		keys: { jump: crypto.randomUUID(), component: crypto.randomUUID() }
 	};
@@ -142,6 +87,16 @@ export const actions: Actions = {
 				error: created.reason,
 				duplicateOf,
 				values
+			});
+		}
+		// Names the form that was saved, so the draft kept for it goes the next time a page
+		// reads it (jump-draft.ts), even if this one is left before it runs any script.
+		if (clientKey) {
+			event.cookies.set(SAVED_COOKIE, clientKey, {
+				path: '/',
+				httpOnly: false,
+				sameSite: 'lax',
+				maxAge: 60 * 60 * 24 * DRAFT_DAYS
 			});
 		}
 		redirect(303, `/jumps/${created.value.jump.id}?saved=1`);

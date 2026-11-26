@@ -57,6 +57,7 @@ export const GEAR_MESSAGES: Record<string, string> = {
 	rig_date_before_current:
 		'The date cannot be before its latest rig change (the current rig started, or the last one ended).',
 	rig_unavailable: 'That rig is archived or no longer exists.',
+	rig_archived: 'Restore the rig before marking it as your usual one.',
 	already_in_rig: 'It is already in that rig.',
 	component_in_use:
 		'A jump records it as used, so it cannot be deleted. Archive it instead; past jumps keep it.',
@@ -83,6 +84,40 @@ export const GEAR_MESSAGES: Record<string, string> = {
 
 export function gearMessage(code: string | undefined): string | undefined {
 	return code ? (GEAR_MESSAGES[code] ?? GEAR_MESSAGES.invalid_input) : undefined;
+}
+
+// -- usual rig ----------------------------------------------------------------------
+
+/** The rig the jumper usually jumps, as a new jump entry uses it. */
+export type UsualRig = { label: string; ids: string[] };
+
+/**
+ * The usual rig's current components that the jump form offers (`available`), or null
+ * when no current rig is marked or none of its components can be ticked.
+ */
+export function usualRigOf(
+	rigs: { label: string; usual: boolean; archived: boolean; components: { id: string }[] }[],
+	available: string[]
+): UsualRig | null {
+	const rig = rigs.find((r) => r.usual && !r.archived);
+	if (!rig) return null;
+	const offered = new Set(available);
+	const ids = rig.components.map((c) => c.id).filter((id) => offered.has(id));
+	return ids.length ? { label: rig.label, ids } : null;
+}
+
+/** Exactly the usual rig's components are ticked (in any order). */
+export function isUsualSelection(ticked: string[], usual: UsualRig | null): boolean {
+	if (!usual) return false;
+	const set = new Set(ticked);
+	return set.size === usual.ids.length && usual.ids.every((id) => set.has(id));
+}
+
+/** The equipment section's "Filled in" words for the ticked gear, or null for none. */
+export function equipmentFilled(ticked: string[], usual: UsualRig | null): string | null {
+	if (ticked.length === 0) return null;
+	if (isUsualSelection(ticked, usual)) return `usual rig (${usual?.label})`;
+	return ticked.length === 1 ? '1 item of gear' : `${ticked.length} items of gear`;
 }
 
 // -- due dates ----------------------------------------------------------------------

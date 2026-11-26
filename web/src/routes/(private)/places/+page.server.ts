@@ -57,10 +57,12 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const name = field(data, 'name', { max: 200, trim: true });
 		const country = field(data, 'country', { max: 2 });
-		if (!name || !isCountryCode(country)) return fail(400, { form: 'create', error: 'missing', name });
+		// A refusal re-shows what was typed, so nothing has to be entered again.
+		const values = { name, country };
+		if (!name || !isCountryCode(country)) return fail(400, { form: 'create', error: 'missing', values });
 		const outcome = await createPlace(createRequestApi(), secret, { name, country });
 		if (!outcome.ok) {
-			return fail(directoryStatus(outcome.reason), { form: 'create', error: outcome.reason, name });
+			return fail(directoryStatus(outcome.reason), { form: 'create', error: outcome.reason, values });
 		}
 		return { form: 'create', done: true };
 	},
@@ -72,9 +74,12 @@ export const actions: Actions = {
 		const name = field(data, 'name', { max: 200, trim: true });
 		const country = field(data, 'country', { max: 2 });
 		if (!id) return fail(404, { form: 'rename', error: 'not_found' });
-		if (!name || !isCountryCode(country)) return fail(400, { form: 'rename', id, error: 'missing' });
+		const values = { name, country };
+		if (!name || !isCountryCode(country)) return fail(400, { form: 'rename', id, error: 'missing', values });
 		const outcome = await updatePlace(createRequestApi(), secret, id, { name, country });
-		if (!outcome.ok) return fail(directoryStatus(outcome.reason), { form: 'rename', id, error: outcome.reason });
+		if (!outcome.ok) {
+			return fail(directoryStatus(outcome.reason), { form: 'rename', id, error: outcome.reason, values });
+		}
 		return { form: 'rename', id, done: true };
 	},
 

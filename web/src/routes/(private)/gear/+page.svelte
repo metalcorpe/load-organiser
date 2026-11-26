@@ -81,20 +81,40 @@
 {#if !data.archived}
 	<section class="card" aria-labelledby="rigs-heading">
 	<h2 id="rigs-heading">Rigs</h2>
-	<p class="hint">A rig is a dated assembly. Moving a component keeps where it was before.</p>
+	<p class="hint">
+		A rig is a dated assembly. Moving a component keeps where it was before. Mark the rig you
+		usually jump: its components are ticked on each new jump, and you can untick them there.
+	</p>
 	{#if errorFor('archiveRig')}<p class="form-error" role="alert">{errorFor('archiveRig')}</p>{/if}
+	{#if errorFor('usualRig')}<p class="form-error" role="alert">{errorFor('usualRig')}</p>{/if}
+	{#if form && form.form === 'usualRig' && 'done' in form}
+		<p role="status">{form.usual ? 'Usual rig set. New jumps start with its gear ticked.' : 'No usual rig: new jumps start with no gear ticked.'}</p>
+	{/if}
 	{#if !data.rigs.ok}
 		<p class="form-error" role="alert">{gearMessage(data.rigs.reason)}</p>
 	{:else}
 		<ul class="results rows" aria-label="Rigs">
 			{#each data.rigs.items as rig (rig.id)}
 				<li>
-					<span class="title">{rig.label}{rig.archived ? ' (archived)' : ''}</span>
+					<span class="title"
+						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="usual"> · Usual rig</span>{/if}</span
+					>
 					<span class="meta">
 						{rig.components.length
 							? rig.components.map((c) => c.label).join(', ')
 							: 'No components'}
 					</span>
+					<div class="rig-actions">
+					{#if !rig.archived}
+						<form method="POST" action="?/usualRig">
+							<input type="hidden" name="id" value={rig.id} />
+							<input type="hidden" name="version" value={rig.version} />
+							<input type="hidden" name="usual" value={rig.usual ? 'false' : 'true'} />
+							<button class="button secondary small" type="submit"
+								>{rig.usual ? 'Not my usual rig' : 'Mark as usual'}<span class="visually-hidden">: {rig.label}</span></button
+							>
+						</form>
+					{/if}
 					<form method="POST" action="?/archiveRig">
 						<input type="hidden" name="id" value={rig.id} />
 						<input type="hidden" name="version" value={rig.version} />
@@ -103,6 +123,7 @@
 							>{rig.archived ? 'Restore' : 'Archive'}</button
 						>
 					</form>
+					</div>
 				</li>
 			{:else}
 				<li><span class="meta">No rigs yet.</span></li>
@@ -138,6 +159,17 @@
 	.meta {
 		color: var(--muted);
 		flex-basis: 100%;
+	}
+
+	.usual {
+		font-weight: 400;
+		color: var(--muted);
+	}
+
+	.rig-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 	}
 
 </style>

@@ -27,6 +27,10 @@
 		echoed ? (echoed[name] ?? '') : (current ?? '');
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? gearMessage(form.error) : undefined;
+	// A refused service entry is shown again as typed.
+	const serviceSent = $derived(
+		form && form.form === 'service' && 'values' in form && form.values ? form.values : null
+	);
 	// Writable derived: follows the record or the echoed form, and the radios.
 	let relation = $derived(v('relation', c?.relation ?? 'owned') || 'owned');
 	// Only a reserve has a repack interval; the field follows the chosen type.
@@ -333,26 +337,26 @@
 				<label for="service-kind">Service</label>
 				<select id="service-kind" name="kind">
 					{#each Object.entries(SERVICE_LABEL) as [value, label] (value)}
-						<option {value}>{label}</option>
+						<option {value} selected={serviceSent?.kind === value}>{label}</option>
 					{/each}
 				</select>
 			</div>
 			<div class="field">
 				<label for="done_on">Done on</label>
-				<input id="done_on" name="done_on" type="date" required />
+				<input id="done_on" name="done_on" type="date" required defaultValue={serviceSent?.done_on ?? ''} />
 			</div>
 			<div class="field">
 				<label for="due_on">Next due (optional)</label>
-				<input id="due_on" name="due_on" type="date" />
+				<input id="due_on" name="due_on" type="date" defaultValue={serviceSent?.due_on ?? ''} />
 			</div>
 		</div>
 		<div class="field">
 			<label for="performed_by">Done by (optional)</label>
-			<input id="performed_by" name="performed_by" maxlength="120" />
+			<input id="performed_by" name="performed_by" maxlength="120" defaultValue={serviceSent?.performed_by ?? ''} />
 		</div>
 		<div class="field">
 			<label for="service-notes">Notes (optional)</label>
-			<textarea id="service-notes" name="notes" maxlength="1000" rows="2"></textarea>
+			<textarea id="service-notes" name="notes" maxlength="1000" rows="2">{serviceSent?.notes ?? ''}</textarea>
 		</div>
 		<div class="form-actions"><button class="button secondary" type="submit">Add service entry</button></div>
 	</form>

@@ -3,9 +3,16 @@
 	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
 	import { errorSummary, fieldMessage, type FieldErrors } from '#lib/account-form.ts';
+	import { clearAllDrafts, deviceStorage } from '#lib/jump-draft.ts';
+	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	// Signed out (or the account is gone): no unsent jump stays on this device.
+	onMount(() => {
+		const storage = deviceStorage();
+		if (storage && data.notice && /^(signed-out|account-deleted)/.test(data.notice)) clearAllDrafts(storage);
+	});
 	const fields: FieldErrors = $derived(form?.fields ?? {});
 	const error = $derived(errorSummary(fields) ?? authMessage(form?.error));
 	// As in the sign-in sheet: a field problem marks and describes only that field; refused
