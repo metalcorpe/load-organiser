@@ -18,7 +18,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.db import engine
 from app.main import create_app
-from app.tests.skydiver.support import PASSWORD, Accounts, random_ip
+from app.tests.skydiver.support import PASSWORD, Accounts, every_report, random_ip
 
 PREFIX = "/api/skydiver/v1"
 SOURCE = {"source_url": "https://example.org/dz", "checked_on": "2026-11-01"}
@@ -199,7 +199,7 @@ def test_a_reviewer_deleting_their_account_keeps_their_decisions_unlinked(api: A
     handle = f"t{uuid.uuid4().hex[:12]}"
     api.ok("PUT", "/me/profile", target, {"handle": handle, "display_name": "Target", "discoverable": True})  # fmt: skip
     api.ok("POST", f"/people/{handle}/reports", reporter, {"reason": "spam"})
-    report = next(r for r in api.ok("GET", "/social/reports", reviewer) if r["target"]["handle"] == handle)  # fmt: skip
+    report = next(r for r in every_report(api.ok, reviewer) if r["target"]["handle"] == handle)  # fmt: skip
     api.ok("POST", f"/social/reports/{report['id']}/decision", reviewer, {"decision": "no_action"})  # fmt: skip
 
     api.ok("POST", "/auth/account/deletion", reviewer, {"password": PASSWORD})

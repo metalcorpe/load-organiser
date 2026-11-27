@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import DestinationList, { type DestinationGroup } from '#lib/components/DestinationList.svelte';
 	import { LICENCE_LABEL, isLicence } from '#lib/currency.ts';
+	import { visibilitySummary } from '#lib/social.ts';
 	import { formatWeight } from '#lib/wing-loading.ts';
 	import type { PageProps } from './$types';
 
@@ -44,7 +45,7 @@
 			? 'How others find you'
 			: data.profile === null
 				? 'Not set up: needed to follow people'
-				: `@${data.profile.handle} · ${data.profile.discoverable ? 'people can find you' : 'only approved followers see it'}`
+				: `@${data.profile.handle} · ${visibilitySummary(data.profile.visibility)}`
 	);
 
 	const groups = $derived<DestinationGroup[]>([

@@ -5,7 +5,15 @@
 	import JumpCard from '#lib/components/JumpCard.svelte';
 	import type { PostOut } from '#lib/contracts/index.ts';
 	import { formatDay } from '#lib/listings.ts';
-	import { AUDIENCE_LABEL, SHARE_PARTS, postMessage, shareBlock } from '#lib/posts.ts';
+	import {
+		AUDIENCE_HINT,
+		AUDIENCE_LABEL,
+		SHARE_PARTS,
+		postMessage,
+		shareBlock,
+		shareStart,
+		shareable
+	} from '#lib/posts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -15,24 +23,23 @@
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? postMessage(form.error) : undefined;
 
-	// The values of an earlier submit (a preview or a refused publish), else defaults.
+	// The values of an earlier submit (a preview or a refused publish), else the remembered
+	// audience and parts of the latest share, limited to what this jump has.
 	const chosen = $derived(
-		form && 'chosen' in form && form.chosen
-			? form.chosen
-			: { shares: ['type'], caption: '', link: '', audience: 'followers' }
+		form && 'chosen' in form && form.chosen ? form.chosen : shareStart(s)
 	);
-	const previewing = $derived(form?.form === 'preview');
 	// The version loaded with this page: the preview shows it and Publish sends it.
 	const based = $derived(jump.version);
-	const available: Record<string, boolean> = $derived({
-		type: jump.jump_type !== 'unspecified',
-		venue: jump.listed_venue !== null,
-		altitude: jump.exit_altitude !== null,
-		freefall: jump.freefall_seconds !== null
-	});
+	const available = $derived(shareable(jump));
 	const blocked = $derived(shareBlock(s));
+	const refused = $derived(errorFor('share'));
+	const partsText = (parts: readonly string[]) =>
+		SHARE_PARTS.filter((p) => parts.includes(p.value))
+			.map((p) => p.label.toLowerCase())
+			.join(', ') || 'the date only';
+	// The page opens on this preview: exactly what Publish sends.
 	const preview: PostOut | null = $derived(
-		previewing && profile
+		profile
 			? {
 					id: '00000000-0000-0000-0000-000000000000',
 					author: { handle: profile.handle, display_name: profile.handle },
@@ -89,9 +96,10 @@
 			<legend>Audience</legend>
 			{#each Object.entries(AUDIENCE_LABEL) as [value, label] (value)}
 				<label class="choice">
-					<input type="radio" name="audience" {value} checked={s.post.audience === value} />
+					<input type="radio" name="audience" {value} checked={s.post.audience === value} aria-describedby="audience-{value}" />
 					{label}
 				</label>
+				<p class="hint level" id="audience-{value}">{AUDIENCE_HINT[value]}</p>
 			{/each}
 		</fieldset>
 		<div class="form-actions">
@@ -131,25 +139,29 @@
 				: postMessage(blocked)}
 		</p>
 		{#if blocked === 'profile_required'}
-			<a class="button" href="/profile/public">Create your public profile</a>
+			<!-- After saving the profile, back to this share. -->
+			<a class="button" href="/profile/public?returnTo={encodeURIComponent(`/jumps/${jump.id}/share`)}"
+				>Create your public profile</a
+			>
 		{/if}
 	</Notice>
 {:else}
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to publish.</p>
 	{/if}
-	{#if errorFor('share')}<p class="form-error" role="alert">{errorFor('share')}</p>{/if}
+	{#if refused}<p class="form-error" role="alert">{refused}</p>{/if}
 
 	{#if preview}
 		<h2>Preview</h2>
-		<p class="hint">This is everything that will be shared, under @{profile?.handle}.</p>
-		<JumpCard post={preview} link={false} author={false} preview />
 		<p class="hint">
-			{chosen.audience === 'public'
-				? 'Public: anyone can see it, also signed out, while your profile is discoverable. A block stops signed-in access only.'
-				: 'Approved followers: everyone you have approved, and people you approve later. Removing a follower or blocking someone removes their access.'}
+			This is everything that will be shared, under @{profile?.handle}{s.defaults.remembered &&
+			!form
+				? `. It starts from your last share: ${AUDIENCE_LABEL[chosen.audience].toLowerCase()}, with ${partsText(chosen.shares)}`
+				: ''}.
 		</p>
-		<!-- Publishes exactly what was previewed, from the jump version previewed. -->
+		<JumpCard post={preview} link={false} author={false} preview />
+		<p class="hint">{AUDIENCE_LABEL[chosen.audience]}: {AUDIENCE_HINT[chosen.audience]}</p>
+		<!-- Publishes exactly what is previewed, from the jump version previewed. -->
 		<form method="POST" action="?/publish" class="form">
 			<input type="hidden" name="version" value={based} />
 			{#each chosen.shares as part (part)}<input type="hidden" name="shares" value={part} />{/each}
@@ -160,61 +172,76 @@
 				<button class="button" type="submit" disabled={!data.emailVerified}>Publish</button>
 			</div>
 		</form>
-		<h2>Change what is shared</h2>
 	{/if}
 
-	<form method="POST" action="?/preview" class="form">
-		<input type="hidden" name="version" value={based} />
-		<fieldset>
-			<legend>What to share</legend>
-			<p class="hint">
-				The jump date ({formatDay(jump.jumped_on)}) is always shared. Never shared: notes, your
-				links, equipment, serials, jump number, exit time, deployment altitude or a private place.
-			</p>
-			{#each SHARE_PARTS as part (part.value)}
+	<details class="change" open={Boolean(refused)}>
+		<summary>Change what is shared</summary>
+		<form method="POST" action="?/preview" class="form">
+			<input type="hidden" name="version" value={based} />
+			<fieldset>
+				<legend>What to share</legend>
+				<p class="hint">
+					The jump date ({formatDay(jump.jumped_on)}) is always shared. Never shared: notes, your
+					links, equipment, serials, jump number, exit time, deployment altitude or a private place.
+				</p>
+				{#each SHARE_PARTS as part (part.value)}
+					<label class="choice">
+						<input
+							type="checkbox"
+							name="shares"
+							value={part.value}
+							checked={available[part.value] && chosen.shares.includes(part.value)}
+							disabled={!available[part.value]}
+						/>
+						{part.label}{available[part.value]
+							? ''
+							: part.value === 'venue'
+								? ' (only a listed dropzone can be shared)'
+								: ' (not recorded)'}
+					</label>
+				{/each}
+			</fieldset>
+			<div class="field">
+				<label for="caption">Caption (optional, up to 280 characters)</label>
+				<TextArea id="caption" name="caption" maxlength={280} rows={3} initial={chosen.caption} />
+			</div>
+			<div class="field">
+				<label for="link">Link (optional, e.g. a video you host elsewhere)</label>
+				<input id="link" name="link" type="url" maxlength="2048" value={chosen.link} />
+			</div>
+			<fieldset>
+				<legend>Who can see it</legend>
+				<label class="choice">
+					<input type="radio" name="audience" value="followers" checked={chosen.audience !== 'public'} aria-describedby="share-followers" />
+					{AUDIENCE_LABEL.followers}
+				</label>
+				<p class="hint level" id="share-followers">{AUDIENCE_HINT.followers}</p>
 				<label class="choice">
 					<input
-						type="checkbox"
-						name="shares"
-						value={part.value}
-						checked={available[part.value] && chosen.shares.includes(part.value)}
-						disabled={!available[part.value]}
+						type="radio"
+						name="audience"
+						value="public"
+						checked={chosen.audience === 'public'}
+						disabled={!profile?.discoverable}
+						aria-describedby="share-public"
 					/>
-					{part.label}{available[part.value]
-						? ''
-						: part.value === 'venue'
-							? ' (only a listed dropzone can be shared)'
-							: ' (not recorded)'}
+					{AUDIENCE_LABEL.public}{profile?.discoverable ? '' : ' (needs a public profile)'}
 				</label>
-			{/each}
-		</fieldset>
-		<div class="field">
-			<label for="caption">Caption (optional, up to 280 characters)</label>
-			<TextArea id="caption" name="caption" maxlength={280} rows={3} initial={chosen.caption} />
-		</div>
-		<div class="field">
-			<label for="link">Link (optional, e.g. a video you host elsewhere)</label>
-			<input id="link" name="link" type="url" maxlength="2048" value={chosen.link} />
-		</div>
-		<fieldset>
-			<legend>Who can see it</legend>
-			<label class="choice">
-				<input type="radio" name="audience" value="followers" checked={chosen.audience !== 'public'} />
-				Approved followers, including people you approve later
-			</label>
-			<label class="choice">
-				<input
-					type="radio"
-					name="audience"
-					value="public"
-					checked={chosen.audience === 'public'}
-					disabled={!profile?.discoverable}
-				/>
-				Public{profile?.discoverable ? '' : ' (needs a discoverable profile)'}
-			</label>
-		</fieldset>
-		<div class="form-actions">
-			<button class="button secondary" type="submit">{preview ? 'Update preview' : 'Preview'}</button>
-		</div>
-	</form>
+				<p class="hint level" id="share-public">{AUDIENCE_HINT.public}</p>
+			</fieldset>
+			<div class="form-actions">
+				<button class="button secondary" type="submit">Update preview</button>
+			</div>
+		</form>
+	</details>
 {/if}
+
+<style>
+	.level {
+		margin: -0.25rem 0 0.5rem 1.65rem;
+	}
+
+	.change {
+		margin-block-start: 1.5rem;
+	}
+</style>

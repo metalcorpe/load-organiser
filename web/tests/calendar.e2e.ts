@@ -1,11 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-	PASSWORD,
 	apiCall,
 	apiSession,
 	createAccount,
-	reviewerSession
+	reviewerSession,
+	signInByCode
 } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -16,10 +16,7 @@ test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 const SOURCE = { source_url: 'https://example.org/calendar', checked_on: '2026-11-01' };
 
 async function signIn(page: Page, email: string, returnTo: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 

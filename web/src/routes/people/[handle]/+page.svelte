@@ -10,16 +10,89 @@
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? socialMessage(form.error) : undefined;
 	const doneFor = (name: string) => form && form.form === name && 'done' in form;
-	const signIn = $derived(`/sign-in?returnTo=${encodeURIComponent(page.url.pathname)}`);
+	// Back to this address after signing in or joining, invite code included.
+	const here = $derived(encodeURIComponent(page.url.pathname + page.url.search));
+	const signIn = $derived(`/sign-in?returnTo=${here}`);
+	// Forms post to an address that keeps the invite code, so the page answers again after.
+	const action = (name: string) =>
+		data.invite ? `?invite=${encodeURIComponent(data.invite)}&/${name}` : `?/${name}`;
 </script>
 
 <svelte:head>
-	<title>{p.display_name} (@{p.handle}) · Load Organiser</title>
+	<title>{p ? `${p.display_name} (@${p.handle})` : 'Profile'} · Load Organiser</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
+{#if !p}
+	<!-- An invite link opened signed out. Nothing here says whether the profile exists. -->
+	<h1>Sign in to see this profile</h1>
+	<div class="card join">
+		<p>
+			If someone sent you this link, their profile opens for signed-in members, who can ask to
+			follow them. Your logbook stays private unless you share a jump.
+		</p>
+		<p class="actions">
+			<a class="button" href={signIn} data-sveltekit-reload>Sign in</a>
+			<a class="button secondary" href={signIn} data-sveltekit-reload>Join</a>
+		</p>
+	</div>
+{:else}
 <h1>{p.display_name}</h1>
 <p class="lede wrap-anywhere">@{p.handle}</p>
+
+<!-- Following sits beside the name, before anything they shared. -->
+{#if p.is_self}
+	<p role="status">This is your profile as others see it. <a href="/profile/public">Edit</a></p>
+{:else if !data.signedIn}
+	<section class="card join" aria-labelledby="join-heading">
+		<h2 id="join-heading">Follow {p.display_name}</h2>
+		<p>
+			Follow to see the jumps they share with followers. Your logbook stays private unless you
+			share a jump.
+		</p>
+		<p class="actions">
+			<a class="button" href={signIn} data-sveltekit-reload>Join to follow</a>
+			<a class="button secondary" href={signIn} data-sveltekit-reload>Sign in</a>
+		</p>
+	</section>
+{:else if !data.hasProfile}
+	<section class="card join" aria-labelledby="join-heading">
+		<h2 id="join-heading">Follow {p.display_name}</h2>
+		<p>
+			To follow someone you need a public profile: it is what they see before they approve you.
+			It shows only what you enter.
+		</p>
+		<p class="actions">
+			<a class="button" href="/profile/public?returnTo={here}">Create your profile</a>
+		</p>
+	</section>
+{:else}
+	<section class="follow" aria-label="Follow">
+		{#if p.follows_you === 'following'}<p class="meta">Follows you.</p>{/if}
+		{#if p.follows_you === 'requested'}
+			<p class="meta">Asked to follow you. <a href="/people">Review requests</a></p>
+		{/if}
+		{#if errorFor('follow')}<p class="form-error" role="alert">{errorFor('follow')}</p>{/if}
+		{#if p.follow_state === 'none'}
+			<form method="POST" action={action('follow')} class="form">
+				<div class="form-actions">
+					<button class="button" type="submit" disabled={!data.emailVerified}>Ask to follow</button>
+				</div>
+				<p class="hint">
+					They see your handle and display name and decide. If they approve, you can see what they
+					share with followers, including posts they shared before.
+				</p>
+			</form>
+		{:else}
+			<form method="POST" action={action('unfollow')} class="form row">
+				<p role="status">{p.follow_state === 'requested' ? 'Requested; waiting for approval.' : 'Following.'}</p>
+				<button class="button secondary" type="submit" disabled={!data.emailVerified}>
+					{p.follow_state === 'requested' ? 'Cancel request' : 'Unfollow'}
+				</button>
+			</form>
+		{/if}
+	</section>
+{/if}
 
 {#if p.bio}<p class="bio">{p.bio}</p>{/if}
 <dl class="facts">
@@ -55,70 +128,18 @@
 		</ul>
 	{/if}
 	{#if data.posts?.next_before}
-		<p><a href="/people/{p.handle}?before={data.posts.next_before}">Older shared jumps</a></p>
+		<p>
+			<a href="/people/{p.handle}?before={data.posts.next_before}{data.invite ? `&invite=${encodeURIComponent(data.invite)}` : ''}"
+				>Older shared jumps</a
+			>
+		</p>
 	{/if}
 </section>
 
-{#if p.is_self}
-	<p role="status">This is your profile as others see it. <a href="/profile/public">Edit</a></p>
-{:else if !data.signedIn}
-	<section class="card join" aria-labelledby="join-heading">
-		<h2 id="join-heading">Follow {p.display_name}</h2>
-		<p>
-			Follow to see the jumps they share with followers. Your logbook stays private unless you
-			share a jump.
-		</p>
-		<p class="actions">
-			<a class="button" href="/sign-in?returnTo={encodeURIComponent(page.url.pathname)}" data-sveltekit-reload>Join to follow</a>
-			<a class="button secondary" href={signIn} data-sveltekit-reload>Sign in</a>
-		</p>
-	</section>
-{:else if !data.hasProfile}
-	<section class="card join" aria-labelledby="join-heading">
-		<h2 id="join-heading">Follow {p.display_name}</h2>
-		<p>
-			To follow someone you need a public profile: it is what they see before they approve you.
-			It shows only what you enter.
-		</p>
-		<p class="actions">
-			<a class="button" href="/profile/public?returnTo={encodeURIComponent(page.url.pathname)}"
-				>Create your profile</a
-			>
-		</p>
-	</section>
-{:else}
-	<section aria-labelledby="follow-heading">
-		<h2 id="follow-heading">Follow</h2>
-		{#if p.follows_you === 'following'}<p class="meta">Follows you.</p>{/if}
-		{#if p.follows_you === 'requested'}
-			<p class="meta">Asked to follow you. <a href="/people">Review requests</a></p>
-		{/if}
-		{#if errorFor('follow')}<p class="form-error" role="alert">{errorFor('follow')}</p>{/if}
-		{#if p.follow_state === 'none'}
-			<form method="POST" action="?/follow" class="form">
-				<p class="hint">
-					They see your handle and display name and decide. If they approve, you can see what they
-					share with followers, including posts they shared before.
-				</p>
-				<div class="form-actions">
-					<button class="button" type="submit" disabled={!data.emailVerified}>Ask to follow</button>
-				</div>
-			</form>
-		{:else}
-			<form method="POST" action="?/unfollow" class="form">
-				<p role="status">{p.follow_state === 'requested' ? 'Requested; waiting for approval.' : 'Following.'}</p>
-				<div class="form-actions">
-					<button class="button secondary" type="submit" disabled={!data.emailVerified}>
-						{p.follow_state === 'requested' ? 'Cancel request' : 'Unfollow'}
-					</button>
-				</div>
-			</form>
-		{/if}
-	</section>
-
+{#if data.signedIn && data.hasProfile && !p.is_self}
 	<section aria-labelledby="safety-heading">
 		<h2 id="safety-heading">Block or report</h2>
-		<form method="POST" action="?/block" class="form">
+		<form method="POST" action={action('block')} class="form">
 			{#if errorFor('block')}<p class="form-error" role="alert">{errorFor('block')}</p>{/if}
 			<label class="choice"><input type="checkbox" name="confirm" /> Block @{p.handle}</label>
 			<p class="hint">
@@ -131,7 +152,7 @@
 			</div>
 		</form>
 
-		<form method="POST" action="?/report" class="form">
+		<form method="POST" action={action('report')} class="form">
 			{#if doneFor('report')}
 				<p role="status" class="ok">
 					Report received. A reviewer will look at it. The person is not told who reported them.
@@ -157,6 +178,7 @@
 		</form>
 	</section>
 {/if}
+{/if}
 
 <style>
 	.join .actions {
@@ -168,5 +190,20 @@
 
 	.bio {
 		white-space: pre-line;
+	}
+
+	.follow {
+		margin-block-end: 1rem;
+	}
+
+	.follow .row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+		align-items: center;
+	}
+
+	.follow .row p {
+		margin: 0;
 	}
 </style>

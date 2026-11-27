@@ -17,7 +17,7 @@ test.describe('account deletion', () => {
 		await signInByCode(page, email, '/profile/public');
 		await page.getByLabel('Handle').fill(`x${tag}`);
 		await page.getByLabel('Display name').fill(`Leaving ${tag}`);
-		await page.getByLabel('Let people find my profile').check();
+		await page.getByLabel('Anyone can find me').check();
 		await page.getByRole('button', { name: 'Create profile' }).click();
 		await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 

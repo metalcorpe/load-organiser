@@ -180,6 +180,15 @@ class SqlPostStore:
         ).scalar_one_or_none()
         return _post(found) if found else None
 
+    def latest_post(self, owner: uuid.UUID) -> Post | None:
+        found = self._s.execute(
+            select(T)
+            .where(col(T.owner_person_id) == owner)
+            .order_by(col(T.id).desc())
+            .limit(1)
+        ).scalar_one_or_none()
+        return _post(found) if found else None
+
     def insert_post(self, values: dict[str, Any]) -> Post | None:
         inserted = self._s.execute(
             pg_insert(T)

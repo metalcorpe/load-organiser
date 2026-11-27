@@ -37,7 +37,7 @@ test.describe('payload boundaries', () => {
 		await page.goto('/profile/public');
 		await page.getByLabel('Handle').fill(handle);
 		await page.getByLabel('Display name').fill(`Boundary ${tag}`);
-		await page.getByLabel('Let people find my profile').check();
+		await page.getByLabel('Anyone can find me').check();
 		await page.getByRole('button', { name: 'Create profile' }).click();
 		await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
@@ -56,9 +56,10 @@ test.describe('payload boundaries', () => {
 		await page.getByRole('button', { name: 'Save private jump' }).first().click();
 		await expect(page.getByText('Saved privately.')).toBeVisible();
 		await page.getByRole('link', { name: 'Share a summary of this jump' }).click();
+		await page.getByText('Change what is shared').click();
 		await page.getByLabel(/Caption/).fill(`Shared caption ${tag}`);
 		await page.getByLabel('Public', { exact: true }).check();
-		await page.getByRole('button', { name: 'Preview' }).click();
+		await page.getByRole('button', { name: 'Update preview' }).click();
 		await page.getByRole('button', { name: 'Publish' }).click();
 		await expect(page.getByText('Published.', { exact: true })).toBeVisible();
 		const post = await page

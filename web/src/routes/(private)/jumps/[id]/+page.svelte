@@ -106,7 +106,13 @@
 </svelte:head>
 
 <p><a href="/jumps">Logbook</a></p>
-{#if page.url.searchParams.get('saved')}<p role="status" class="ok">Saved privately.</p>{/if}
+{#if page.url.searchParams.get('saved')}
+	<!-- The moment to share: offered on the confirmation, private until a preview is published. -->
+	<p role="status" class="ok saved">
+		<span>Saved privately.</span>{#if !data.post}
+			<a class="share" href="{base}/share">Share</a>{/if}
+	</p>
+{/if}
 {#if data.detail.same_number.length > 0}
 	<p class="hint" role="note">
 		Another entry has jump number {jump.jump_number}:
@@ -273,6 +279,14 @@
 
 
 <style>
+	.saved .share {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-inline-start: 0.5rem;
+		font-weight: 600;
+	}
+
 	/* The jump itself: the screen's one brand card. */
 	.hero {
 		position: relative;

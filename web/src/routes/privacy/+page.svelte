@@ -46,8 +46,9 @@
 		<li>
 			<strong>A public profile</strong> is optional and separate from your account: a handle, display
 			name and, if you add them, a short bio, disciplines and a home dropzone. Your email, the name you
-			registered with, your logbook and totals are never copied into it. Others can find it only if
-			you turn on "Let people find my profile".
+			registered with, your logbook and totals are never copied into it. You choose who can open it:
+			only followers you approved; also signed-in people you send your invite link to (the setting for
+			a new profile), who can then ask to follow; or anyone, in search and on the public web.
 		</li>
 		<li>
 			<strong>Follows</strong> always need your approval.

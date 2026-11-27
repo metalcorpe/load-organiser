@@ -19,13 +19,21 @@ async function newPerson(browser: Browser, label: string) {
 	return { context, page };
 }
 
-async function createProfile(page: Page, name: string, discoverable: boolean): Promise<string> {
+const LEVEL = {
+	public: 'Anyone can find me',
+	link: 'People with my link can ask to follow',
+	private: 'Only approved followers'
+} as const;
+
+async function createProfile(page: Page, name: string, level: keyof typeof LEVEL): Promise<string> {
 	const handle = `e${randomBytes(5).toString('hex')}`;
 	await page.goto('/profile/public');
 	await page.getByLabel('Handle').fill(handle);
 	await page.getByLabel('Display name').fill(name);
 	await page.getByLabel('Belly / formation').check();
-	if (discoverable) await page.getByLabel('Let people find my profile').check();
+	// The link level is the default for a new profile.
+	await expect(page.getByLabel(LEVEL.link)).toBeChecked();
+	await page.getByLabel(LEVEL[level]).check();
 	await page.getByRole('button', { name: 'Create profile' }).click();
 	await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 	return handle;
@@ -34,33 +42,53 @@ async function createProfile(page: Page, name: string, discoverable: boolean): P
 test.describe('profiles and follows', () => {
 	test('invite a jump buddy: link, join, create a profile, back to follow', async ({ browser }) => {
 		const inviter = await newPerson(browser, 'inviter');
-		const handle = await createProfile(inviter.page, 'Invite Sender', true);
+		const handle = await createProfile(inviter.page, 'Invite Sender', 'link');
 		await inviter.page.goto('/people');
-		const link = `${ORIGIN}/people/${handle}`;
-		await expect(inviter.page.getByRole('link', { name: link })).toBeVisible();
+		await expect(inviter.page.getByText('people with your link can ask to follow')).toBeVisible();
+		const link = await inviter.page
+			.getByRole('link', { name: new RegExp(`/people/${handle}\\?invite=`) })
+			.getAttribute('href');
+		expect(link).toMatch(new RegExp(`^${ORIGIN}/people/${handle}\\?invite=[A-Za-z0-9_-]{16}$`));
+		const path = link!.slice(ORIGIN.length);
 		await expect(inviter.page.getByRole('button', { name: 'Invite jump buddies' })).toBeVisible();
 
-		// A guest opening the link is offered to join, and comes back to this profile.
+		// A guest opening the link is asked to sign in or join, and comes back to the link;
+		// nothing says whether the profile exists. Without the code there is nothing at all.
 		const guest = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const guestPage = await guest.newPage();
-		await guestPage.goto(link);
-		await expect(guestPage.getByRole('heading', { name: 'Follow Invite Sender' })).toBeVisible();
-		await expect(guestPage.getByRole('link', { name: 'Join to follow' })).toHaveAttribute(
+		await guestPage.goto(path);
+		await expect(guestPage.getByRole('heading', { name: 'Sign in to see this profile' })).toBeVisible();
+		await expect(guestPage.locator('#main')).not.toContainText('Invite Sender');
+		await expect(guestPage.locator('#main').getByRole('link', { name: 'Join' })).toHaveAttribute(
 			'href',
-			`/sign-in?returnTo=${encodeURIComponent(`/people/${handle}`)}`
+			`/sign-in?returnTo=${encodeURIComponent(path)}`
 		);
+		expect((await guestPage.goto(`/people/${handle}`))?.status()).toBe(404);
 		await guest.close();
 
-		// A member without a profile creates one and lands back here, ready to follow.
+		// A member without a profile: not by handle alone, but by the link; creates a profile and
+		// lands back on the link, ready to follow.
 		const friend = await newPerson(browser, 'invitee');
-		await friend.page.goto(`/people/${handle}`);
+		expect((await friend.page.goto(`/people/${handle}`))?.status()).toBe(404);
+		await friend.page.goto(path);
+		await expect(friend.page.getByRole('heading', { name: 'Invite Sender', exact: true })).toBeVisible();
 		await friend.page.getByRole('link', { name: 'Create your profile' }).click();
 		await friend.page.getByLabel('Handle').fill(`f${randomBytes(5).toString('hex')}`);
 		await friend.page.getByLabel('Display name').fill('Invited Friend');
 		await friend.page.getByRole('button', { name: 'Create profile' }).click();
-		await expect(friend.page).toHaveURL(`${ORIGIN}/people/${handle}`);
-		await friend.page.getByRole('button', { name: 'Ask to follow' }).click();
+		await expect(friend.page).toHaveURL(`${ORIGIN}${path}`);
+		// The follow action sits beside the name, before the shared jumps.
+		const follow = friend.page.getByRole('button', { name: 'Ask to follow' });
+		const shared = friend.page.getByRole('heading', { name: 'Shared jumps' });
+		expect((await follow.boundingBox())!.y).toBeLessThan((await shared.boundingBox())!.y);
+		await follow.click();
 		await expect(friend.page.getByText('Requested; waiting for approval.')).toBeVisible();
+
+		// A new link retires the old one for anyone not yet approved.
+		await inviter.page.getByText('Make a new invite link').click();
+		await inviter.page.getByRole('button', { name: 'Make a new link' }).click();
+		await expect(inviter.page.getByText('New invite link made.')).toBeVisible();
+		expect((await friend.page.goto(path))?.status()).toBe(404);
 
 		await inviter.context.close();
 		await friend.context.close();
@@ -111,10 +139,10 @@ test.describe('profiles and follows', () => {
 		const tag = randomBytes(3).toString('hex');
 		const alex = await newPerson(browser, 'alex');
 		const sam = await newPerson(browser, 'sam');
-		const alexHandle = await createProfile(alex.page, `Alex ${tag}`, true);
-		const samHandle = await createProfile(sam.page, `Sam ${tag}`, false);
+		const alexHandle = await createProfile(alex.page, `Alex ${tag}`, 'public');
+		const samHandle = await createProfile(sam.page, `Sam ${tag}`, 'private');
 
-		// Sam finds Alex (discoverable); Alex cannot find Sam (not discoverable).
+		// Sam finds Alex (public); Alex cannot find Sam (private).
 		await sam.page.goto(`/people?q=${tag}`);
 		const results = sam.page.getByRole('list', { name: 'Search results' });
 		await expect(results).toContainText(`Alex ${tag}`);
@@ -136,7 +164,7 @@ test.describe('profiles and follows', () => {
 		await sam.page.reload();
 		await expect(sam.page.getByText('Following.', { exact: true })).toBeVisible();
 
-		// Alex blocks Sam from the followers list (Sam's profile is not discoverable).
+		// Alex blocks Sam from the followers list (Sam's profile is private).
 		const followers = alex.page.getByRole('list', { name: 'Followers' });
 		await followers.getByText(`Block @${samHandle}`).first().click();
 		await followers.getByLabel(`Block @${samHandle}`).check();
@@ -155,7 +183,7 @@ test.describe('profiles and follows', () => {
 		await visitor.goto(`/people/${alexHandle}`);
 		await expect(visitor.getByRole('heading', { name: `Alex ${tag}`, exact: true })).toBeVisible();
 		await expect(visitor.locator('#main').getByRole('link', { name: 'Sign in' })).toBeVisible();
-		// A profile that is not discoverable is unavailable to visitors.
+		// A private profile is unavailable to visitors.
 		expect((await visitor.goto(`/people/${samHandle}`))?.status()).toBe(404);
 
 		await Promise.all([alex.context.close(), sam.context.close(), anonymous.close()]);
@@ -165,8 +193,8 @@ test.describe('profiles and follows', () => {
 		const tag = randomBytes(3).toString('hex');
 		const target = await newPerson(browser, 'target');
 		const reporter = await newPerson(browser, 'reporter');
-		const handle = await createProfile(target.page, `Official ${tag}`, true);
-		await createProfile(reporter.page, `Reporter ${tag}`, false);
+		const handle = await createProfile(target.page, `Official ${tag}`, 'public');
+		await createProfile(reporter.page, `Reporter ${tag}`, 'private');
 
 		await reporter.page.goto(`/people/${handle}`);
 		await reporter.page.getByLabel('Report this profile').selectOption('impersonation');
@@ -176,8 +204,17 @@ test.describe('profiles and follows', () => {
 
 		const review = await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 		const reviewer = await review.newPage();
-		await signIn(reviewer, reviewerEmail(), '/review/social');
+		await signIn(reviewer, reviewerEmail(), '/review');
+		// The hub counts open reports; the queue lists them oldest first, in pages.
+		await expect(reviewer.getByRole('link', { name: /^Reports \(\d+ open\)$/ })).toBeVisible();
+		await reviewer.getByRole('link', { name: /^Reports \(/ }).click();
+		await expect(reviewer.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+		await expect(reviewer.getByText('Oldest first: the report waiting longest is at the top.')).toBeVisible();
+		// Earlier tests' reports may come first: page on until this one is listed.
 		const item = reviewer.getByRole('listitem').filter({ hasText: `@${handle}` });
+		while ((await item.count()) === 0) {
+			await reviewer.getByRole('link', { name: 'Next reports (newer)' }).click();
+		}
 		await expect(item).toContainText('Claims to be the DZ.');
 		await item.getByLabel('Decision').selectOption('hide_profile');
 		await item.getByLabel(/Reason \(shown to the profile owner/).fill('Impersonates a dropzone.');

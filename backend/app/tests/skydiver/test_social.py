@@ -24,7 +24,7 @@ from app.skydiver.logbook.store import sql_logbook_store_factory
 from app.skydiver.social.api import create_router
 from app.skydiver.social.service import SocialService
 from app.skydiver.social.store import sql_social_store_factory
-from app.tests.skydiver.support import Accounts
+from app.tests.skydiver.support import Accounts, every_report
 
 NOW = datetime(2026, 11, 4, 9, 0, tzinfo=UTC)
 SOURCE = {"source_url": "https://example.org/dz", "checked_on": "2026-11-01"}
@@ -218,7 +218,7 @@ def test_follow_requests_need_approval_and_a_profile(api: Api) -> None:
 
     # Approved followers keep seeing a profile that stops being discoverable.
     own = api.ok("GET", "/me/profile", sam[0])
-    api.ok("PUT", "/me/profile", sam[0], {"display_name": own["display_name"], "version": own["version"]})  # fmt: skip
+    api.ok("PUT", "/me/profile", sam[0], {"display_name": own["display_name"], "visibility": "private", "version": own["version"]})  # fmt: skip
     assert api.ok("GET", f"/people/{sam[1]}", alex[0])["handle"] == sam[1]
     assert api.call("GET", f"/people/{sam[1]}").json() == NOT_FOUND
 
@@ -337,7 +337,7 @@ def test_reports_reach_reviewers_who_can_hide_a_profile(api: Api) -> None:
     assert api.call("POST", f"/people/{reporter[1]}/reports", reporter[0], {"reason": "spam"}).json() == {"detail": "report_self"}  # fmt: skip
 
     assert api.call("GET", "/social/reports", reporter[0]).status_code == 403
-    mine = [r for r in api.ok("GET", "/social/reports", api.reviewer) if r["target"]["handle"] == target[1]]  # fmt: skip
+    mine = [r for r in every_report(api.ok, api.reviewer) if r["target"]["handle"] == target[1]]  # fmt: skip
     assert len(mine) == 1  # one open report per reporter and target
     report = mine[0]
     assert report["snapshot"]["display_name"] == "Fake Official"
@@ -398,3 +398,153 @@ def test_a_reviewer_reason_fits_what_is_stored(api: Api) -> None:
     assert (long.status_code, long.json()) == (422, {"detail": "reason_too_long"})
     api.ok("PUT", path, api.reviewer, {**body, "reason": "x" * 280}, status=204)
     assert api.ok("GET", "/me/profile", target[0])["moderation_reason"] == "x" * 280
+
+
+# -- the link level (plan 3.2) ----------------------------------------------------------
+
+
+def test_a_new_profile_is_reachable_by_its_invite_link_only(api: Api) -> None:
+    owner = api.accounts.session()
+    handle = "l" + uuid.uuid4().hex[:10]
+    own = api.ok("PUT", "/me/profile", owner, {"handle": handle, "display_name": f"Link {handle}"})  # fmt: skip
+    assert own["visibility"] == "link" and own["discoverable"] is False
+    code = own["invite_code"]
+    assert isinstance(code, str) and len(code) >= 16
+
+    stranger, stranger_handle = api.person()
+    path = f"/people/{handle}"
+    # Not anonymous, not even with the link; not by handle alone; not in search.
+    assert api.call("GET", path).json() == NOT_FOUND
+    assert api.call("GET", path, invite=code).json() == NOT_FOUND
+    assert api.call("GET", path, stranger).json() == NOT_FOUND
+    assert api.call("GET", path, stranger, invite="x" * len(code)).json() == NOT_FOUND
+    assert api.ok("GET", "/people", stranger, q=f"Link {handle}") == []
+    # A signed-in person holding the link opens it and asks to follow.
+    seen = api.ok("GET", path, stranger, invite=code)
+    assert seen["handle"] == handle and seen["follow_state"] == "none"
+    assert api.call("PUT", f"{path}/follow", stranger).json() == NOT_FOUND
+    assert (
+        api.ok("PUT", f"{path}/follow", stranger, invite=code)["state"] == "requested"
+    )
+    # Approval is still the owner's: until then the link alone shows the profile.
+    assert [p["handle"] for p in api.ok("GET", "/me/people/requests", owner)] == [stranger_handle]  # fmt: skip
+    api.ok("POST", f"/me/people/requests/{stranger_handle}/approve", owner, status=204)
+    assert api.ok("GET", path, stranger)["follow_state"] == "following"
+
+
+def test_a_new_invite_link_retires_the_old_one(api: Api) -> None:
+    owner = api.accounts.session()
+    handle = "r" + uuid.uuid4().hex[:10]
+    old = api.ok("PUT", "/me/profile", owner, {"handle": handle, "display_name": "Renew"})["invite_code"]  # fmt: skip
+    stranger = api.person()[0]
+    assert api.ok("GET", f"/people/{handle}", stranger, invite=old)["handle"] == handle
+    renewed = api.ok("POST", "/me/profile/invite", owner)
+    assert renewed["invite_code"] != old and renewed["visibility"] == "link"
+    assert (
+        api.call("GET", f"/people/{handle}", stranger, invite=old).json() == NOT_FOUND
+    )
+    assert api.ok("GET", f"/people/{handle}", stranger, invite=renewed["invite_code"])["handle"] == handle  # fmt: skip
+    assert api.call("POST", "/me/profile/invite", api.accounts.session()).json() == NOT_FOUND  # fmt: skip
+
+
+def test_the_link_level_keeps_blocks_hiding_and_reports(api: Api) -> None:
+    owner = api.accounts.session()
+    handle = "b" + uuid.uuid4().hex[:10]
+    code = api.ok("PUT", "/me/profile", owner, {"handle": handle, "display_name": "Guarded"})["invite_code"]  # fmt: skip
+    reporter, blocked = api.person(), api.person()
+    path = f"/people/{handle}"
+    # A link holder can report and block what they can see.
+    report = api.call("POST", f"{path}/reports", reporter[0], {"reason": "spam"}, invite=code)  # fmt: skip
+    assert report.status_code == 202
+    api.ok("PUT", f"/people/{blocked[1]}/block", owner, status=204)
+    for method, route in (("GET", path), ("PUT", f"{path}/follow")):
+        assert api.call(method, route, blocked[0], invite=code).json() == NOT_FOUND
+    api.ok("PUT", f"{path}/block", reporter[0], status=204, invite=code)
+    assert api.call("GET", path, reporter[0], invite=code).json() == NOT_FOUND
+    # Hidden by a reviewer: the link no longer opens it.
+    other = api.person()[0]
+    api.ok(
+        "PUT", f"/social/profiles/{handle}/moderation", api.reviewer,
+        {"hidden": True, "publishing_restricted": False, "reason": "Spam."}, status=204,
+    )  # fmt: skip
+    assert api.call("GET", path, other, invite=code).json() == NOT_FOUND
+
+
+def test_visibility_levels_and_the_older_switch(api: Api) -> None:
+    owner = api.accounts.session()
+    handle = "v" + uuid.uuid4().hex[:10]
+    own = api.ok("PUT", "/me/profile", owner, {"handle": handle, "display_name": "Levels", "visibility": "public"})  # fmt: skip
+    assert (own["visibility"], own["discoverable"]) == ("public", True)
+    assert api.ok("GET", f"/people/{handle}", None)["handle"] == handle
+
+    def save(**body: Any) -> dict[str, Any]:
+        nonlocal own
+        own = api.ok("PUT", "/me/profile", owner, {"display_name": "Levels", "version": own["version"], **body})  # fmt: skip
+        return dict(own)
+
+    # A save that names neither keeps the level; the older switch maps on/off.
+    assert save()["visibility"] == "public"
+    assert save(discoverable=False)["visibility"] == "private"
+    assert save(visibility="link")["visibility"] == "link"
+    assert save(discoverable=True)["visibility"] == "public"
+    invalid = api.call("PUT", "/me/profile", owner, {"display_name": "L", "visibility": "all", "version": own["version"]})  # fmt: skip
+    assert invalid.status_code == 422
+    # The invite code survives level changes: links sent earlier work at the link level.
+    code = own["invite_code"]
+    assert save(visibility="link")["invite_code"] == code
+    assert api.ok("GET", f"/people/{handle}", api.person()[0], invite=code)["handle"] == handle  # fmt: skip
+    # Private: the link stops working for anyone not approved.
+    save(visibility="private")
+    assert api.call("GET", f"/people/{handle}", api.person()[0], invite=code).json() == NOT_FOUND  # fmt: skip
+
+
+def test_profiles_from_before_the_link_level_keep_their_visibility(api: Api) -> None:
+    """A row written without the new columns (the previous release, or the migration)."""
+    from sqlalchemy import text
+
+    owner, handle = api.person()
+    with engine.begin() as conn:
+        # Recreated without naming the new columns, as the previous release inserts.
+        person = conn.execute(
+            text("DELETE FROM skydiver_profile WHERE handle = :h RETURNING person_id"),
+            {"h": handle},
+        ).scalar_one()
+        conn.execute(
+            text(
+                "INSERT INTO skydiver_profile (person_id, handle, display_name, disciplines,"
+                " discoverable, version, created_at, updated_at)"
+                " VALUES (:p, :h, 'Old', '[]', false, 1, now(), now())"
+            ),
+            {"p": person, "h": handle},
+        )
+    own = api.ok("GET", "/me/profile", owner)
+    assert own["visibility"] == "private" and own["invite_code"] is None
+    assert api.call("GET", f"/people/{handle}", api.person()[0]).json() == NOT_FOUND
+    # Choosing the link level later makes a code then.
+    linked = api.ok("PUT", "/me/profile", owner, {"display_name": "Old", "visibility": "link", "version": own["version"]})  # fmt: skip
+    assert linked["visibility"] == "link" and linked["invite_code"]
+
+
+def test_the_reports_queue_pages_oldest_open_first_with_a_count(api: Api) -> None:
+    reporter = api.person()[0]
+    targets = [api.person()[1] for _ in range(3)]
+    for handle in targets:
+        api.ok("POST", f"/people/{handle}/reports", reporter, {"reason": "spam"}, status=202)  # fmt: skip
+    first = api.ok("GET", "/social/reports", api.reviewer, limit=2)
+    assert len(first["items"]) == 2 and first["next_cursor"]
+    walked = every_report(api.ok, api.reviewer)
+    assert first["open_count"] == len(walked) >= 3
+    # Oldest unresolved first: the queue is in reporting order, these three last.
+    created = [r["created_at"] for r in walked]
+    assert created == sorted(created)
+    assert [r["target"]["handle"] for r in walked][-3:] == targets
+    # Decided reports: newest first, and the open count drops.
+    last = walked[-1]
+    api.ok("POST", f"/social/reports/{last['id']}/decision", api.reviewer, {"decision": "no_action"})  # fmt: skip
+    after = api.ok("GET", "/social/reports", api.reviewer, limit=1)
+    assert after["open_count"] == first["open_count"] - 1
+    closed = api.ok("GET", "/social/reports?status=closed&limit=1", api.reviewer)
+    assert closed["items"][0]["id"] == last["id"]
+    assert closed["open_count"] == after["open_count"]
+    bad = api.call("GET", "/social/reports", api.reviewer, cursor="nope")
+    assert bad.status_code == 422

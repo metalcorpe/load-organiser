@@ -50,6 +50,9 @@ class Replay:
     inserts: tuple[str, ...] = ()
     # Rows referencing a deleted row that the deletion proves were gone: (table, column).
     detach: tuple[tuple[str, str], ...] = ()
+    # (watched column, secret column): a replayed change of the first gives the row a
+    # fresh random value in the second, which the ledger never records.
+    reissue: tuple[tuple[str, str], ...] = ()
 
 
 # Must match the triggers of migration d4f9b6a2e8c1 and later ones (checked by the tests).
@@ -62,8 +65,18 @@ REPLAY: dict[str, Replay] = {
         ("blocker_person_id", "blocked_person_id"),
         inserts=("blocker_person_id", "blocked_person_id", "created_at"),
     ),
+    # link_access and invite_renewed_at: migration c5e2a8f4b1d7. A replayed invite
+    # renewal issues a new code, so a link revoked after the backup stays revoked.
     "skydiver_profile": Replay(
-        ("person_id",), ("discoverable", "hidden_at", "publishing_restricted_at")
+        ("person_id",),
+        (
+            "discoverable",
+            "hidden_at",
+            "publishing_restricted_at",
+            "link_access",
+            "invite_renewed_at",
+        ),
+        reissue=(("invite_renewed_at", "invite_code"),),
     ),
     # A component can only be deleted once no jump uses it, so links that the
     # restored copy still has were removed after the backup too.
@@ -264,6 +277,11 @@ def _apply_one(conn: Connection, entry: Entry) -> int:
         assert entry.values is not None
         row = json.dumps({**entry.values, **entry.key})
         columns = ", ".join(f"{_quote(c)} = r.{_quote(c)}" for c in entry.values)
+        fresh: dict[str, str] = {}
+        for i, (trigger, secret) in enumerate(spec.reissue):
+            if trigger in entry.values:
+                fresh[f"fresh{i}"] = secrets.token_urlsafe(12)
+                columns += f", {_quote(secret)} = :fresh{i}"
         differs = " OR ".join(
             f"t.{_quote(c)} IS DISTINCT FROM r.{_quote(c)}" for c in entry.values
         )
@@ -272,7 +290,7 @@ def _apply_one(conn: Connection, entry: Entry) -> int:
                 f"UPDATE {table} t SET {columns} FROM {record} "  # noqa: S608
                 f"WHERE {_where(spec, 't')} AND ({differs})"
             ),
-            {"row": row},
+            {"row": row, **fresh},
         )
     elif entry.action == "insert":
         columns = ", ".join(_quote(c) for c in spec.inserts)

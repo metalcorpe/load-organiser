@@ -2,12 +2,13 @@
 	import InviteLink from '#lib/components/InviteLink.svelte';
 	import { page } from '$app/state';
 	import type { PersonOut } from '#lib/contracts/index.ts';
-	import { socialMessage } from '#lib/social.ts';
+	import { inviteUrl, socialMessage, visibilityOf, visibilitySummary } from '#lib/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? socialMessage(form.error) : undefined;
+	const level = $derived(visibilityOf(data.profile));
 </script>
 
 <svelte:head>
@@ -28,8 +29,8 @@
 {:else if !data.profile}
 	<section class="card you">
 		<p>
-			Create a public profile so people can find you and you can ask to follow them. It shows
-			only what you enter.
+			Create a public profile so the people you jump with can ask to follow you, and you can ask
+			to follow them. It shows only what you enter.
 		</p>
 		<!-- After saving, back here to find people. -->
 		<a class="button" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
@@ -38,19 +39,37 @@
 	<section class="card you">
 		<p>
 			You are <a class="wrap-anywhere" href="/people/{data.profile.handle}">@{data.profile.handle}</a>
-			({data.profile.discoverable ? 'discoverable' : 'not discoverable: only approved followers see your profile'}).
+			({visibilitySummary(level)}).
 		</p>
-		{#if data.profile.discoverable}
-			<p>Send your profile link to the people you jump with, so they can ask to follow you.</p>
+		{#if page.url.searchParams.get('renewed')}
+			<p role="status" class="ok">New invite link made. The old link no longer opens your profile.</p>
+		{/if}
+		{#if level === 'private'}
+			<p class="hint">
+				Only followers you approved can open your profile, so an invite link would not work. To
+				invite people, choose "People with my link can ask to follow" on your profile.
+			</p>
+		{:else}
+			<p>
+				Send your invite link to the people you jump with, so they can ask to follow you{level === 'link'
+					? '. They need to be signed in; your profile stays out of search'
+					: ''}.
+			</p>
 			<InviteLink
-				url="{page.url.origin}/people/{data.profile.handle}"
+				url={inviteUrl(page.url.origin, data.profile.handle, data.profile.invite_code)}
 				name={data.profile.display_name}
 			/>
-		{:else}
-			<p class="hint">
-				To invite people with a link, turn on "Let people find my profile". While it is off, only
-				followers you approved can open your profile.
-			</p>
+			<details class="renew">
+				<summary>Make a new invite link</summary>
+				<form method="POST" action="?/renew" class="form">
+					{#if errorFor('renew')}<p class="form-error" role="alert">{errorFor('renew')}</p>{/if}
+					<p class="hint">
+						The current link stops opening your profile for people who are not your followers yet.
+						Followers you approved keep their access.
+					</p>
+					<button class="button secondary" disabled={!data.emailVerified}>Make a new link</button>
+				</form>
+			</details>
 		{/if}
 		<a class="button secondary" href="/profile/public">Edit profile</a>
 	</section>
@@ -194,6 +213,10 @@
 
 	.search {
 		margin: 1rem 0;
+	}
+
+	.renew {
+		margin-block-end: 0.75rem;
 	}
 
 	.inline {

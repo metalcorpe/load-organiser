@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import create_app
-from app.tests.skydiver.support import Accounts
+from app.tests.skydiver.support import Accounts, every_report
 
 PREFIX = "/api/skydiver/v1"
 SECRET = "matrix-private-note"
@@ -268,7 +268,7 @@ def test_the_owners_records_are_unchanged(
     for relation in ("requests", "requested", "followers", "blocked"):
         assert w.ok("GET", f"/me/people/{relation}", owner) == [], relation
     reviewer = w.accounts.session(reviewer=True)
-    reports = w.ok("GET", "/social/reports", reviewer)
+    reports = every_report(w.ok, reviewer)
     assert all(r["target"]["handle"] != ids["handle"] for r in reports)
     assert json.dumps(jump).count(SECRET) == 1
     # The import was not undone by anyone else.
