@@ -170,7 +170,7 @@ async function world(): Promise<World> {
 				`/jumps/new?venue=${venue.id}`,
 				'/history',
 				'/history/baseline',
-				'/stats',
+				'/history?year=2026',
 				'/dz',
 				`/jumps/${jump.id}`,
 				'/profile',
@@ -272,7 +272,7 @@ test.describe('reflow at 320px with 200% text', () => {
 		page
 	}, info) => {
 		await signIn(page, shared.member);
-		await page.goto('/stats');
+		await page.goto('/history#statistics');
 		const years = page.getByRole('region', { name: 'Jumps per year' });
 		// At ordinary sizes it fits: no extra tab stop or landmark.
 		await expect(page.getByRole('table', { name: 'Jumps per year' })).toBeVisible();

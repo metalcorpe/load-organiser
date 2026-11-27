@@ -27,7 +27,7 @@ export const PRIMARY_NAV: readonly NavItem[] = [
 		label: 'Logbook',
 		icon: 'logbook',
 		private: true,
-		// Statistics is read from the logbook (History links to it), so it stays under Logbook.
+		// History and statistics (one page; /stats redirects to it) is read from the logbook.
 		also: ['/history', '/stats']
 	},
 	{ href: '/activity', label: 'Friends', icon: 'friends', private: true, also: ['/people', '/posts'] },

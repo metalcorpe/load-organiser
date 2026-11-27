@@ -36,18 +36,18 @@ test.describe('where sign-in starts and returns', () => {
 			expect(response.status(), path).toBe(303);
 			expect(response.headers().location, path).toBe('/sign-in?notice=passwordless');
 		}
-		const kept = await request.get('/register?returnTo=%2Frecords', { maxRedirects: 0 });
-		expect(kept.headers().location).toBe('/sign-in?notice=passwordless&returnTo=%2Frecords');
+		const kept = await request.get('/register?returnTo=%2Fprofile%2Fdata', { maxRedirects: 0 });
+		expect(kept.headers().location).toBe('/sign-in?notice=passwordless&returnTo=%2Fprofile%2Fdata');
 		const unsafe = await request.get('/register?returnTo=https%3A%2F%2Fevil.example', { maxRedirects: 0 });
 		expect(unsafe.headers().location).toBe('/sign-in?notice=passwordless');
 	});
 
 	test('a private page signs in by code and returns to it', async ({ page }) => {
-		await page.goto('/records');
+		await page.goto('/profile/data');
 		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
 		await finishCodeSignIn(page, uniqueEmail('deeplink'));
-		await expect(page).toHaveURL(`${ORIGIN}/records`);
-		await expect(page.getByRole('heading', { level: 1, name: 'Records' })).toBeVisible();
+		await expect(page).toHaveURL(`${ORIGIN}/profile/data`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Your data' })).toBeVisible();
 	});
 
 	test('Sign in in the header returns to the page it was pressed on', async ({ page }) => {
@@ -165,7 +165,7 @@ test.describe('sessions', () => {
 		await signInByCode(page, second, '/profile');
 		await expect(page.getByTestId('account-email')).toHaveText(second);
 
-		for (const path of ['/jumps', '/places', '/plans', '/records', '/history', '/activity', '/saved']) {
+		for (const path of ['/jumps', '/places', '/plans', '/profile/data', '/history', '/activity', '/saved']) {
 			const html = await page.request.get(path);
 			expect(await html.text(), path).not.toContain(secret);
 			const data = await page.request.get(`${path}/__data.json`);

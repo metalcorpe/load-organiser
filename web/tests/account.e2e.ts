@@ -71,8 +71,7 @@ test.describe('Me and Account and security', () => {
 			'Edit Public profile',
 			'Account and security',
 			'Import a logbook',
-			'Export or restore',
-			'Printable logbook',
+			'Export, spreadsheet and print',
 			'Private places',
 			'Suggestions and reports',
 			'Send feedback',
@@ -137,8 +136,8 @@ test.describe('Me and Account and security', () => {
 		// Signed in, /sign-in and /register lead there too, or to the destination they name.
 		await page.goto('/sign-in');
 		await expect(page).toHaveURL(`${ORIGIN}/jumps`);
-		await page.goto('/register?returnTo=%2Fstats');
-		await expect(page).toHaveURL(`${ORIGIN}/stats`);
+		await page.goto('/register?returnTo=%2Fhistory');
+		await expect(page).toHaveURL(`${ORIGIN}/history`);
 		// Explore stays a page of its own for members.
 		await page.goto('/');
 		await expect(page).toHaveURL(`${ORIGIN}/`);

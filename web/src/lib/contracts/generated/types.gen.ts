@@ -1366,6 +1366,18 @@ export type ImportCheckOut = {
      */
     headings: Array<string>;
     /**
+     * Import Max
+     *
+     * The most jumps one import adds.
+     */
+    import_max: number;
+    /**
+     * Limit
+     *
+     * The most jumps a logbook holds.
+     */
+    limit: number;
+    /**
      * New Places
      */
     new_places: Array<string>;
@@ -1382,9 +1394,15 @@ export type ImportCheckOut = {
     /**
      * Room
      *
-     * Jumps that still fit under the 2,000 limit.
+     * Jumps that still fit under `limit`.
      */
     room: number;
+    /**
+     * Rows Not Chosen
+     *
+     * Rows dated outside the chosen range.
+     */
+    rows_not_chosen: number;
     /**
      * Rows Ok
      */
@@ -1399,6 +1417,12 @@ export type ImportCheckOut = {
      * The first 10 rows to be saved.
      */
     sample: Array<SampleRowOut>;
+    /**
+     * Years
+     *
+     * Readable rows dated in each year of the whole file, oldest first, whatever range is chosen.
+     */
+    years: Array<YearOut>;
 };
 
 /**
@@ -5473,6 +5497,20 @@ export type YearCountOut = {
 };
 
 /**
+ * YearOut
+ */
+export type YearOut = {
+    /**
+     * Rows
+     */
+    rows: number;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * Problem
  */
 export type AppSkydiverDirectoryApiProblem = {
@@ -8811,6 +8849,18 @@ export type ImportJumpsData = {
          * Col Gear
          */
         col_gear?: string | null;
+        /**
+         * From On
+         *
+         * Import rows dated on or after.
+         */
+        from_on?: string | null;
+        /**
+         * Until On
+         *
+         * Import rows dated on or before.
+         */
+        until_on?: string | null;
     };
     url: '/api/skydiver/v1/jumps/import';
 };
@@ -8934,6 +8984,18 @@ export type CheckJumpImportData = {
          * Col Gear
          */
         col_gear?: string | null;
+        /**
+         * From On
+         *
+         * Import rows dated on or after.
+         */
+        from_on?: string | null;
+        /**
+         * Until On
+         *
+         * Import rows dated on or before.
+         */
+        until_on?: string | null;
     };
     url: '/api/skydiver/v1/jumps/import/check';
 };

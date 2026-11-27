@@ -187,23 +187,21 @@ async function world(): Promise<World> {
 				`/jumps/${jump.id}/share`,
 				'/history',
 				'/history/baseline',
-				// Statistics for all years and for one, and a year without jumps.
-				'/stats',
-				'/stats?year=2026',
-				'/stats?year=2020',
+				// Statistics for one year, and a year without jumps.
+				'/history?year=2026',
+				'/history?year=2020',
 				'/activity',
 				'/people',
 				'/profile',
 				'/profile/account',
 				'/profile/public',
 				'/profile/data',
-				'/records',
 				'/records/import',
 				'/records/print',
 				// With the optional wing loading column.
 				'/records/print?loading=yes',
 				// The spreadsheet download refused (dates out of order), with its message.
-				'/records?spreadsheet=date_range_invalid&from=2026-10-02&until=2026-10-01',
+				'/profile/data?spreadsheet=date_range_invalid&from=2026-10-02&until=2026-10-01',
 				'/gear',
 				`/gear/${component.id}`,
 				'/places',
@@ -286,9 +284,10 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 				await signIn(page, shared.member);
 				await scan(page, shared.paths.member);
 				// The export details folded under "What's included?", opened.
-				for (const path of ['/records', '/profile/data']) {
+				for (const path of ['/profile/data']) {
 					await page.goto(path);
-					await page.locator('summary', { hasText: "What's included?" }).click();
+					for (const summary of await page.locator('summary', { hasText: "What's included?" }).all())
+						await summary.click();
 					expect.soft(await violations(page), `${path} details open`).toEqual([]);
 				}
 			});

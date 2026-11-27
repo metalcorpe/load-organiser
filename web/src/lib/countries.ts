@@ -60,3 +60,17 @@ export function coverageOptions(
 	if (selected) keep.add(selected);
 	return COUNTRY_OPTIONS.filter((option) => keep.has(option.code));
 }
+
+/** Most countries named one by one in the board's introduction; more are counted instead. */
+export const COVERAGE_NAMED_MAX = 8;
+
+/**
+ * Where the board's events are, from the covered countries (the API's list, not prose): " in
+ * France, Portugal and Spain", " in 12 countries", or '' when the list is unknown or empty.
+ */
+export function coverageText(covered: readonly string[] | null): string {
+	if (!covered || covered.length === 0) return '';
+	if (covered.length > COVERAGE_NAMED_MAX) return ` in ${covered.length} countries`;
+	const sorted = covered.map(countryName).sort((a, b) => a.localeCompare(b, 'en'));
+	return ` in ${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(sorted)}`;
+}

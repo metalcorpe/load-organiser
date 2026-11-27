@@ -6,7 +6,7 @@
 	import FeaturedListing from '#lib/components/FeaturedListing.svelte';
 	import ListingItem from '#lib/components/ListingItem.svelte';
 	import Notice from '#lib/components/Notice.svelte';
-	import { countryName, coverageOptions } from '#lib/countries.ts';
+	import { countryName, coverageOptions, coverageText } from '#lib/countries.ts';
 	import {
 		AUDIENCE_VALUES,
 		CATEGORY_VALUES,
@@ -27,6 +27,8 @@
 
 	let { data }: PageProps = $props();
 	const countryOptions = $derived(coverageOptions(data.countries, data.filters.country));
+	// Where the events are, from the countries with upcoming events (not a fixed region).
+	const where = $derived(coverageText(data.countries));
 	const filtered = $derived(hasFilters(data.filters));
 	// "To" before "From": the visitor's own mistake, answered in the filters (field marked,
 	// panel open, every value kept), unlike a service failure, which is about the results.
@@ -96,7 +98,7 @@
 	<title>Events · Load Organiser</title>
 	<meta
 		name="description"
-		content="Dated skydiving events, boogies, camps and courses in Europe, linked to their organizers' own pages."
+		content="Dated skydiving events, boogies, camps and courses{where}, linked to their organizers' own pages."
 	/>
 </svelte:head>
 
@@ -105,7 +107,7 @@
 <!-- One short introduction. For guests it ends with what an account adds; Join and Sign in
      are in the header. -->
 <p class="lede intro">
-	Boogies, camps, courses and other events in Europe. You register with the organizer{#if !data.viewer}<span
+	Boogies, camps, courses and other events{where}. You register with the organizer{#if !data.viewer}<span
 			class="account-note"
 			>; an account lets you save events and keep a private logbook</span
 		>{/if}.
@@ -226,7 +228,7 @@
 			</Disclosure>
 			<!-- Stays in reach at the bottom of the screen while the panel is taller than it. -->
 			<div class="form-actions apply" class:with-nav={Boolean(data.viewer)}>
-				<button class="button" type="submit">Show listings</button>
+				<button class="button" type="submit">Show events</button>
 			</div>
 		</div>
 	</Disclosure>
@@ -250,7 +252,7 @@
 	<!-- Not an alert: the field itself carries the error and has focus. A pointer for anyone
 	     who scrolls here, also without JavaScript. -->
 	<p class="dates-note">
-		No listings shown until the dates are corrected. <a href="#to">Correct the “To” date</a>
+		No events shown until the dates are corrected. <a href="#to">Correct the “To” date</a>
 	</p>
 {:else if !data.result.ok && data.result.kind === 'stale'}
 	<!-- A page link that no longer works: start this search again from its first page. -->
@@ -258,7 +260,7 @@
 		This page link is out of date. <a href={boardHref(data.filters)}>Show the first page</a>
 	</p>
 {:else if !data.result.ok}
-	<Notice title="Listings could not be loaded" tone="bad">
+	<Notice title="Events could not be loaded" tone="bad">
 		<p role="alert">{listingMessage(data.result.reason)}</p>
 		<p>Your search is kept.</p>
 		<!-- A button on the surface colour: an accent link on the error tint is under 4.5:1. -->
@@ -267,14 +269,14 @@
 {:else if data.result.items.length === 0 && filtered}
 	<!-- A result, not a page: the quiet empty state, with the way out first. -->
 	<section class="empty-state quiet" aria-labelledby="empty-heading">
-		<h2 id="empty-heading">No listings match</h2>
+		<h2 id="empty-heading">No events match</h2>
 		<p>
 			Nothing upcoming matches these filters. Try fewer filters, or suggest an event that is
 			missing.
 		</p>
 		<p class="actions">
 			<a class="button secondary" href="/">Clear filters</a>
-			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest a listing</a>
+			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest an event</a>
 		</p>
 	</section>
 {:else if data.result.items.length === 0}
@@ -282,14 +284,14 @@
 		<h2 id="empty-heading">No events listed yet</h2>
 		<p>Events appear here once they have been checked. Know of one? Suggest it.</p>
 		<p class="actions">
-			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest a listing</a>
+			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest an event</a>
 		</p>
 	</section>
 {:else}
 	{#if featured}
 		<FeaturedListing item={featured} />
 	{/if}
-	<section class="by-month" aria-label="Listings">
+	<section class="by-month" aria-label="Events">
 		<!-- Shown under the highlight; otherwise the page heading says it, so only screen readers get it. -->
 		<h2 class="list-heading" class:visually-hidden={!featured}>
 			{featured ? 'Other events, by date' : 'Events by date'}
@@ -303,10 +305,10 @@
 			</ul>
 		{/each}
 	</section>
-	<nav class="pager" aria-label="More listings">
+	<nav class="pager" aria-label="More events">
 		{#if data.paged}<a href={boardHref(data.filters)}>First page</a>{/if}
 		{#if data.result.nextCursor}
-			<a href={boardHref(data.filters, data.result.nextCursor)} rel="next">More listings</a>
+			<a href={boardHref(data.filters, data.result.nextCursor)} rel="next">More events</a>
 		{/if}
 	</nav>
 {/if}

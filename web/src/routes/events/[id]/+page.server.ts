@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies }) => 
 	const outcome = await getOpportunity(api, params.id);
 	if (!outcome.ok) {
 		if (outcome.reason === 'not_found') error(404, 'Not found');
-		error(503, 'Listings are unavailable right now. Try again later.');
+		error(503, 'Events are unavailable right now. Try again later.');
 	}
 	// A consolidated duplicate: the old address permanently points at the kept listing.
 	if (outcome.value.replacedId) redirect(301, `/events/${outcome.value.value.id}${url.search}`);

@@ -145,7 +145,7 @@ describe('createApiTransport', () => {
 		).toEqual({ kind: 'invalid_request' });
 	});
 
-	it('passes an export through as text without parsing it', async () => {
+	it('passes an export through as a stream without reading it whole', async () => {
 		const file = '{"format":"load-organiser.personal-records","version":1}';
 		const fetch = vi.fn<FetchLike>(
 			async () => new Response(file, { headers: { 'content-type': 'application/json' } })
@@ -153,9 +153,49 @@ describe('createApiTransport', () => {
 		const result = await createApiTransport({ fetch, origin: ORIGIN }).request('exportRecords', {
 			bearer: 'secret'
 		});
-		expect(result).toEqual({ kind: 'response', status: 200, body: file });
+		expect(result).toMatchObject({ kind: 'response', status: 200 });
+		const body = result.kind === 'response' ? result.body : null;
+		expect(body).toBeInstanceOf(ReadableStream);
+		expect(await new Response(body as ReadableStream).text()).toBe(file);
 		const headers = new Headers(fetch.mock.calls[0][1].headers);
 		expect(headers.has('x-organiser-confirm-password')).toBe(false);
+	});
+
+	it('refuses an export stream beyond its cap, declared or not', async () => {
+		const big = 41 * 1024 * 1024;
+		const declared = vi.fn<FetchLike>(
+			async () =>
+				new Response('{}', {
+					headers: { 'content-type': 'application/json', 'content-length': String(big) }
+				})
+		);
+		expect(
+			await createApiTransport({ fetch: declared, origin: ORIGIN }).request('exportRecords')
+		).toEqual({ kind: 'invalid_response' });
+		const chunk = new Uint8Array(1024 * 1024);
+		let sent = 0;
+		const endless = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				sent += 1;
+				controller.enqueue(chunk);
+			}
+		});
+		const undeclared = vi.fn<FetchLike>(
+			async () => new Response(endless, { headers: { 'content-type': 'application/json' } })
+		);
+		const result = await createApiTransport({ fetch: undeclared, origin: ORIGIN }).request(
+			'exportRecords'
+		);
+		const body = result.kind === 'response' ? (result.body as ReadableStream) : null;
+		await expect(new Response(body).arrayBuffer()).rejects.toThrow();
+		expect(sent).toBeLessThan(50);
+	});
+
+	it('sends a restore file as the uploaded file itself, not a copy', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, { outcome: 'restored' }));
+		const file = new File(['{ "format" : 1 }'], 'records.json');
+		await createApiTransport({ fetch, origin: ORIGIN }).request('checkRestore', { rawBody: file });
+		expect(fetch.mock.calls[0][1].body).toBe(file);
 	});
 
 	it('accepts only a lowercase handle as a handle path parameter', async () => {

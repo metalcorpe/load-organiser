@@ -7,8 +7,9 @@ import { requireViewer } from '#lib/server/viewer.ts';
 import { MAX_PRINT_JUMPS, dateParam } from '#lib/print.ts';
 import type { PageServerLoad } from './$types';
 
-// 200 a request: the whole logbook (2,000) in at most 10 upstream calls, well inside
-// the Workers subrequest limit.
+// 200 a request: a printout of at most 2,000 jumps in at most 10 upstream calls, well
+// inside the Workers subrequest limit. A longer logbook (the cap is 20,000) is printed a
+// date range at a time; the totals brought forward carry on from the earlier ranges.
 const PER_REQUEST = 200;
 const MAX_REQUESTS = MAX_PRINT_JUMPS / PER_REQUEST;
 

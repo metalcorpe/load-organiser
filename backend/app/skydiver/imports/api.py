@@ -6,7 +6,9 @@ it in one transaction and needs a confirmed email. Options and column choices
 travel as query parameters, so the body stays the exact file: `date_order`
 (dmy, mdy or ymd), `unit` (ft or m), `country` (ISO code for places that are not
 listed) and `col_<field>` (a 0-based column index, or `none`; omitted means
-detected from the headings). `expected` may carry the checked fingerprint: an
+detected from the headings). `from_on` and `until_on` (dates, inclusive) choose
+the rows to import from a file longer than one import (at most 2,000 jumps) or
+than the room left under the logbook cap. `expected` may carry the checked fingerprint: an
 import of a different file or with other choices then answers `import_changed`.
 
 `GET /jumps/imports` lists the person's imports; `POST /jumps/imports/{id}/undo`
@@ -14,6 +16,7 @@ removes what one created. Another person's import answers 404 like a missing one
 
 Errors: 400 `file_unreadable` / `header_required`, 413 `file_too_large`, 422 for
 rules about the whole file (`too_many_rows`, `date_column_required`,
+`selection_required`, `date_range_invalid`,
 `country_required` with the place names, ...), 409 `jump_limit_reached`,
 `place_limit_reached`, `already_undone`, `import_changed`, `import_busy`, 429
 `too_many_attempts`.
@@ -48,7 +51,7 @@ from app.skydiver.imports.service import (
     Outcome,
     PlaceLimitReached,
 )
-from app.skydiver.logbook.policy import AltitudeUnit
+from app.skydiver.logbook.policy import MAX_JUMPS, AltitudeUnit
 
 PREFIX = "/api/skydiver/v1"
 NO_STORE = {"cache-control": "no-store"}
@@ -110,6 +113,11 @@ class SampleRowOut(BaseModel):
     other_gear: str | None
 
 
+class YearOut(BaseModel):
+    year: int
+    rows: int
+
+
 class ImportCheckOut(BaseModel):
     fingerprint: str = Field(description="Of the exact file and the choices used.")
     encoding: Literal["utf-8", "utf-16", "windows-1252"]
@@ -121,7 +129,14 @@ class ImportCheckOut(BaseModel):
     problems: list[RowProblemOut] = Field(description="The first 50, by row.")
     problems_total: int
     sample: list[SampleRowOut] = Field(description="The first 10 rows to be saved.")
-    room: int = Field(description="Jumps that still fit under the 2,000 limit.")
+    room: int = Field(description="Jumps that still fit under `limit`.")
+    limit: int = Field(description="The most jumps a logbook holds.")
+    import_max: int = Field(description="The most jumps one import adds.")
+    years: list[YearOut] = Field(
+        description="Readable rows dated in each year of the whole file, oldest "
+        "first, whatever range is chosen."
+    )
+    rows_not_chosen: int = Field(description="Rows dated outside the chosen range.")
     already_imported_at: datetime | None
 
 
@@ -298,6 +313,12 @@ def create_router(
         col_unit: Column = None,
         col_deployment: Column = None,
         col_gear: Column = None,
+        from_on: Annotated[
+            date | None, Query(description="Import rows dated on or after.")
+        ] = None,
+        until_on: Annotated[
+            date | None, Query(description="Import rows dated on or before.")
+        ] = None,
     ) -> Options:
         given = {
             "date": col_date, "number": col_number, "place": col_place,
@@ -314,6 +335,8 @@ def create_router(
                 for name, value in given.items()
                 if value is not None
             },
+            from_on=from_on,
+            until_on=until_on,
         )
 
     Choices = Annotated[Options, Depends(options)]
@@ -327,6 +350,8 @@ def create_router(
             unit=choices.unit,
             country=directory.country_code(choices.country),
             mapping=choices.mapping,
+            from_on=choices.from_on,
+            until_on=choices.until_on,
         )
 
     @router.post(
@@ -357,6 +382,10 @@ def create_router(
             problems_total=p.problems_total,
             sample=[SampleRowOut(**vars(s)) for s in p.sample],
             room=p.room,
+            limit=MAX_JUMPS,
+            import_max=policy.IMPORT_MAX,
+            years=[YearOut(year=y, rows=n) for y, n in p.years],
+            rows_not_chosen=p.rows_not_chosen,
             already_imported_at=p.already_imported_at,
         )
 

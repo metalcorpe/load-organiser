@@ -35,7 +35,7 @@ from app.skydiver.identity.tables import SkydiverPerson
 from app.skydiver.logbook import loading
 from app.skydiver.logbook.loading import WeightUnit
 from app.skydiver.logbook.service import ComponentRef, ExitWeight, PlaceRef
-from app.skydiver.logbook.store import main_canopies, usual_exit_weight
+from app.skydiver.logbook.store import main_canopy_columns, usual_exit_weight
 from app.skydiver.logbook.tables import SkydiverJump, SkydiverJumpComponent
 
 B, E = SkydiverJumpBaseline, SkydiverJumpBaselineEvent
@@ -185,7 +185,7 @@ class SqlHistoryStore:
         )
 
     def entry_facts(self, actor: Actor) -> list[EntryFacts]:
-        mains = main_canopies(actor)
+        mains, size = main_canopy_columns(actor)
         rows = self._s.execute(
             select(
                 col(J.jumped_on),
@@ -197,11 +197,9 @@ class SqlHistoryStore:
                 col(J.exit_altitude),
                 col(J.altitude_unit),
                 col(J.exit_weight_grams),
-                mains.c.mains,
-                mains.c.size,
-            )
-            .outerjoin(mains, mains.c.jump_id == col(J.id))
-            .where(col(J.owner_person_id) == actor.person_id)
+                mains,
+                size,
+            ).where(col(J.owner_person_id) == actor.person_id)
         )
         return [
             EntryFacts(

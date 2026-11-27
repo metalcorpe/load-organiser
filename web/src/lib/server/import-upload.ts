@@ -19,6 +19,9 @@ export interface ImportChoices {
 	columns: Record<string, string>;
 	/** The fingerprint of the checked file and choices, or ''. */
 	expected: string;
+	/** The rows chosen to import by date (YYYY-MM-DD, inclusive), or ''. */
+	from_on: string;
+	until_on: string;
 }
 
 export type ImportUpload =
@@ -35,8 +38,12 @@ const DEFAULTS: ImportChoices = {
 	unit: 'ft',
 	country: '',
 	columns: {},
-	expected: ''
+	expected: '',
+	from_on: '',
+	until_on: ''
 };
+
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function text(data: FormData, name: string): string {
 	const value = data.get(name);
@@ -58,12 +65,16 @@ export function readChoices(data: FormData): ImportChoices {
 		if (value === 'none' || /^\d{1,3}$/.test(value)) columns[field] = value;
 	}
 	const expected = text(data, 'expected');
+	const from = text(data, 'from_on');
+	const until = text(data, 'until_on');
 	return {
 		date_order: order === 'mdy' || order === 'ymd' ? order : 'dmy',
 		unit: unit === 'm' ? 'm' : 'ft',
 		country: /^[A-Z]{2}$/.test(country) ? country : '',
 		columns,
-		expected: /^[0-9a-f]{64}$/.test(expected) ? expected : ''
+		expected: /^[0-9a-f]{64}$/.test(expected) ? expected : '',
+		from_on: DAY.test(from) ? from : '',
+		until_on: DAY.test(until) ? until : ''
 	};
 }
 
@@ -76,6 +87,8 @@ export function importQuery(choices: ImportChoices): Record<string, string | und
 	};
 	for (const [field, value] of Object.entries(choices.columns)) query[`col_${field}`] = value;
 	if (choices.expected) query.expected = choices.expected;
+	if (choices.from_on) query.from_on = choices.from_on;
+	if (choices.until_on) query.until_on = choices.until_on;
 	return query;
 }
 

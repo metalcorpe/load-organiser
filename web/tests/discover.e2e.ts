@@ -93,9 +93,9 @@ test.describe('discover board', () => {
 		await expect(page.getByLabel('Discipline')).toBeHidden();
 		await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
 		await page.getByLabel('Discipline').selectOption('freefly');
-		await page.getByRole('button', { name: 'Show listings' }).click();
+		await page.getByRole('button', { name: 'Show events' }).click();
 		await expect(page).toHaveURL(new RegExp(`q=${base}.*country=PT`));
-		const results = page.getByRole('region', { name: 'Listings' });
+		const results = page.getByRole('region', { name: 'Events' });
 		await expect(results.getByRole('link')).toHaveText([listing.title]);
 		// Active filters show as chips; each removes only itself.
 		await expect(page.locator('summary', { hasText: 'Filters (2)' })).toBeVisible();
@@ -116,7 +116,7 @@ test.describe('discover board', () => {
 
 		// A filter that excludes it gives an honest empty state.
 		await page.goto(`/?q=${base}&discipline=wingsuit`);
-		await expect(page.getByText('No listings match')).toBeVisible();
+		await expect(page.getByText('No events match')).toBeVisible();
 		await expect(page.getByText('Try fewer filters')).toBeVisible();
 
 		await page.goto(`/?q=${base}`);
@@ -134,7 +134,7 @@ test.describe('discover board', () => {
 		);
 		// Where it came from is folded away, after the facts and actions.
 		await expect(page.locator('details.listing-details')).not.toHaveAttribute('open', '');
-		await page.locator('summary', { hasText: 'Listing details' }).click();
+		await page.locator('summary', { hasText: 'Source details' }).click();
 		await expect(page.locator('details.listing-details')).toContainText(
 			'Last checked against the source'
 		);
@@ -169,7 +169,7 @@ test.describe('discover board', () => {
 		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
 		await signInHere(page, email);
 		await expect(page).toHaveURL(`${ORIGIN}/events/${listing.id}?save=1`);
-		await expect(page.getByText('You signed in to save this listing')).toBeVisible();
+		await expect(page.getByText('You signed in to save this event')).toBeVisible();
 
 		await page.getByRole('button', { name: 'Save privately' }).click();
 		await expect(page.getByText('Saved privately — you are not registered.')).toBeVisible();
@@ -181,7 +181,7 @@ test.describe('discover board', () => {
 		await page.goto('/saved');
 		await expect(page).toHaveURL(`${ORIGIN}/plans#saved`);
 		const saved = page.getByRole('list', { name: 'Saved events' });
-		await expect(saved.getByRole('link', { name: listing.title })).toHaveCount(1);
+		await expect(saved.getByRole('link', { name: listing.title, exact: true })).toHaveCount(1);
 
 		// Plan a visit from the saved item, with dates starting from the listing.
 		await saved.getByRole('link', { name: 'Plan a visit' }).click();
@@ -318,7 +318,7 @@ test.describe('search context and the filter panel', () => {
 		// One more than a page (20), one at a time: reviewer sessions are not shared.
 		for (let i = 0; i < 21; i++) await publishListing(`${phrase} ${i}`);
 		await page.goto(`/?q=${encodeURIComponent(phrase)}&country=PT&from=2027-07-01`);
-		await page.getByRole('link', { name: 'More listings' }).click();
+		await page.getByRole('link', { name: 'More events' }).click();
 		await expect(page).toHaveURL(/[?&]cursor=/);
 		const second = new URL(page.url());
 		const results = `${second.pathname}${second.search}`;
@@ -398,7 +398,7 @@ test.describe('search context and the filter panel', () => {
 		// The apply button stays on screen with everything open, without covering the dates.
 		await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
 		await page.evaluate(() => window.scrollTo(0, 0));
-		const apply = page.getByRole('button', { name: 'Show listings' });
+		const apply = page.getByRole('button', { name: 'Show events' });
 		await expect(apply).toBeInViewport();
 		// A field reached by keyboard scrolls clear of it.
 		await when.getByLabel('To', { exact: true }).focus();
@@ -421,7 +421,7 @@ test.describe('search context and the filter panel', () => {
 		const when = page.getByRole('group', { name: 'When are you available?' });
 		await when.getByLabel('From', { exact: true }).fill('2027-07-10');
 		await when.getByLabel('To', { exact: true }).fill('2027-07-01');
-		await page.getByRole('button', { name: 'Show listings' }).click();
+		await page.getByRole('button', { name: 'Show events' }).click();
 		await expect(page).toHaveURL(/from=2027-07-10&to=2027-07-01/);
 
 		const to = when.getByLabel('To', { exact: true });
@@ -434,17 +434,17 @@ test.describe('search context and the filter panel', () => {
 		await expect(page.getByLabel('Title or organizer')).toHaveValue('nothing');
 		// The field is in view and not under the sticky button.
 		await expect(to).toBeInViewport();
-		const button = (await page.getByRole('button', { name: 'Show listings' }).boundingBox())!;
+		const button = (await page.getByRole('button', { name: 'Show events' }).boundingBox())!;
 		const box = (await to.boundingBox())!;
 		expect(box.y + box.height <= button.y || box.y >= button.y + button.height).toBe(true);
 		// A validation error, not a failure: no alert, no "could not be loaded".
 		await expect(page.getByRole('alert')).toHaveCount(0);
 		await expect(page.getByText('could not be loaded')).toHaveCount(0);
-		await expect(page.getByText('No listings shown until the dates are corrected.')).toBeVisible();
+		await expect(page.getByText('No events shown until the dates are corrected.')).toBeVisible();
 
 		// Correcting the date searches normally.
 		await to.fill('2027-07-31');
-		await page.getByRole('button', { name: 'Show listings' }).click();
+		await page.getByRole('button', { name: 'Show events' }).click();
 		await expect(page).toHaveURL(/to=2027-07-31/);
 		// A valid search folds the panel again; the field is no longer marked.
 		await expect(page.locator('#to')).not.toHaveAttribute('aria-invalid', 'true');
@@ -503,7 +503,7 @@ test.describe('search context and the filter panel', () => {
 		expect(title).toContain('Soon boogie');
 		await expect(page.getByRole('heading', { name: 'Other events, by date' })).toBeVisible();
 		await expect(
-			page.getByRole('region', { name: 'Listings' }).getByRole('link', { name: title })
+			page.getByRole('region', { name: 'Events' }).getByRole('link', { name: title })
 		).toHaveCount(0);
 		// In a search, it is an ordinary result.
 		await page.goto(`/?q=${encodeURIComponent(listing.title)}`);
@@ -527,7 +527,7 @@ test.describe('search context and the filter panel', () => {
 			ends_on: '2027-07-14'
 		});
 		await page.goto(`/?q=${base}`);
-		const results = page.getByRole('region', { name: 'Listings' });
+		const results = page.getByRole('region', { name: 'Events' });
 		await expect(results.getByRole('heading', { level: 3 })).toHaveText([
 			'June 2027',
 			'July 2027',
@@ -586,7 +586,7 @@ test('for a member, the sticky apply button sits above the tab bar', async ({ pa
 	await page.locator('summary', { hasText: 'Filters' }).click();
 	await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
 	await page.evaluate(() => window.scrollTo(0, 0));
-	const apply = page.getByRole('button', { name: 'Show listings' });
+	const apply = page.getByRole('button', { name: 'Show events' });
 	await expect(apply).toBeInViewport();
 	const button = (await apply.boundingBox())!;
 	const nav = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
@@ -613,7 +613,7 @@ test.describe('without JavaScript', () => {
 		await page.getByLabel('Type', { exact: true }).selectOption('boogie');
 		await page.getByLabel('Discipline').selectOption('freefly');
 		await page.getByLabel('Intended for').selectOption('licensed');
-		await page.getByRole('button', { name: 'Show listings' }).click();
+		await page.getByRole('button', { name: 'Show events' }).click();
 		// The form's own GET: parameters in the panel's order (country and dates first). Names,
 		// values and meaning are as before; only their order in the URL changed.
 		await expect(page).toHaveURL(

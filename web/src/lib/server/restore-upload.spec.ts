@@ -14,6 +14,10 @@ function file(text: string): File {
 }
 
 describe('readRestoreUpload', () => {
+	it('takes a logbook at the jump cap (about 15 MiB) and refuses past 40 MiB', () => {
+		expect(RESTORE_MAX_BYTES).toBe(40 * 1024 * 1024);
+	});
+
 	it('passes the file through byte for byte with the code', async () => {
 		const form = new FormData();
 		form.set('archive', file('{ "a" : 1 }'));
@@ -21,7 +25,8 @@ describe('readRestoreUpload', () => {
 		const upload = await readRestoreUpload(await post(form), { need: 'code' });
 		expect(upload.ok).toBe(true);
 		if (upload.ok) {
-			expect(new TextDecoder().decode(upload.bytes)).toBe('{ "a" : 1 }');
+			expect(upload.bytes).toBeInstanceOf(Blob);
+			expect(await upload.bytes.text()).toBe('{ "a" : 1 }');
 			expect(upload.code).toBe('123456');
 		}
 	});

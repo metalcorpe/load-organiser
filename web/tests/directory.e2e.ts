@@ -56,11 +56,11 @@ test.describe('public dropzone directory', () => {
 		await expect(page.getByRole('heading', { name: 'Planning a visit?' })).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Suggest a correction' })).toBeVisible();
 
-		// Where the listing came from is secondary: folded under "Listing details", opened from
+		// Where the listing came from is secondary: folded under "Source details", opened from
 		// the keyboard, and the date is labelled as a check against the source, nothing more.
 		const source = page.getByRole('link', { name: 'example.org' });
 		await expect(source).toBeHidden();
-		const summary = page.locator('summary', { hasText: 'Listing details' });
+		const summary = page.locator('summary', { hasText: 'Source details' });
 		await summary.focus();
 		await page.keyboard.press('Enter');
 		await expect(source).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('public dropzone directory', () => {
 			internal_note: marker
 		});
 		await page.goto(`/dz/${venue.id}`);
-		await page.locator('summary', { hasText: 'Listing details' }).click();
+		await page.locator('summary', { hasText: 'Source details' }).click();
 		const html = await page.content();
 		expect(html).not.toContain('dev-data');
 		expect(html).not.toContain('Unreviewed candidate');

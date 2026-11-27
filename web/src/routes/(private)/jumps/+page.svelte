@@ -124,8 +124,7 @@
 	<h1>Logbook</h1>
 	<!-- Reading your jumps back: secondary to logging them, so links, not buttons. -->
 	<nav class="links" aria-label="Your totals">
-		<a href="/history">History</a>
-		<a href="/stats">Statistics</a>
+		<a href="/history">History and statistics</a>
 	</nav>
 </div>
 <PrivacyLabel text="Private logbook — only you can see your jumps" />

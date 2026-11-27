@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	const outcome = await getProvider(api, params.id);
 	if (!outcome.ok) {
 		if (outcome.reason === 'not_found') error(404, 'Not found');
-		error(503, 'Listings are unavailable right now. Try again later.');
+		error(503, 'This organizer is unavailable right now. Try again later.');
 	}
 	if (outcome.value.replacedId) redirect(301, `/organizers/${outcome.value.value.id}`);
 	const provider = outcome.value.value;

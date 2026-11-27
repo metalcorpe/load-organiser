@@ -29,6 +29,8 @@ describe('readImportUpload', () => {
 		form.set('col_type', '3');
 		form.set('col_place', 'auto');
 		form.set('expected', 'f'.repeat(64));
+		form.set('from_on', '2019-01-01');
+		form.set('until_on', '2020-12-31');
 		const upload = await readImportUpload(await post(form));
 		expect(upload.ok).toBe(true);
 		if (!upload.ok) return;
@@ -38,7 +40,9 @@ describe('readImportUpload', () => {
 			unit: 'm',
 			country: 'PT',
 			columns: { type: '3', notes: 'none' },
-			expected: 'f'.repeat(64)
+			expected: 'f'.repeat(64),
+			from_on: '2019-01-01',
+			until_on: '2020-12-31'
 		});
 		expect(upload.query).toEqual({
 			date_order: 'mdy',
@@ -46,7 +50,9 @@ describe('readImportUpload', () => {
 			country: 'PT',
 			col_notes: 'none',
 			col_type: '3',
-			expected: 'f'.repeat(64)
+			expected: 'f'.repeat(64),
+			from_on: '2019-01-01',
+			until_on: '2020-12-31'
 		});
 	});
 
@@ -58,6 +64,8 @@ describe('readImportUpload', () => {
 		form.set('country', 'Portugal');
 		form.set('col_date', '../1');
 		form.set('expected', 'not-a-fingerprint');
+		form.set('from_on', '31/12/2019');
+		form.set('until_on', '2019-02-30x');
 		const upload = await readImportUpload(await post(form));
 		expect(upload.ok && upload.query).toEqual({
 			date_order: 'dmy',

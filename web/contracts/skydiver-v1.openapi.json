@@ -2642,6 +2642,16 @@
             "title": "Headings",
             "type": "array"
           },
+          "import_max": {
+            "description": "The most jumps one import adds.",
+            "title": "Import Max",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "The most jumps a logbook holds.",
+            "title": "Limit",
+            "type": "integer"
+          },
           "new_places": {
             "items": {
               "type": "string"
@@ -2662,8 +2672,13 @@
             "type": "integer"
           },
           "room": {
-            "description": "Jumps that still fit under the 2,000 limit.",
+            "description": "Jumps that still fit under `limit`.",
             "title": "Room",
+            "type": "integer"
+          },
+          "rows_not_chosen": {
+            "description": "Rows dated outside the chosen range.",
+            "title": "Rows Not Chosen",
             "type": "integer"
           },
           "rows_ok": {
@@ -2681,6 +2696,14 @@
             },
             "title": "Sample",
             "type": "array"
+          },
+          "years": {
+            "description": "Readable rows dated in each year of the whole file, oldest first, whatever range is chosen.",
+            "items": {
+              "$ref": "#/components/schemas/YearOut"
+            },
+            "title": "Years",
+            "type": "array"
           }
         },
         "required": [
@@ -2695,6 +2718,10 @@
           "problems_total",
           "sample",
           "room",
+          "limit",
+          "import_max",
+          "years",
+          "rows_not_chosen",
           "already_imported_at"
         ],
         "title": "ImportCheckOut",
@@ -10956,6 +10983,24 @@
         "title": "YearCountOut",
         "type": "object"
       },
+      "YearOut": {
+        "properties": {
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "rows"
+        ],
+        "title": "YearOut",
+        "type": "object"
+      },
       "app__skydiver__directory__api__Problem": {
         "properties": {
           "detail": {
@@ -17910,6 +17955,44 @@
             }
           },
           {
+            "description": "Import rows dated on or after.",
+            "in": "query",
+            "name": "from_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or after.",
+              "title": "From On"
+            }
+          },
+          {
+            "description": "Import rows dated on or before.",
+            "in": "query",
+            "name": "until_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or before.",
+              "title": "Until On"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -18287,6 +18370,44 @@
                 }
               ],
               "title": "Col Gear"
+            }
+          },
+          {
+            "description": "Import rows dated on or after.",
+            "in": "query",
+            "name": "from_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or after.",
+              "title": "From On"
+            }
+          },
+          {
+            "description": "Import rows dated on or before.",
+            "in": "query",
+            "name": "until_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or before.",
+              "title": "Until On"
             }
           },
           {

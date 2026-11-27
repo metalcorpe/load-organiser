@@ -23,8 +23,10 @@ from app.skydiver.logbook import policy as logbook
 from app.skydiver.logbook.policy import AltitudeDatum, AltitudeUnit
 from app.skydiver.records.format import ArchiveV1
 
-RAW_MAX_BYTES = 8 * 1024 * 1024  # uncompressed input, at the web and API boundaries
-NORMALIZED_MAX_BYTES = 4 * 1024 * 1024  # the personal-export budget
+# A logbook at the jump cap (20,000) with short notes exports at about 15 MiB
+# (measured in test_long_logbook.py); long notes on every jump would not fit.
+RAW_MAX_BYTES = 40 * 1024 * 1024  # uncompressed input, at the web and API boundaries
+NORMALIZED_MAX_BYTES = 32 * 1024 * 1024  # the personal-export budget
 PLAN_SPAN_MAX_DAYS = 366
 MAX_PLACES = 200
 

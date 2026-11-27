@@ -12,7 +12,7 @@
 	let { data }: PageProps = $props();
 	const venue = $derived(data.venue);
 
-	const KIND_LABEL = { former: 'Former name', alternate: 'Also known as', merged: 'Merged listing' };
+	const KIND_LABEL = { former: 'Former name', alternate: 'Also known as', merged: 'Merged duplicate' };
 
 	// One website action: with exactly one operator link it is "Visit website" and the name
 	// above stays plain text; with several, each name links to its own site instead.

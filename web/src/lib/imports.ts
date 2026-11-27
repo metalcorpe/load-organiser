@@ -1,5 +1,13 @@
 /** Labels and messages for importing a logbook from a spreadsheet. Client-safe. */
 
+/**
+ * The API's limits (logbook/policy.py MAX_JUMPS, imports/policy.py), shown before a file
+ * is chosen; a check answers the same `limit` and `import_max` with the person's room.
+ */
+export const LOGBOOK_MAX_JUMPS = 20_000;
+export const IMPORT_MAX_JUMPS = 2_000;
+export const IMPORT_MAX_ROWS = 20_000;
+
 export const IMPORT_FIELDS = [
 	'date',
 	'number',
@@ -79,7 +87,7 @@ export const IMPORT_MESSAGES: Record<string, string> = {
 	header_required:
 		'The file is empty or has no headings. Put the column headings (such as Date and Dropzone) in the first row.',
 	too_many_rows:
-		'That file has more than 2,000 rows. Split it into smaller files. Nothing was changed.',
+		'That file has more than 20,000 rows. Split it into smaller files. Nothing was changed.',
 	too_many_columns: 'That file has more than 100 columns. Remove the columns you do not need.',
 	date_column_required: 'Choose which column holds the date.',
 	place_column_required: 'Choose which column holds the dropzone or place.',
@@ -89,7 +97,10 @@ export const IMPORT_MESSAGES: Record<string, string> = {
 	country_invalid: 'Choose a country from the list.',
 	nothing_to_import: 'Every row is skipped, so there is nothing to import. Nothing was changed.',
 	jump_limit_reached:
-		'This import would take your logbook over 2,000 jumps. Nothing was changed. Remove rows from the file, or jumps from your logbook, and try again.',
+		'This import would take your logbook over 20,000 jumps. Nothing was changed. Choose a shorter date range to import, check again, then import.',
+	selection_required:
+		'One import adds at most 2,000 jumps, and this file has more. Nothing was changed. Choose a date range to import, check again, then import the rest the same way.',
+	date_range_invalid: 'The “from” date is after the “until” date. Change one and check again.',
 	place_limit_reached: 'This import would take you over 200 private places. Nothing was changed.',
 	import_changed:
 		'The file or choices are not the ones you checked. Nothing was changed. Check the file again, then import.',
@@ -153,4 +164,23 @@ export function importWhen(instant: string): string {
 		timeZone: 'UTC'
 	});
 	return `${date}, ${time} UTC`;
+}
+
+export interface ImportFit {
+	/** How many of the chosen jumps one import can add now. */
+	fits: number;
+	/** Why fewer than all fit: one import's maximum, the room left, or a full logbook. */
+	reason: 'import_max' | 'room' | 'full' | null;
+}
+
+/** Whether a checked file's chosen jumps can be imported as they are, and if not why. */
+export function importFit(check: {
+	rows_ok: number;
+	room: number;
+	import_max: number;
+}): ImportFit {
+	const fits = Math.min(check.room, check.import_max);
+	if (check.room === 0) return { fits, reason: 'full' };
+	if (check.rows_ok <= fits) return { fits, reason: null };
+	return { fits, reason: check.room < check.import_max ? 'room' : 'import_max' };
 }
