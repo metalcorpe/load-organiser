@@ -559,6 +559,21 @@
           "location": {
             "$ref": "#/components/schemas/LocationOut"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1846,7 +1861,7 @@
         "type": "object"
       },
       "CurrencyOut": {
-        "description": "Guidance computed from your own dated entries; not a verified status.",
+        "description": "An estimate from your own dated entries; not a verified status.",
         "properties": {
           "current_until": {
             "anyOf": [
@@ -1871,6 +1886,7 @@
                 "type": "null"
               }
             ],
+            "description": "Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).",
             "title": "Last Jump On"
           },
           "licence": {
@@ -2225,10 +2241,11 @@
         "description": "A date coming due on your own gear, from your own records. Not an\nairworthiness status: your rigger and the manufacturer decide that.",
         "properties": {
           "basis": {
-            "description": "`entered`: your own date. `interval`: your latest repack plus `interval_days`.",
+            "description": "`entered`: your own date. `interval`: your latest repack plus `interval_days`. `unknown`: nothing recorded to count from.",
             "enum": [
               "entered",
-              "interval"
+              "interval",
+              "unknown"
             ],
             "title": "Basis",
             "type": "string"
@@ -2259,7 +2276,7 @@
                 "type": "null"
               }
             ],
-            "description": "Still in time on this day; overdue after it. Null for a jump limit.",
+            "description": "Still in time on this day; overdue after it. Null for a jump limit and an unknown repack date.",
             "title": "Due On"
           },
           "interval_days": {
@@ -2283,7 +2300,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set when the default interval applies.",
+            "description": "Set when the default interval applies: you have not chosen an interval for this reserve, so 180 days is assumed.",
             "title": "Interval Source"
           },
           "jump_limit": {
@@ -2323,8 +2340,10 @@
             "title": "Jumps Used"
           },
           "kind": {
+            "description": "`reserve_repack_unknown`: a reserve with no repack recorded, so when its repack is due is unknown (only with `unknown=true`).",
             "enum": [
               "reserve_repack",
+              "reserve_repack_unknown",
               "service",
               "end_of_life",
               "jump_limit"
@@ -2360,15 +2379,16 @@
                 "type": "null"
               }
             ],
-            "description": "The service entry it comes from (for a jump limit: the one that restarts the count); null for an end of life.",
+            "description": "The service entry it comes from (for a jump limit: the one that restarts the count; for an unknown repack: `repack`); null for an end of life.",
             "title": "Service Kind"
           },
           "status": {
-            "description": "`soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.",
+            "description": "`unknown`: an unknown repack date. `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.",
             "enum": [
               "overdue",
               "soon",
-              "later"
+              "later",
+              "unknown"
             ],
             "title": "Status",
             "type": "string"
@@ -3076,6 +3096,22 @@
             "description": "One of your private places.",
             "title": "Place Id"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3355,6 +3391,22 @@
             "title": "Source",
             "type": "string"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on a tandem; null when not recorded.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3506,6 +3558,21 @@
           },
           "location": {
             "$ref": "#/components/schemas/LocationOut"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
           },
           "wing_loading": {
             "$ref": "#/components/schemas/WingLoadingOut"
@@ -3756,6 +3823,22 @@
               }
             ],
             "title": "Place Id"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
           },
           "time_zone": {
             "anyOf": [
@@ -15837,6 +15920,18 @@
         "description": "Dates coming due on your current gear, soonest first (overdue included).",
         "operationId": "listGearDue",
         "parameters": [
+          {
+            "description": "Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.",
+            "in": "query",
+            "name": "unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.",
+              "title": "Unknown",
+              "type": "boolean"
+            }
+          },
           {
             "in": "header",
             "name": "authorization",

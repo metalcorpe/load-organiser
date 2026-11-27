@@ -184,7 +184,9 @@ test.describe('shared jump summaries', () => {
 		await alex.page.setViewportSize({ width: 390, height: 844 });
 		await alex.page.goto('/activity');
 		await expect(alex.page.getByRole('region', { name: 'Find people you jump with' })).toBeVisible();
-		await expect(alex.page.getByRole('link', { name: '1 follow request waiting' })).toBeVisible();
+		await expect(
+			alex.page.getByRole('link', { name: '1 follow request waiting', exact: true })
+		).toBeVisible();
 		await expect(
 			alex.page.getByRole('link', { name: 'Requests, followers and blocking' })
 		).toBeVisible();

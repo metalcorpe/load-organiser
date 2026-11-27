@@ -66,7 +66,15 @@ class DuplicateProblem(BaseModel):
     duplicate_of: uuid.UUID
 
 
+TandemRoleName = Literal["instructor", "passenger"]
+
+
 class JumpFields(BaseModel):
+    tandem_role: TandemRoleName | None = Field(
+        default=None,
+        description="On a tandem: your part in it; null when not recorded. Dropped on"
+        " any other type. A passenger tandem adds no jump currency.",
+    )
     exit_time: time | None = Field(
         default=None, description="Local exit time as entered; needs `time_zone`."
     )
@@ -175,6 +183,9 @@ class JumpOut(BaseModel):
     jumped_on: date
     location: LocationOut
     jump_type: JumpTypeName
+    tandem_role: TandemRoleName | None = Field(
+        default=None, description="Only on a tandem; null when not recorded."
+    )
     jump_number: int | None
     exit_time: time | None
     time_zone: str | None
@@ -209,6 +220,7 @@ class JumpSummaryOut(BaseModel):
     jumped_on: date
     location: LocationOut
     jump_type: JumpTypeName
+    tandem_role: TandemRoleName | None = None
     jump_number: int | None
     components: list[ComponentRefOut]
     aircraft: str | None
@@ -477,6 +489,7 @@ def _jump(view: JumpView) -> JumpOut:
         jumped_on=j.jumped_on,
         location=_location(view),
         jump_type=j.jump_type.value,
+        tandem_role=j.tandem_role.value if j.tandem_role else None,
         jump_number=j.jump_number,
         exit_time=j.exit_time,
         time_zone=j.time_zone,
@@ -506,6 +519,7 @@ def _summary(view: JumpView) -> JumpSummaryOut:
         jumped_on=j.jumped_on,
         location=_location(view),
         jump_type=j.jump_type.value,
+        tandem_role=j.tandem_role.value if j.tandem_role else None,
         jump_number=j.jump_number,
         components=_components(view),
         aircraft=j.aircraft,

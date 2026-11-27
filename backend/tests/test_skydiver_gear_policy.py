@@ -124,6 +124,18 @@ def test_nothing_is_estimated_except_a_reserve_repack() -> None:
     assert _due("reserve", []) == []
 
 
+def test_a_reserve_without_a_recorded_repack_has_an_unknown_repack_date() -> None:
+    # Said, not guessed: no date is made up for it (#2.1).
+    assert policy.repack_unknown(policy.ComponentKind.RESERVE, [])
+    other = [_fact("inspection", date(2026, 1, 1), date(2026, 6, 1))]
+    assert policy.repack_unknown(policy.ComponentKind.RESERVE, other)
+    repacked = [_fact("repack", date(2026, 1, 1))]
+    assert not policy.repack_unknown(policy.ComponentKind.RESERVE, repacked)
+    # Only a reserve has a repack date to know.
+    assert not policy.repack_unknown(policy.ComponentKind.MAIN, [])
+    assert not policy.repack_unknown(policy.ComponentKind.AAD, [])
+
+
 def test_entered_dates_of_any_kind_are_listed_soonest_first() -> None:
     facts = [
         _fact("aad_service", date(2024, 3, 1), date(2028, 3, 1)),

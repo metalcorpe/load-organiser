@@ -66,7 +66,7 @@ export const GEAR_MESSAGES: Record<string, string> = {
 	service_date_in_future: 'The service date cannot be in the future.',
 	due_before_service: 'The due date cannot be before the service date.',
 	repack_interval_invalid:
-		'Enter a repack interval in whole days from 1 to 730, or leave it empty for 180 days.',
+		'Enter a repack interval in whole days from 1 to 730, or choose another option.',
 	end_of_life_invalid: 'Check the end-of-life date.',
 	jump_limit_required: 'Enter the number of jumps for the limit, or clear its label.',
 	jump_limit_invalid: 'Enter a jump limit in whole jumps from 1 to 100,000.',
@@ -87,25 +87,34 @@ export function gearMessage(code: string | undefined): string | undefined {
 
 // -- due dates ----------------------------------------------------------------------
 
-/** The interval used when the owner sets none (backend gear/policy.py). */
+/** The interval assumed, and said, while the owner has chosen none (backend gear/policy.py). */
 export const REPACK_INTERVAL_DEFAULT = 180;
 export const REPACK_INTERVAL_LABEL =
 	"180 days (USPA / FAA 14 CFR 105.43; your country's rule may differ)";
+
+/** The repack interval field: the owner's choice, never a silent default (#2.1). */
+export type IntervalChoice = 'unset' | 'uspa' | 'own';
+
+export function intervalChoice(days: number | null | undefined): IntervalChoice {
+	if (days === null || days === undefined) return 'unset';
+	return days === REPACK_INTERVAL_DEFAULT ? 'uspa' : 'own';
+}
 /** "Due soon": due within this many days, or overdue. */
 export const DUE_SOON_DAYS = 30;
 
 /** The fields of a due date the wording needs (GearDueOut). */
 export interface DueIn {
 	component: { id: string; kind: string; label: string };
-	kind: 'reserve_repack' | 'service' | 'end_of_life' | 'jump_limit';
+	kind: 'reserve_repack' | 'reserve_repack_unknown' | 'service' | 'end_of_life' | 'jump_limit';
 	service_kind: string | null;
-	/** Null for a jump limit. */
+	/** Null for a jump limit and an unknown repack date. */
 	due_on: string | null;
-	basis: 'entered' | 'interval';
+	basis: 'entered' | 'interval' | 'unknown';
 	interval_days: number | null;
+	/** Set when no interval was chosen and 180 days is assumed. */
 	interval_source: string | null;
 	/** The API's own status; a jump limit's does not depend on the day. */
-	status?: 'overdue' | 'soon' | 'later';
+	status?: 'overdue' | 'soon' | 'later' | 'unknown';
 	label?: string | null;
 	jump_limit?: number | null;
 	jumps_used?: number | null;
@@ -126,7 +135,8 @@ export function dueWhat(
 	item: Pick<DueIn, 'component' | 'kind' | 'service_kind'> & { label?: string | null }
 ): string {
 	if (item.kind === 'jump_limit') return item.label || 'Jump limit';
-	if (item.kind === 'reserve_repack') return 'Reserve repack';
+	if (item.kind === 'reserve_repack' || item.kind === 'reserve_repack_unknown')
+		return 'Reserve repack';
 	if (item.kind === 'end_of_life')
 		return item.component.kind === 'aad' ? 'AAD end of life' : 'End of service life';
 	return SERVICE_DUE[item.service_kind ?? 'other'] ?? 'Service';
@@ -153,10 +163,11 @@ export function shortDay(day: string, today: string): string {
 	return day.slice(0, 4) === today.slice(0, 4) ? MONTH_DAY.format(d) : FULL_DAY.format(d);
 }
 
-export type DueState = 'overdue' | 'soon' | 'later';
+/** `unknown`: a reserve with no repack recorded; it may already be overdue. */
+export type DueState = 'overdue' | 'soon' | 'later' | 'unknown';
 
 /** Due on `dueOn` is still in time that day; overdue from the day after. */
-export function dueState(dueOn: string, today: string): DueState {
+export function dueState(dueOn: string, today: string): Exclude<DueState, 'unknown'> {
 	const days = daysUntil(dueOn, today);
 	if (days < 0) return 'overdue';
 	return days <= DUE_SOON_DAYS ? 'soon' : 'later';
@@ -164,6 +175,7 @@ export function dueState(dueOn: string, today: string): DueState {
 
 /** A date's state from the jumper's own day; a jump limit's from the API. */
 export function itemState(item: DueIn, today: string): DueState {
+	if (item.kind === 'reserve_repack_unknown') return 'unknown';
 	if (item.kind === 'jump_limit' || item.due_on === null) return item.status ?? 'later';
 	return dueState(item.due_on, today);
 }
@@ -176,6 +188,7 @@ const jumpCount = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'jump
  */
 export function dueText(item: DueIn, today: string): string {
 	const what = dueWhat(item);
+	if (item.kind === 'reserve_repack_unknown') return `${what} date unknown`;
 	if (item.kind === 'jump_limit' || item.due_on === null) {
 		const left = item.jumps_left ?? 0;
 		if (left < 0) return `${what} overdue by ${jumpCount(-left)}`;
@@ -201,15 +214,31 @@ export function dueBasis(item: DueIn): string {
 		return `Your limit of ${jumpCount(item.jump_limit ?? 0)}: ${jumpCount(item.jumps_used ?? 0)} logged with it ${counted}.`;
 	}
 	if (item.kind === 'end_of_life') return 'The end-of-life date you entered.';
+	if (item.kind === 'reserve_repack_unknown')
+		return 'No repack is recorded for this reserve. Add its latest repack, from the data card, to get a due date.';
 	if (item.basis === 'interval') {
 		return item.interval_source
-			? `${REPACK_INTERVAL_LABEL} after your last recorded repack.`
+			? `You have not chosen an interval for this reserve, so ${REPACK_INTERVAL_LABEL} is assumed after your last recorded repack. Choose yours on its page.`
 			: `Your interval of ${item.interval_days} days after your last recorded repack.`;
 	}
 	return 'The due date you entered with the latest service entry of this kind.';
 }
 
-/** Overdue or due within 30 days of `today`, in the given (soonest first) order. */
+/** Said beside a date wherever it is shown, when its interval is assumed, not chosen. */
+export function dueAssumption(item: DueIn): string | null {
+	return item.basis === 'interval' && item.interval_source
+		? `Interval not chosen: ${REPACK_INTERVAL_DEFAULT} days assumed.`
+		: null;
+}
+
+/** The components whose reserve repack date is unknown. */
+export function repackUnknown(items: DueIn[]): Set<string> {
+	return new Set(
+		items.filter((i) => i.kind === 'reserve_repack_unknown').map((i) => i.component.id)
+	);
+}
+
+/** Overdue, unknown, or due within 30 days of `today`, in the given order. */
 export function dueSoon<T extends DueIn>(items: T[], today: string): T[] {
 	return items.filter((item) => itemState(item, today) !== 'later');
 }
@@ -242,4 +271,17 @@ export function parseInterval(raw: string): number | null | 'invalid' {
 	if (!/^\d{1,3}$/.test(text)) return 'invalid';
 	const days = Number(text);
 	return days >= 1 && days <= 730 ? days : 'invalid';
+}
+
+/**
+ * The repack interval from its choice (`repack_interval`) and its days field: the USPA / FAA
+ * 180 days, the owner's own number, or not chosen yet (null). Without a choice (another type
+ * than a reserve, or an older form) the days field alone decides, as before.
+ */
+export function readInterval(choice: string, days: string): number | null | 'invalid' {
+	if (choice === 'uspa') return REPACK_INTERVAL_DEFAULT;
+	if (choice === 'unset') return null;
+	const own = parseInterval(days);
+	if (choice === 'own' && own === null) return 'invalid';
+	return own;
 }

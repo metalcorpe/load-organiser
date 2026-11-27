@@ -30,7 +30,12 @@ from app.skydiver.directory.service import (
 )
 from app.skydiver.logbook import loading, policy
 from app.skydiver.logbook.loading import Loading, WeightUnit
-from app.skydiver.logbook.policy import AltitudeDatum, AltitudeUnit, JumpType
+from app.skydiver.logbook.policy import (
+    AltitudeDatum,
+    AltitudeUnit,
+    JumpType,
+    TandemRole,
+)
 
 DEFAULT_PAGE = 20
 MAX_PAGE = 50
@@ -99,6 +104,7 @@ class Jump:
     created_at: datetime
     updated_at: datetime
     aircraft: str | None = None
+    tandem_role: TandemRole | None = None
     exit_weight_grams: int | None = None
 
 
@@ -407,6 +413,7 @@ _FACTS = (
     "venue_id",
     "place_id",
     "jump_type",
+    "tandem_role",
     "jump_number",
     "exit_time",
     "time_zone",
@@ -665,6 +672,9 @@ class LogbookService:
                 raise EditConflict()
             before = _values_of(current)
             merged = {**before, **values}
+            # Only a tandem keeps a role: another type clears it.
+            if _tandem(merged)["tandem_role"] != merged["tandem_role"]:
+                values["tandem_role"] = None
             policy.altitudes(
                 merged["exit_altitude"],
                 merged["deployment_altitude"],
@@ -976,6 +986,13 @@ class LogbookService:
         if given("jump_type"):
             kind = _enum(JumpType, raw.get("jump_type"), "jump_type")
             values["jump_type"] = (kind or JumpType.UNSPECIFIED).value
+        if given("tandem_role"):
+            role = _enum(TandemRole, raw.get("tandem_role"), "tandem_role")
+            values["tandem_role"] = role.value if role else None
+            # On a full write the type is known here; a partial one is settled
+            # against the merged jump (`_tandem`).
+            if not partial:
+                values["tandem_role"] = _tandem(values)["tandem_role"]
         if given("jump_number"):
             values["jump_number"] = policy.jump_number(raw.get("jump_number"))
         if given("exit_time") or given("time_zone"):
@@ -1106,6 +1123,7 @@ def _values_of(jump: Jump) -> dict[str, Any]:
         "venue_id": jump.venue_id,
         "place_id": jump.place_id,
         "jump_type": jump.jump_type.value,
+        "tandem_role": jump.tandem_role.value if jump.tandem_role else None,
         "jump_number": jump.jump_number,
         "exit_time": jump.exit_time,
         "time_zone": jump.time_zone,
@@ -1131,11 +1149,23 @@ def _batch_ids(jump_ids: list[uuid.UUID]) -> list[uuid.UUID]:
     return ids
 
 
+def _tandem(values: dict[str, Any], *, only_role: bool = False) -> dict[str, Any]:
+    """`tandem_role` as the merged jump keeps it: a role only on a tandem. With
+    `only_role`, nothing when the role is already none."""
+    role = policy.tandem_role(values.get("tandem_role"), JumpType(values["jump_type"]))
+    kept = role.value if role else None
+    if only_role and values.get("tandem_role") is None:
+        return {}
+    return {"tandem_role": kept}
+
+
 def _batch_change(
     jump: Jump, values: dict[str, Any], component_ids: list[uuid.UUID] | None
 ) -> tuple[dict[str, Any], bool, bool]:
     """The values that differ on this jump, whether its gear changes, and either."""
     before = _values_of(jump)
+    # Retyping a tandem clears its role, in its history like any change.
+    values = {**values, **_tandem({**before, **values}, only_role=True)}
     diff = {k: v for k, v in values.items() if before.get(k) != v}
     links = component_ids is not None and set(component_ids) != set(jump.component_ids)
     return diff, links, bool(diff) or links
@@ -1149,7 +1179,7 @@ def _earlier(detail: dict[str, Any]) -> dict[str, Any]:
     fields for `_values` (which checks them like any edit)."""
     out: dict[str, Any] = {}
     try:
-        for name in ("jump_type", "venue_id", "place_id", "aircraft"):
+        for name in ("jump_type", "tandem_role", "venue_id", "place_id", "aircraft"):
             change = detail.get(name)
             if isinstance(change, dict) and "from" in change:
                 value = change["from"]

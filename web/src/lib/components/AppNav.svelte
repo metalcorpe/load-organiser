@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { navigating, page } from '$app/state';
+	import { tabNote, type Attention } from '#lib/attention.ts';
 	import { PRIMARY_NAV, isCurrentTab, tabSwitch } from '#lib/navigation.ts';
 	import NavIcon from './NavIcon.svelte';
 
 	// The tab being opened takes the pill at once; aria-current stays on the page still shown
 	// until the new one arrives (the layout marks main busy meanwhile).
 	const opening = $derived(tabSwitch(page.url.pathname, navigating.to?.url.pathname));
+	// Something waiting behind a tab (root layout data): a dot, and the same in words for screen
+	// readers, so it never rests on colour alone.
+	const attention = $derived(page.data.attention as Attention | null | undefined);
 </script>
 
 <nav aria-label="Primary">
 	<ul class:moving={opening !== undefined}>
 		{#each PRIMARY_NAV as item (item.href)}
 			{@const current = isCurrentTab(item, page.url.pathname)}
+			{@const note = tabNote(item.icon, attention)}
 			<li>
 				<!-- Each tab's code loads while the bar is on screen; its data only on a tap
 				     (private data is never fetched speculatively: architecture.md). -->
@@ -21,8 +26,11 @@
 					data-pending={opening === item ? 'true' : undefined}
 					data-sveltekit-preload-code="viewport"
 				>
-					<NavIcon name={item.icon} />
-					<span>{item.label}</span>
+					<span class="icon"
+						><NavIcon name={item.icon} />{#if note}<span class="dot" aria-hidden="true"
+							></span>{/if}</span
+					>
+					<span>{item.label}</span>{#if note}<span class="visually-hidden">, {note}</span>{/if}
 				</a>
 			</li>
 		{/each}
@@ -87,6 +95,24 @@
 		font-size: clamp(0.55rem, 3.4vw, 1em);
 	}
 
+	/* Something waiting: a dot on the icon's corner, ringed in the bar's colour so it reads on
+	   the pill too; its words are in the link for screen readers. */
+	.icon {
+		position: relative;
+		display: inline-flex;
+	}
+
+	.dot {
+		position: absolute;
+		top: -2px;
+		right: -4px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--accent);
+		box-shadow: 0 0 0 2px var(--nav-bg);
+	}
+
 	/* The current tab is a filled pill: light on graphite, dark on light (design H). */
 	a[aria-current='page'] {
 		border-radius: 16px;
@@ -111,6 +137,12 @@
 
 	/* Forced colours drop background colours: mark the current tab with the system highlight. */
 	@media (forced-colors: active) {
+		.dot {
+			forced-color-adjust: none;
+			background: currentColor;
+			box-shadow: none;
+		}
+
 		a[aria-current='page'],
 		.moving a[data-pending='true'] {
 			forced-color-adjust: none;

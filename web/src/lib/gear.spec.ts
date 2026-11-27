@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
 	daysUntil,
+	dueAssumption,
 	dueBasis,
 	dueSoon,
 	dueState,
 	dueText,
 	dueWhat,
+	intervalChoice,
 	itemState,
 	parseCanopySize,
 	parseInterval,
 	parseJumpLimit,
+	readInterval,
+	repackUnknown,
 	shortDay,
 	type DueIn
 } from './gear.ts';
@@ -75,6 +79,7 @@ describe('due dates', () => {
 		expect(dueBasis(due())).toContain(
 			"180 days (USPA / FAA 14 CFR 105.43; your country's rule may differ)"
 		);
+		expect(dueBasis(due())).toContain('You have not chosen an interval');
 		expect(dueBasis(due({ interval_days: 120, interval_source: null }))).toBe(
 			'Your interval of 120 days after your last recorded repack.'
 		);
@@ -89,9 +94,54 @@ describe('due dates', () => {
 		expect(dueSoon(items, TODAY).map((i) => i.due_on)).toEqual(['2026-11-01', '2026-12-12']);
 	});
 
+	it('never assumes the interval silently', () => {
+		expect(dueAssumption(due())).toBe('Interval not chosen: 180 days assumed.');
+		expect(dueAssumption(due({ interval_days: 120, interval_source: null }))).toBeNull();
+		expect(dueAssumption(due({ basis: 'entered', interval_days: null, interval_source: null }))).toBeNull();
+	});
+
+	it('says a reserve repack date is unknown without a recorded repack', () => {
+		const unknown = due({
+			kind: 'reserve_repack_unknown',
+			due_on: null,
+			basis: 'unknown',
+			interval_days: null,
+			interval_source: null,
+			status: 'unknown'
+		});
+		expect(dueText(unknown, TODAY)).toBe('Reserve repack date unknown');
+		expect(itemState(unknown, TODAY)).toBe('unknown');
+		expect(dueBasis(unknown)).toBe(
+			'No repack is recorded for this reserve. Add its latest repack, from the data card, to get a due date.'
+		);
+		// Kept with what is due soon: it may already be overdue.
+		expect(dueSoon([unknown, due({ due_on: '2027-06-01' })], TODAY)).toEqual([unknown]);
+		expect(repackUnknown([unknown, due()])).toEqual(new Set(['c1']));
+	});
+
 	it('omits the year only in the current year', () => {
 		expect(shortDay('2026-03-03', TODAY)).toBe('3 March');
 		expect(shortDay('2025-03-03', TODAY)).toBe('3 March 2025');
+	});
+});
+
+describe('readInterval', () => {
+	it('stores the choice made, never a silent default', () => {
+		expect(readInterval('uspa', '')).toBe(180);
+		expect(readInterval('unset', '90')).toBeNull();
+		expect(readInterval('own', ' 120 ')).toBe(120);
+		// "My own" without a number is not a choice.
+		expect(readInterval('own', '')).toBe('invalid');
+		expect(readInterval('own', '0')).toBe('invalid');
+		// Another type than a reserve sends no choice and no days.
+		expect(readInterval('', '')).toBeNull();
+		expect(readInterval('', '200')).toBe(200);
+	});
+
+	it('shows the stored interval as the choice it was', () => {
+		expect(intervalChoice(null)).toBe('unset');
+		expect(intervalChoice(180)).toBe('uspa');
+		expect(intervalChoice(120)).toBe('own');
 	});
 });
 

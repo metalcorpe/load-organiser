@@ -17,6 +17,16 @@ const items: GearDueOut[] = [
 		status: 'overdue'
 	},
 	{
+		component: { id: '00000000-0000-4000-8000-000000000014', kind: 'reserve', label: 'Spare reserve' },
+		kind: 'reserve_repack_unknown',
+		service_kind: 'repack',
+		due_on: null,
+		basis: 'unknown',
+		interval_days: null,
+		interval_source: null,
+		status: 'unknown'
+	},
+	{
 		component: reserve,
 		kind: 'reserve_repack',
 		service_kind: 'repack',
@@ -57,7 +67,7 @@ const meta = {
 	title: 'Records/Due list',
 	component: DueList,
 	tags: ['autodocs'],
-	args: { items: items.slice(0, 3), today: '2026-11-12', label: 'Due soon' },
+	args: { items: items.slice(0, 4), today: '2026-11-12', label: 'Due soon' },
 	parameters: {
 		docs: {
 			description: {

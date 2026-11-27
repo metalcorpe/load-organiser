@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { ComponentDetailOut, GearDueOut, RigOut, ServiceOut } from '#lib/contracts/index.ts';
-import { CANOPY_KINDS, parseCanopySize, parseInterval, parseJumpLimit } from '#lib/gear.ts';
+import { CANOPY_KINDS, parseCanopySize, parseJumpLimit, readInterval } from '#lib/gear.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
@@ -33,7 +33,12 @@ export const load: PageServerLoad = async (event) => {
 		// One owner-scoped list for all gear; this page shows this component's dates.
 		id === 'new'
 			? Promise.resolve(null)
-			: call<GearDueOut[]>(api, 'listGearDue', { bearer: secret }, isList)
+			: call<GearDueOut[]>(
+					api,
+					'listGearDue',
+					{ bearer: secret, query: { unknown: 'true' } },
+					isList
+				)
 	]);
 	if (detail && !detail.ok) {
 		if (detail.reason === 'not_found') error(404, 'Not found');
@@ -65,8 +70,11 @@ function componentFields(data: FormData) {
 		acquisition_method: text(data, 'acquisition_method', 16),
 		acquired: text(data, 'acquired', 10),
 		notes: text(data, 'notes', 2000),
-		// Only a reserve shows the interval field; anything else sends none (the default).
-		repack_interval_days: parseInterval(field(data, 'repack_interval_days', { max: 8 })),
+		// Only a reserve shows the interval choice; anything else sends none (not chosen).
+		repack_interval_days: readInterval(
+			field(data, 'repack_interval', { max: 8 }),
+			field(data, 'repack_interval_days', { max: 8 })
+		),
 		end_of_life_on: text(data, 'end_of_life_on', 10),
 		// All three together; empty number and label clear the limit.
 		jump_limit: parseJumpLimit(field(data, 'jump_limit', { max: 12 })),

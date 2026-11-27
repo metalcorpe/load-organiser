@@ -49,11 +49,15 @@ test.describe('gear due dates', () => {
 		await signIn(page, email, '/jumps');
 		const due = page.getByRole('list', { name: 'Due soon' });
 		await expect(due).toContainText('Reserve repack due in 5 days');
+		// Never a silent default: the assumed interval is said beside the date.
+		await expect(due).toContainText('Interval not chosen: 180 days assumed.');
 		await due.getByRole('link', { name: 'PD 160 reserve' }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/gear/${reserve}`);
+		await expect(page.getByRole('heading', { name: 'Repack interval not chosen' })).toBeVisible();
 		await expect(page.getByRole('list', { name: 'Due dates' })).toContainText(
 			"180 days (USPA / FAA 14 CFR 105.43; your country's rule may differ)"
 		);
+		await expect(page.getByRole('radio', { name: /Not chosen yet/ })).toBeChecked();
 
 		// A filtered logbook shows none of the home cards.
 		await page.goto('/jumps?type=belly');
@@ -61,13 +65,51 @@ test.describe('gear due dates', () => {
 
 		// The owner's own interval replaces the default.
 		await page.goto(`/gear/${reserve}`);
-		await page.getByLabel('Repack interval in days (optional)').fill('200');
+		await page.getByRole('radio', { name: 'My own interval' }).check();
+		await page.getByLabel('Days, for your own interval').fill('200');
 		await page.getByRole('button', { name: 'Save changes' }).click();
 		await expect(page.getByText('Saved privately.')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Repack interval not chosen' })).toHaveCount(0);
 		await page.goto('/gear');
 		const all = page.getByRole('list', { name: 'Due dates' });
 		await expect(all).toContainText('Reserve repack due in 25 days');
 		await expect(all).toContainText('Your interval of 200 days after your last recorded repack.');
+		await expect(all).not.toContainText('assumed');
+	});
+
+	test('a reserve with no repack recorded says its repack date is unknown, wherever dates show', async ({
+		page
+	}) => {
+		const email = await createAccount({ label: 'unknown' });
+		const bearer = await apiSession(email);
+		const reserve = await component(bearer, 'reserve', 'Second-hand reserve');
+
+		await signIn(page, email, '/jumps');
+		await expect(page.getByRole('list', { name: 'Due soon' })).toContainText(
+			'Reserve repack date unknown'
+		);
+		await page.goto('/gear');
+		await expect(page.getByRole('list', { name: 'Due dates' })).toContainText(
+			'No repack is recorded for this reserve.'
+		);
+		await expect(page.getByRole('list', { name: 'Components' })).toContainText(
+			'Repack date unknown: no repack recorded.'
+		);
+		await page.goto(`/gear/${reserve}`);
+		await expect(page.getByRole('heading', { name: 'Repack date unknown' })).toBeVisible();
+
+		// The USPA / FAA interval chosen deliberately; the date stays unknown until a repack is added.
+		await page.getByRole('radio', { name: '180 days (USPA / FAA 14 CFR 105.43)' }).check();
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Saved privately.')).toBeVisible();
+		await expect(page.getByRole('radio', { name: '180 days (USPA / FAA 14 CFR 105.43)' })).toBeChecked();
+		await page.getByLabel('Done on').fill(day(-20));
+		await page.getByRole('button', { name: 'Add service entry' }).click();
+		await expect(page.getByText('Service entry saved.')).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Repack date unknown' })).toHaveCount(0);
+		await expect(page.getByRole('list', { name: 'Due dates' })).toContainText(
+			'Your interval of 180 days after your last recorded repack.'
+		);
 	});
 
 	test('an entered AAD date that has passed says overdue plainly; later dates stay off the logbook', async ({

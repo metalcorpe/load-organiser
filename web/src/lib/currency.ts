@@ -14,7 +14,10 @@ export const LICENCE_LABEL: Record<Licence, string> = {
 	d: 'D licence'
 };
 
-export type CurrencyIn = Pick<CurrencyOut, 'licence' | 'threshold_days' | 'current_until'>;
+export type CurrencyIn = Pick<
+	CurrencyOut,
+	'licence' | 'threshold_days' | 'last_jump_on' | 'current_until'
+>;
 
 export type CurrencyState =
 	| { kind: 'no_licence' }
@@ -54,15 +57,32 @@ export function currencyState(c: CurrencyIn, today: string): CurrencyState {
 		return {
 			kind: 'current',
 			until: c.current_until,
-			text: `Current until ${formatDay(c.current_until)} (${guidance(c.licence, c.threshold_days)}).`
+			text: `Estimated current until ${formatDay(c.current_until)} (${guidance(c.licence, c.threshold_days)}).`
 		};
 	}
 	const since = addDays(c.current_until, 1);
 	return {
 		kind: 'lapsed',
 		since,
-		text: `Not current since ${formatDay(since)}: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.`
+		text: `Not current since ${formatDay(since)}, by this estimate: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.`
 	};
+}
+
+/**
+ * What the estimate rests on, said beside it (#2.2): the counted jump, the USPA interval, which
+ * jumps count. Empty when there is no estimate to explain.
+ */
+export function currencyAssumptions(c: CurrencyIn): string[] {
+	if (!isLicence(c.licence) || c.licence === 'none' || c.threshold_days === null) return [];
+	if (!c.last_jump_on) return [];
+	const who =
+		c.licence === 'student' ? 'a student' : `${c.licence === 'a' ? 'an' : 'a'} ${LICENCE_LABEL[c.licence]}`;
+	return [
+		`Counted from your latest logged jump that counts: ${formatDay(c.last_jump_on)}.`,
+		`${c.threshold_days} days for ${who} (USPA SIM 5-2); your dropzone or country may require more.`,
+		'Every jump type counts except a tandem as the passenger. A tandem with no role recorded counts as one you made.',
+		'Prior jumps without dates do not count.'
+	];
 }
 
 export const LICENCE_MESSAGES: Record<string, string> = {

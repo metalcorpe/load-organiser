@@ -29,7 +29,14 @@ export const load: PageServerLoad = async (event) => {
 		),
 		call<RigOut[]>(api, 'listRigs', { bearer: secret }, isList),
 		// Dates coming due on current gear; not shown with the archived list.
-		archived ? null : call<GearDueOut[]>(api, 'listGearDue', { bearer: secret }, isList)
+		archived
+			? null
+			: call<GearDueOut[]>(
+					api,
+					'listGearDue',
+					{ bearer: secret, query: { unknown: 'true' } },
+					isList
+				)
 	]);
 	return {
 		emailVerified: viewer.emailVerified,

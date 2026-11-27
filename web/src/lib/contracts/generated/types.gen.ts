@@ -348,6 +348,10 @@ export type BatchItemOut = {
     jumped_on: string;
     location: LocationOut;
     /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Version
      */
     version: number;
@@ -926,7 +930,7 @@ export type ConfirmIn = {
 /**
  * CurrencyOut
  *
- * Guidance computed from your own dated entries; not a verified status.
+ * An estimate from your own dated entries; not a verified status.
  */
 export type CurrencyOut = {
     /**
@@ -937,6 +941,8 @@ export type CurrencyOut = {
     current_until: string | null;
     /**
      * Last Jump On
+     *
+     * Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).
      */
     last_jump_on: string | null;
     /**
@@ -1154,9 +1160,9 @@ export type GearDueOut = {
     /**
      * Basis
      *
-     * `entered`: your own date. `interval`: your latest repack plus `interval_days`.
+     * `entered`: your own date. `interval`: your latest repack plus `interval_days`. `unknown`: nothing recorded to count from.
      */
-    basis: 'entered' | 'interval';
+    basis: 'entered' | 'interval' | 'unknown';
     component: DueComponentOut;
     /**
      * Counted Since
@@ -1167,7 +1173,7 @@ export type GearDueOut = {
     /**
      * Due On
      *
-     * Still in time on this day; overdue after it. Null for a jump limit.
+     * Still in time on this day; overdue after it. Null for a jump limit and an unknown repack date.
      */
     due_on: string | null;
     /**
@@ -1177,7 +1183,7 @@ export type GearDueOut = {
     /**
      * Interval Source
      *
-     * Set when the default interval applies.
+     * Set when the default interval applies: you have not chosen an interval for this reserve, so 180 days is assumed.
      */
     interval_source: 'USPA / FAA 14 CFR 105.43' | null;
     /**
@@ -1200,8 +1206,10 @@ export type GearDueOut = {
     jumps_used?: number | null;
     /**
      * Kind
+     *
+     * `reserve_repack_unknown`: a reserve with no repack recorded, so when its repack is due is unknown (only with `unknown=true`).
      */
-    kind: 'reserve_repack' | 'service' | 'end_of_life' | 'jump_limit';
+    kind: 'reserve_repack' | 'reserve_repack_unknown' | 'service' | 'end_of_life' | 'jump_limit';
     /**
      * Label
      *
@@ -1211,15 +1219,15 @@ export type GearDueOut = {
     /**
      * Service Kind
      *
-     * The service entry it comes from (for a jump limit: the one that restarts the count); null for an end of life.
+     * The service entry it comes from (for a jump limit: the one that restarts the count; for an unknown repack: `repack`); null for an end of life.
      */
     service_kind: 'repack' | 'inspection' | 'maintenance' | 'aad_service' | 'other' | null;
     /**
      * Status
      *
-     * `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
+     * `unknown`: an unknown repack date. `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
      */
-    status: 'overdue' | 'soon' | 'later';
+    status: 'overdue' | 'soon' | 'later' | 'unknown';
 };
 
 /**
@@ -1592,6 +1600,12 @@ export type JumpIn = {
      */
     place_id?: string | null;
     /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      *
      * IANA time zone of `exit_time`, e.g. Europe/Madrid.
@@ -1727,6 +1741,12 @@ export type JumpOut = {
      */
     source: 'manual' | 'restored' | 'imported';
     /**
+     * Tandem Role
+     *
+     * Only on a tandem; null when not recorded.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      */
     time_zone: string | null;
@@ -1791,6 +1811,10 @@ export type JumpSummaryOut = {
      */
     jumped_on: string;
     location: LocationOut;
+    /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     wing_loading: WingLoadingOut;
 };
 
@@ -1874,6 +1898,12 @@ export type JumpUpdateIn = {
      * Place Id
      */
     place_id?: string | null;
+    /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     /**
      * Time Zone
      *
@@ -7903,7 +7933,14 @@ export type ListGearDueData = {
         authorization?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Unknown
+         *
+         * Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.
+         */
+        unknown?: boolean;
+    };
     url: '/api/skydiver/v1/gear/due';
 };
 

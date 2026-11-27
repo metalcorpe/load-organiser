@@ -224,24 +224,37 @@ class GearDueOut(BaseModel):
     airworthiness status: your rigger and the manufacturer decide that."""
 
     component: DueComponentOut
-    kind: Literal["reserve_repack", "service", "end_of_life", "jump_limit"]
+    kind: Literal[
+        "reserve_repack",
+        "reserve_repack_unknown",
+        "service",
+        "end_of_life",
+        "jump_limit",
+    ] = Field(
+        description="`reserve_repack_unknown`: a reserve with no repack recorded, so"
+        " when its repack is due is unknown (only with `unknown=true`)."
+    )
     service_kind: ServiceKindName | None = Field(
         description="The service entry it comes from (for a jump limit: the one that"
-        " restarts the count); null for an end of life."
+        " restarts the count; for an unknown repack: `repack`); null for an end of"
+        " life."
     )
     due_on: date | None = Field(
-        description="Still in time on this day; overdue after it. Null for a jump limit."
+        description="Still in time on this day; overdue after it. Null for a jump"
+        " limit and an unknown repack date."
     )
-    basis: Literal["entered", "interval"] = Field(
+    basis: Literal["entered", "interval", "unknown"] = Field(
         description="`entered`: your own date. `interval`: your latest repack plus"
-        " `interval_days`."
+        " `interval_days`. `unknown`: nothing recorded to count from."
     )
     interval_days: int | None
     interval_source: Literal["USPA / FAA 14 CFR 105.43"] | None = Field(
-        description="Set when the default interval applies."
+        description="Set when the default interval applies: you have not chosen an"
+        " interval for this reserve, so 180 days is assumed."
     )
-    status: Literal["overdue", "soon", "later"] = Field(
-        description="`soon`: due within 30 days, or for a jump limit within 10% of it"
+    status: Literal["overdue", "soon", "later", "unknown"] = Field(
+        description="`unknown`: an unknown repack date."
+        " `soon`: due within 30 days, or for a jump limit within 10% of it"
         " or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest"
         " calendar date anywhere; compare `due_on` with your own day for the exact"
         " count."
@@ -352,6 +365,17 @@ def _detail(d: ComponentDetail) -> ComponentDetailOut:
 
 def _due(item: DueItem) -> GearDueOut:
     c, due, jumps = item.component, item.due, item.jumps
+    if item.repack_unknown:
+        return GearDueOut(
+            component=DueComponentOut(id=c.id, kind=c.kind.value, label=c.label),
+            kind="reserve_repack_unknown",
+            service_kind="repack",
+            due_on=None,
+            basis="unknown",
+            interval_days=None,
+            interval_source=None,
+            status=item.status.value,
+        )
     if due is None:
         assert jumps is not None
         return GearDueOut(
@@ -444,9 +468,19 @@ def create_router(
         response_model=list[GearDueOut],
         dependencies=deps,
     )
-    def list_gear_due(actor: Reader) -> list[GearDueOut]:
+    def list_gear_due(
+        actor: Reader,
+        unknown: Annotated[
+            bool,
+            Query(
+                description="Also list each current reserve with no repack recorded"
+                " (`reserve_repack_unknown`, status `unknown`). Opt-in: a client"
+                " that does not know the kind leaves it out."
+            ),
+        ] = False,
+    ) -> list[GearDueOut]:
         """Dates coming due on your current gear, soonest first (overdue included)."""
-        return [_due(item) for item in service().due(actor)]
+        return [_due(item) for item in service().due(actor, unknown=unknown)]
 
     @router.post(
         "/gear/components",
