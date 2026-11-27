@@ -110,8 +110,11 @@
 							<input type="hidden" name="id" value={rig.id} />
 							<input type="hidden" name="version" value={rig.version} />
 							<input type="hidden" name="usual" value={rig.usual ? 'false' : 'true'} />
-							<button class="button secondary small" type="submit"
-								>{rig.usual ? 'Not my usual rig' : 'Mark as usual'}<span class="visually-hidden">: {rig.label}</span></button
+							<button
+								class="button secondary small"
+								type="submit"
+								aria-label="{rig.usual ? 'Not my usual rig' : 'Mark as usual'}: {rig.label}"
+								>{rig.usual ? 'Not my usual rig' : 'Mark as usual'}</button
 							>
 						</form>
 					{/if}

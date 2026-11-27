@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import JumpForm from '#lib/components/JumpForm.svelte';
 	import LocationPicker from '#lib/components/LocationPicker.svelte';
@@ -47,10 +46,14 @@
 	const freshKey = $derived(saveForm && 'error' in saveForm && saveForm.error === 'client_key_reused');
 
 	// The picker: a jump kept on this device and not sent yet can be continued from here.
+	// An effect, not onMount: "Change place" comes back here without a new page.
 	let kept = $state<JumpDraft | null>(null);
-	onMount(() => {
+	$effect(() => {
 		const storage = deviceStorage();
-		if (!data.chosen && storage) kept = unsavedDraft(storage, data.draftOwner, savedKey(document.cookie));
+		kept =
+			!data.chosen && storage
+				? unsavedDraft(storage, data.draftOwner, savedKey(document.cookie))
+				: null;
 	});
 	function discardKept() {
 		const storage = deviceStorage();

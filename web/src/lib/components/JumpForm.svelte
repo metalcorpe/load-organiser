@@ -133,6 +133,7 @@
 	/** Put a kept draft back into the form; the place stays the one this form is for. */
 	function restore(kept: JumpDraft) {
 		if (!formElement) return;
+		restoring = true;
 		const byName = new Map<string, string[]>();
 		for (const [name, value] of kept.fields) byName.set(name, [...(byName.get(name) ?? []), value]);
 		for (const field of Array.from(formElement.elements)) {
@@ -154,6 +155,7 @@
 			// Bound fields (the notes) follow their value from this event.
 			field.dispatchEvent(new Event('input', { bubbles: true }));
 		}
+		restoring = false;
 		follow();
 	}
 
@@ -170,10 +172,11 @@
 		return new Intl.DateTimeFormat(undefined, sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 	};
 
-	/** Typing keeps the draft; the form's own updates (a restore) do not count as typing. */
-	function edited(event: Event) {
+	/** Any change keeps the draft, except the form's own (a restore). */
+	let restoring = false;
+	function edited() {
 		follow();
-		if (event.isTrusted) keep();
+		if (!restoring) keep();
 	}
 
 	const v = (name: string) => values[name] ?? '';
