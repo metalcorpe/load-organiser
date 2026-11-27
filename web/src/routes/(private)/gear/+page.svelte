@@ -97,7 +97,7 @@
 			{#each data.rigs.items as rig (rig.id)}
 				<li>
 					<span class="title"
-						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="usual"> · Usual rig</span>{/if}</span
+						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="usual">{' · Usual rig'}</span>{/if}</span
 					>
 					<span class="meta">
 						{rig.components.length

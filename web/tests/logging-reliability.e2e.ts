@@ -75,7 +75,8 @@ test.describe('a jump entry kept on the device', () => {
 	});
 
 	test('a resend after a lost answer returns the jump already saved, not a second one', async ({
-		page
+		page,
+		context
 	}) => {
 		const email = await createAccount({ label: 'draft-resend' });
 		const secret = await apiSession(email);
@@ -94,6 +95,8 @@ test.describe('a jump entry kept on the device', () => {
 		await page.getByRole('button', { name: 'Save private jump' }).first().click().catch(() => {});
 		await expect.poll(() => jumpCount(secret)).toBe(1);
 		await page.unroute('**/jumps/new?**');
+		// route.fetch shares the browser's cookie jar; a lost answer brings no cookie either.
+		await context.clearCookies({ name: 'organiser_jump_saved' });
 
 		await page.goto(`/jumps/new?place=${strip}`);
 		await guardReady(page);
