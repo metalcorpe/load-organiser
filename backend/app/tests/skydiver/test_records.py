@@ -728,7 +728,9 @@ def test_a_tandem_role_is_exported_and_restored(api: Api) -> None:
         _jump(place_id=place["id"], jump_type="tandem", tandem_role="passenger"),
         _jump(place_id=place["id"], jumped_on="2026-10-02", jump_type="tandem"),
     ]
-    done = api.restore(target, json.dumps(_archive(places=[place], jumps=jumps)).encode())
+    done = api.restore(
+        target, json.dumps(_archive(places=[place], jumps=jumps)).encode()
+    )
     assert done.status_code == 200, done.text
     restored = json.loads(api.export(target))["records"]["jumps"]
     # An earlier file has no role: restored as not recorded.
