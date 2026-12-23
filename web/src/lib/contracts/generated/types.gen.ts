@@ -4538,6 +4538,12 @@ export type RigOut = {
      */
     label: string;
     /**
+     * Usual
+     *
+     * The rig you usually jump: its current components start a new jump.
+     */
+    usual: boolean;
+    /**
      * Version
      */
     version: number;
@@ -4599,6 +4605,12 @@ export type RigUpdateIn = {
      * Label
      */
     label?: string | null;
+    /**
+     * Usual
+     *
+     * True marks this rig as the usual one (unmarking any other); false unmarks it. An archived rig cannot be marked (422 rig_archived).
+     */
+    usual?: boolean | null;
     /**
      * Version
      */

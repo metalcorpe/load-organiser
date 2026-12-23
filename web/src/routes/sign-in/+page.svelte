@@ -1,8 +1,15 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
+	import { clearAllDrafts, deviceStorage } from '#lib/jump-draft.ts';
+	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	// Signed out (or the account is gone): no unsent jump stays on this device.
+	onMount(() => {
+		const storage = deviceStorage();
+		if (storage && data.notice && /^(signed-out|account-deleted)/.test(data.notice)) clearAllDrafts(storage);
+	});
 </script>
 
 <svelte:head>

@@ -9200,6 +9200,11 @@
             "title": "Label",
             "type": "string"
           },
+          "usual": {
+            "description": "The rig you usually jump: its current components start a new jump.",
+            "title": "Usual",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -9209,6 +9214,7 @@
           "id",
           "label",
           "archived",
+          "usual",
           "version",
           "components"
         ],
@@ -9318,6 +9324,18 @@
               }
             ],
             "title": "Label"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True marks this rig as the usual one (unmarking any other); false unmarks it. An archived rig cannot be marked (422 rig_archived).",
+            "title": "Usual"
           },
           "version": {
             "anyOf": [

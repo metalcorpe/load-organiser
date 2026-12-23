@@ -15,6 +15,8 @@ import {
 	readInterval,
 	repackUnknown,
 	shortDay,
+	equipmentFilled,
+	usualRigOf,
 	type DueIn
 } from './gear.ts';
 
@@ -216,5 +218,35 @@ describe('parseCanopySize', () => {
 		expect(parseCanopySize('19')).toBe('invalid');
 		expect(parseCanopySize('401')).toBe('invalid');
 		expect(parseCanopySize('170.5')).toBe('invalid');
+	});
+});
+
+describe('usual rig', () => {
+	const rig = (over: Partial<{ label: string; usual: boolean; archived: boolean; ids: string[] }> = {}) => ({
+		label: over.label ?? 'Main rig',
+		usual: over.usual ?? true,
+		archived: over.archived ?? false,
+		components: (over.ids ?? ['a', 'b']).map((id) => ({ id }))
+	});
+
+	it('is the rig marked usual, with only the components the form offers', () => {
+		const rigs = [rig({ label: 'Spare', usual: false, ids: ['c'] }), rig({ ids: ['a', 'b', 'gone'] })];
+		expect(usualRigOf(rigs, ['a', 'b', 'c'])).toEqual({ label: 'Main rig', ids: ['a', 'b'] });
+	});
+
+	it('is none when no rig is marked, the mark is on an archived rig, or the rig is empty', () => {
+		expect(usualRigOf([rig({ usual: false })], ['a', 'b'])).toBeNull();
+		expect(usualRigOf([rig({ archived: true })], ['a', 'b'])).toBeNull();
+		expect(usualRigOf([rig({ ids: [] })], ['a', 'b'])).toBeNull();
+		expect(usualRigOf([rig()], [])).toBeNull();
+	});
+
+	it('names the usual rig in the folded summary only while exactly its gear is ticked', () => {
+		const usual = { label: 'Main rig', ids: ['a', 'b'] };
+		expect(equipmentFilled(['b', 'a'], usual)).toBe('usual rig (Main rig)');
+		expect(equipmentFilled(['a'], usual)).toBe('1 item of gear');
+		expect(equipmentFilled(['a', 'b', 'c'], usual)).toBe('3 items of gear');
+		expect(equipmentFilled(['a', 'b'], null)).toBe('2 items of gear');
+		expect(equipmentFilled([], usual)).toBeNull();
 	});
 });

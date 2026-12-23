@@ -139,6 +139,11 @@ class RigIn(BaseModel):
 class RigUpdateIn(BaseModel):
     label: Short | None = None
     archived: bool | None = None
+    usual: bool | None = Field(
+        default=None,
+        description="True marks this rig as the usual one (unmarking any other); "
+        "false unmarks it. An archived rig cannot be marked (422 rig_archived).",
+    )
     version: Version | None = None
 
 
@@ -287,6 +292,9 @@ class RigOut(BaseModel):
     id: uuid.UUID
     label: str
     archived: bool
+    usual: bool = Field(
+        description="The rig you usually jump: its current components start a new jump."
+    )
     version: int
     components: list[RigMemberOut]
 
@@ -410,6 +418,7 @@ def _rig(rig: Rig, members: list[tuple[Component, Membership]]) -> RigOut:
         id=rig.id,
         label=rig.label,
         archived=rig.archived_at is not None,
+        usual=rig.usual,
         version=rig.version,
         components=[
             RigMemberOut(id=c.id, kind=c.kind.value, label=c.label, from_on=m.from_on)
@@ -671,6 +680,7 @@ def create_router(
                 label=body.label,
                 archived=body.archived,
                 expected_version=body.version,
+                usual=body.usual,
             )
             summary = next(
                 (s for s in service().list_rigs(actor) if s.rig.id == rig.id), None

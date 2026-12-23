@@ -12,6 +12,12 @@
 		form && form.form === name && 'error' in form && (!id || ('id' in form && form.id === id))
 			? listingMessage(form.error)
 			: undefined;
+	// What a refused form sent, so it is shown again as typed (for the plan `id` it was about).
+	const sent = (name: string, id?: string): Record<string, string> | null =>
+		form && form.form === name && 'values' in form && form.values && (!id || ('id' in form && form.id === id))
+			? form.values
+			: null;
+	const draft = $derived(sent('create'));
 	const created = $derived(page.url.searchParams.get('created') === '1');
 	// Where the new plan was started from: an event or a dropzone page on this site.
 	const back = $derived.by(() => {
@@ -66,18 +72,18 @@
 				name="title"
 				required
 				maxlength="120"
-				defaultValue={data.start?.title ?? ''}
+				defaultValue={draft?.title ?? data.start?.title ?? ''}
 				autocomplete="off"
 			/>
 		</div>
 		<div class="dates">
 			<div class="field">
 				<label for="new-start">First day</label>
-				<input id="new-start" name="starts_on" type="date" required defaultValue={data.start?.startsOn ?? ''} />
+				<input id="new-start" name="starts_on" type="date" required defaultValue={draft?.starts_on ?? data.start?.startsOn ?? ''} />
 			</div>
 			<div class="field">
 				<label for="new-end">Last day</label>
-				<input id="new-end" name="ends_on" type="date" required defaultValue={data.start?.endsOn ?? ''} />
+				<input id="new-end" name="ends_on" type="date" required defaultValue={draft?.ends_on ?? data.start?.endsOn ?? ''} />
 			</div>
 		</div>
 		{#if !data.start && data.places.length > 0}
@@ -86,14 +92,14 @@
 				<select id="new-place" name="place_id">
 					<option value="">None</option>
 					{#each data.places as place (place.id)}
-						<option value={place.id}>{place.name}</option>
+						<option value={place.id} selected={draft?.place_id === place.id}>{place.name}</option>
 					{/each}
 				</select>
 			</div>
 		{/if}
 		<div class="field">
 			<label for="new-note">Note (optional, private)</label>
-			<textarea id="new-note" name="note" maxlength="500" rows="2"></textarea>
+			<textarea id="new-note" name="note" maxlength="500" rows="2">{draft?.note ?? ''}</textarea>
 		</div>
 		<div class="form-actions"><button class="button" type="submit">Save plan</button></div>
 	</form>
@@ -125,6 +131,7 @@
 	<ul class="results rows" aria-label="Your plans">
 		{#each data.plans.items as plan (plan.id)}
 			{@const item = plan.opportunity}
+			{@const typed = sent('update', plan.id)}
 			<!-- The Logbook's "Coming up" links here. -->
 			<li id="plan-{plan.id}">
 				<span class="title">{plan.title}</span>
@@ -155,7 +162,8 @@
 						>Add to your calendar<span class="visually-hidden">: {plan.title}</span></a
 					> (.ics file)</span
 				>
-				<details>
+				<!-- Open again after a refused change, with what was typed, so it can be fixed. -->
+				<details open={Boolean(errorFor('update', plan.id))}>
 					<summary>Edit or delete</summary>
 					<form method="POST" action="?/update" class="form" novalidate>
 						{#if errorFor('update', plan.id)}
@@ -164,22 +172,22 @@
 						<input type="hidden" name="id" value={plan.id} />
 						<div class="field">
 							<label for="title-{plan.id}">Title</label>
-							<input id="title-{plan.id}" name="title" maxlength="120" defaultValue={plan.title} />
+							<input id="title-{plan.id}" name="title" maxlength="120" defaultValue={typed?.title ?? plan.title} />
 						</div>
 						<div class="dates">
 							<div class="field">
 								<label for="start-{plan.id}">First day</label>
-								<input id="start-{plan.id}" name="starts_on" type="date" defaultValue={plan.starts_on} />
+								<input id="start-{plan.id}" name="starts_on" type="date" defaultValue={typed?.starts_on ?? plan.starts_on} />
 							</div>
 							<div class="field">
 								<label for="end-{plan.id}">Last day</label>
-								<input id="end-{plan.id}" name="ends_on" type="date" defaultValue={plan.ends_on} />
+								<input id="end-{plan.id}" name="ends_on" type="date" defaultValue={typed?.ends_on ?? plan.ends_on} />
 							</div>
 						</div>
 						<div class="field">
 							<label for="note-{plan.id}">Note</label>
 							<textarea id="note-{plan.id}" name="note" maxlength="500" rows="2"
-								>{plan.note ?? ''}</textarea
+								>{typed?.note ?? plan.note ?? ''}</textarea
 							>
 						</div>
 						<div class="form-actions">
