@@ -1,20 +1,17 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // #160 what leaves the server: raw HTML and SvelteKit data payloads of public
 // pages, and cross-site writes to JSON routes, on the production-cookie preview.
 const ORIGIN = SECURE_ORIGIN;
-const COOKIE = '__Host-organiser_session';
+const COOKIE = '__Host-lo_auth';
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string) {
-	await page.goto('/sign-in?returnTo=%2Fjumps');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, '/jumps');
 	await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 }
 
@@ -40,7 +37,7 @@ test.describe('payload boundaries', () => {
 		await page.goto('/profile/public');
 		await page.getByLabel('Handle').fill(handle);
 		await page.getByLabel('Display name').fill(`Boundary ${tag}`);
-		await page.getByLabel('Let people find my profile').check();
+		await page.getByLabel('Anyone can find me').check();
 		await page.getByRole('button', { name: 'Create profile' }).click();
 		await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
@@ -59,9 +56,10 @@ test.describe('payload boundaries', () => {
 		await page.getByRole('button', { name: 'Save private jump' }).first().click();
 		await expect(page.getByText('Saved privately.')).toBeVisible();
 		await page.getByRole('link', { name: 'Share a summary of this jump' }).click();
+		await page.getByText('Change what is shared').click();
 		await page.getByLabel(/Caption/).fill(`Shared caption ${tag}`);
 		await page.getByLabel('Public', { exact: true }).check();
-		await page.getByRole('button', { name: 'Preview' }).click();
+		await page.getByRole('button', { name: 'Update preview' }).click();
 		await page.getByRole('button', { name: 'Publish' }).click();
 		await expect(page.getByText('Published.', { exact: true })).toBeVisible();
 		const post = await page
@@ -121,7 +119,7 @@ test.describe('payload boundaries', () => {
 				cookie: `${COOKIE}=${secret}`,
 				'content-type': 'application/x-www-form-urlencoded'
 			},
-			data: `password=${encodeURIComponent(PASSWORD)}`,
+			data: '',
 			maxRedirects: 0
 		});
 		expect(response.status()).toBe(403);

@@ -49,6 +49,7 @@ export type {
 	ProviderRefOut,
 	RecordsOut,
 	ReportOut,
+	ReportPageOut,
 	RestoreCheckOut,
 	RestoreOut,
 	ReviewOpportunityPageOut,

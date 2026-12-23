@@ -99,9 +99,9 @@ These are conservative **design limits, not measured capacity**. Configuration c
 | Limit | Initial implementation target |
 | --- | --- |
 | Active beta accounts | 25; registration switch/count enforced server-side, existing access preserved |
-| Detailed jumps / gear / saves / private plans | 2,000 / 50 / 200 / 100 per account, also subject to byte budget |
-| Current complete personal-export payload | 4 MiB UTF-8 compact JSON, including required references/provenance; writes reserve/check budget so an own export stays recoverable |
-| Normal mutation / restore body | 64 KiB / 8 MiB uncompressed, bounded while streaming; no compressed or arbitrary binary import |
+| Detailed jumps / gear / saves / private plans | 20,000 / 50 / 200 / 100 per account, also subject to byte budget (jumps raised from 2,000 on 2026-11-26) |
+| Current complete personal-export payload | 32 MiB UTF-8 compact JSON (a 20,000-jump logbook with short notes measured about 15 MiB), including required references/provenance; writes reserve/check budget so an own export stays recoverable |
+| Normal mutation / restore body | 64 KiB / 40 MiB uncompressed, bounded while streaming; no compressed or arbitrary binary import |
 | Page size | 20 by default, maximum 50; stable cursor order |
 | Export / restore attempts | 1 per account per 5 minutes / 3 per account per day, with support/recovery exceptions handled explicitly |
 | Login failures | Initial per-IP-and-identifier and per-IP rolling limits; 10/15 minutes per pair and 50/15 minutes per IP, no permanent account lock |

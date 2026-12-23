@@ -559,6 +559,21 @@
           "location": {
             "$ref": "#/components/schemas/LocationOut"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -1812,8 +1827,41 @@
         "title": "ComponentUseOut",
         "type": "object"
       },
+      "ConfirmIn": {
+        "description": "A fresh confirmation: `code` (emailed) for provider sign-ins, `password` for\nthe legacy sessions until passwords go.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          }
+        },
+        "title": "ConfirmIn",
+        "type": "object"
+      },
       "CurrencyOut": {
-        "description": "Guidance computed from your own dated entries; not a verified status.",
+        "description": "An estimate from your own dated entries; not a verified status.",
         "properties": {
           "current_until": {
             "anyOf": [
@@ -1838,6 +1886,7 @@
                 "type": "null"
               }
             ],
+            "description": "Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).",
             "title": "Last Jump On"
           },
           "licence": {
@@ -2192,10 +2241,11 @@
         "description": "A date coming due on your own gear, from your own records. Not an\nairworthiness status: your rigger and the manufacturer decide that.",
         "properties": {
           "basis": {
-            "description": "`entered`: your own date. `interval`: your latest repack plus `interval_days`.",
+            "description": "`entered`: your own date. `interval`: your latest repack plus `interval_days`. `unknown`: nothing recorded to count from.",
             "enum": [
               "entered",
-              "interval"
+              "interval",
+              "unknown"
             ],
             "title": "Basis",
             "type": "string"
@@ -2226,7 +2276,7 @@
                 "type": "null"
               }
             ],
-            "description": "Still in time on this day; overdue after it. Null for a jump limit.",
+            "description": "Still in time on this day; overdue after it. Null for a jump limit and an unknown repack date.",
             "title": "Due On"
           },
           "interval_days": {
@@ -2250,7 +2300,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set when the default interval applies.",
+            "description": "Set when the default interval applies: you have not chosen an interval for this reserve, so 180 days is assumed.",
             "title": "Interval Source"
           },
           "jump_limit": {
@@ -2290,8 +2340,10 @@
             "title": "Jumps Used"
           },
           "kind": {
+            "description": "`reserve_repack_unknown`: a reserve with no repack recorded, so when its repack is due is unknown (only with `unknown=true`).",
             "enum": [
               "reserve_repack",
+              "reserve_repack_unknown",
               "service",
               "end_of_life",
               "jump_limit"
@@ -2327,15 +2379,16 @@
                 "type": "null"
               }
             ],
-            "description": "The service entry it comes from (for a jump limit: the one that restarts the count); null for an end of life.",
+            "description": "The service entry it comes from (for a jump limit: the one that restarts the count; for an unknown repack: `repack`); null for an end of life.",
             "title": "Service Kind"
           },
           "status": {
-            "description": "`soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.",
+            "description": "`unknown`: an unknown repack date. `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.",
             "enum": [
               "overdue",
               "soon",
-              "later"
+              "later",
+              "unknown"
             ],
             "title": "Status",
             "type": "string"
@@ -2609,6 +2662,16 @@
             "title": "Headings",
             "type": "array"
           },
+          "import_max": {
+            "description": "The most jumps one import adds.",
+            "title": "Import Max",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "The most jumps a logbook holds.",
+            "title": "Limit",
+            "type": "integer"
+          },
           "new_places": {
             "items": {
               "type": "string"
@@ -2629,8 +2692,13 @@
             "type": "integer"
           },
           "room": {
-            "description": "Jumps that still fit under the 2,000 limit.",
+            "description": "Jumps that still fit under `limit`.",
             "title": "Room",
+            "type": "integer"
+          },
+          "rows_not_chosen": {
+            "description": "Rows dated outside the chosen range.",
+            "title": "Rows Not Chosen",
             "type": "integer"
           },
           "rows_ok": {
@@ -2648,6 +2716,14 @@
             },
             "title": "Sample",
             "type": "array"
+          },
+          "years": {
+            "description": "Readable rows dated in each year of the whole file, oldest first, whatever range is chosen.",
+            "items": {
+              "$ref": "#/components/schemas/YearOut"
+            },
+            "title": "Years",
+            "type": "array"
           }
         },
         "required": [
@@ -2662,6 +2738,10 @@
           "problems_total",
           "sample",
           "room",
+          "limit",
+          "import_max",
+          "years",
+          "rows_not_chosen",
           "already_imported_at"
         ],
         "title": "ImportCheckOut",
@@ -3016,6 +3096,22 @@
             "description": "One of your private places.",
             "title": "Place Id"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3295,6 +3391,22 @@
             "title": "Source",
             "type": "string"
           },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on a tandem; null when not recorded.",
+            "title": "Tandem Role"
+          },
           "time_zone": {
             "anyOf": [
               {
@@ -3446,6 +3558,21 @@
           },
           "location": {
             "$ref": "#/components/schemas/LocationOut"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tandem Role"
           },
           "wing_loading": {
             "$ref": "#/components/schemas/WingLoadingOut"
@@ -3696,6 +3823,22 @@
               }
             ],
             "title": "Place Id"
+          },
+          "tandem_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "instructor",
+                  "passenger"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.",
+            "title": "Tandem Role"
           },
           "time_zone": {
             "anyOf": [
@@ -5626,6 +5769,7 @@
             "type": "array"
           },
           "discoverable": {
+            "description": "Public: the same as visibility public.",
             "title": "Discoverable",
             "type": "boolean"
           },
@@ -5652,6 +5796,18 @@
               }
             ]
           },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The code of your invite link, /people/{handle}?invite={code}. It opens your profile only at the link level (and the public level).",
+            "title": "Invite Code"
+          },
           "moderation_reason": {
             "anyOf": [
               {
@@ -5674,6 +5830,15 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "link",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
@@ -5682,7 +5847,9 @@
           "bio",
           "disciplines",
           "home_venue",
+          "visibility",
           "discoverable",
+          "invite_code",
           "hidden",
           "publishing_restricted",
           "moderation_reason",
@@ -5827,21 +5994,6 @@
           "new_password"
         ],
         "title": "PasswordChangeIn",
-        "type": "object"
-      },
-      "PasswordConfirmIn": {
-        "properties": {
-          "password": {
-            "maxLength": 1024,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string"
-          }
-        },
-        "required": [
-          "password"
-        ],
-        "title": "PasswordConfirmIn",
         "type": "object"
       },
       "PersonOut": {
@@ -6757,9 +6909,16 @@
             "type": "array"
           },
           "discoverable": {
-            "default": false,
-            "title": "Discoverable",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older switch, used only without `visibility`: true is public, false is private.",
+            "title": "Discoverable"
           },
           "display_name": {
             "maxLength": 200,
@@ -6803,6 +6962,23 @@
             ],
             "description": "Omit to create; the current version to edit.",
             "title": "Version"
+          },
+          "visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "private",
+                  "link",
+                  "public"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "private: approved followers only; link: also signed-in people with your invite link; public: in search and on the public web. Omitted: link for a new profile, unchanged for an edit.",
+            "title": "Visibility"
           }
         },
         "required": [
@@ -7601,6 +7777,42 @@
           "target_publishing_restricted"
         ],
         "title": "ReportOut",
+        "type": "object"
+      },
+      "ReportPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as `cursor` for the next page; null on the last.",
+            "title": "Next Cursor"
+          },
+          "open_count": {
+            "description": "Every open report, whatever is listed.",
+            "title": "Open Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "open_count"
+        ],
+        "title": "ReportPageOut",
         "type": "object"
       },
       "ReportReceivedOut": {
@@ -8988,6 +9200,11 @@
             "title": "Label",
             "type": "string"
           },
+          "usual": {
+            "description": "The rig you usually jump: its current components start a new jump.",
+            "title": "Usual",
+            "type": "boolean"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -8997,6 +9214,7 @@
           "id",
           "label",
           "archived",
+          "usual",
           "version",
           "components"
         ],
@@ -9106,6 +9324,18 @@
               }
             ],
             "title": "Label"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True marks this rig as the usual one (unmarking any other); false unmarks it. An archived rig cannot be marked (422 rig_archived).",
+            "title": "Usual"
           },
           "version": {
             "anyOf": [
@@ -9522,8 +9752,48 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "ShareDefaultsOut": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "followers",
+              "public"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "remembered": {
+            "description": "True: the audience and parts of your latest post; false: nothing published yet.",
+            "title": "Remembered",
+            "type": "boolean"
+          },
+          "shares": {
+            "items": {
+              "enum": [
+                "type",
+                "venue",
+                "altitude",
+                "freefall"
+              ],
+              "type": "string"
+            },
+            "title": "Shares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "audience",
+          "shares",
+          "remembered"
+        ],
+        "title": "ShareDefaultsOut",
+        "type": "object"
+      },
       "SharingOut": {
         "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/ShareDefaultsOut"
+          },
           "jump": {
             "$ref": "#/components/schemas/SourceOut"
           },
@@ -9557,6 +9827,7 @@
           "jump",
           "profile",
           "post",
+          "defaults",
           "publishing_open"
         ],
         "title": "SharingOut",
@@ -10938,6 +11209,24 @@
         "title": "YearCountOut",
         "type": "object"
       },
+      "YearOut": {
+        "properties": {
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "rows"
+        ],
+        "title": "YearOut",
+        "type": "object"
+      },
       "app__skydiver__directory__api__Problem": {
         "properties": {
           "detail": {
@@ -11118,7 +11407,7 @@
   "paths": {
     "/api/skydiver/v1/auth/account/deletion": {
       "post": {
-        "description": "Delete the caller's account and owned records now; needs the password.",
+        "description": "Delete the caller's account and owned records now; needs a fresh\nconfirmation (emailed code, or the password for legacy sessions).",
         "operationId": "deleteAccount",
         "parameters": [
           {
@@ -11142,7 +11431,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordConfirmIn"
+                "$ref": "#/components/schemas/ConfirmIn"
               }
             }
           },
@@ -11214,6 +11503,106 @@
           }
         },
         "summary": "Delete Account",
+        "tags": [
+          "skydiver-identity"
+        ]
+      }
+    },
+    "/api/skydiver/v1/auth/confirmation-code": {
+      "post": {
+        "description": "Email a fresh code to the caller's own linked address (provider sign-ins).\n\nThe same answer whether or not the address is over its hourly limit.",
+        "operationId": "sendConfirmationCode",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Send Confirmation Code",
         "tags": [
           "skydiver-identity"
         ]
@@ -11679,6 +12068,106 @@
         ]
       }
     },
+    "/api/skydiver/v1/auth/provider-session": {
+      "post": {
+        "description": "After sign-in through the provider: the viewer for its access token.\n\nLinks the provider identity to the account with its verified email, or\ncreates an account while registration is open (design section 4).",
+        "operationId": "linkProviderSession",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__identity__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Link Provider Session",
+        "tags": [
+          "skydiver-identity"
+        ]
+      }
+    },
     "/api/skydiver/v1/auth/registrations": {
       "post": {
         "operationId": "register",
@@ -12052,6 +12541,7 @@
     },
     "/api/skydiver/v1/auth/sessions/revoke-all": {
       "post": {
+        "description": "Sign out everywhere; provider sign-ins confirm with a fresh emailed code.",
         "operationId": "revokeAllSessions",
         "parameters": [
           {
@@ -12075,7 +12565,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordConfirmIn"
+                "$ref": "#/components/schemas/ConfirmIn"
               }
             }
           },
@@ -15574,6 +16064,18 @@
         "operationId": "listGearDue",
         "parameters": [
           {
+            "description": "Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.",
+            "in": "query",
+            "name": "unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.",
+              "title": "Unknown",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -17691,6 +18193,44 @@
             }
           },
           {
+            "description": "Import rows dated on or after.",
+            "in": "query",
+            "name": "from_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or after.",
+              "title": "From On"
+            }
+          },
+          {
+            "description": "Import rows dated on or before.",
+            "in": "query",
+            "name": "until_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or before.",
+              "title": "Until On"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -18068,6 +18608,44 @@
                 }
               ],
               "title": "Col Gear"
+            }
+          },
+          {
+            "description": "Import rows dated on or after.",
+            "in": "query",
+            "name": "from_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or after.",
+              "title": "From On"
+            }
+          },
+          {
+            "description": "Import rows dated on or before.",
+            "in": "query",
+            "name": "until_on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Import rows dated on or before.",
+              "title": "Until On"
             }
           },
           {
@@ -21014,6 +21592,105 @@
         ]
       }
     },
+    "/api/skydiver/v1/me/profile/invite": {
+      "post": {
+        "operationId": "renewInviteLink",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__social__api__Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Renew Invite",
+        "tags": [
+          "skydiver-social"
+        ]
+      }
+    },
     "/api/skydiver/v1/opportunities": {
       "get": {
         "description": "Upcoming public opportunities (not yet ended), soonest first.",
@@ -21581,6 +22258,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -21788,6 +22482,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -21988,6 +22699,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -22113,6 +22841,23 @@
             }
           },
           {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          },
+          {
             "in": "header",
             "name": "authorization",
             "required": false,
@@ -22218,6 +22963,23 @@
             "schema": {
               "title": "Handle",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
             }
           },
           {
@@ -23515,6 +24277,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Get Records",
@@ -23622,6 +24394,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Export Records",
@@ -23742,6 +24524,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Restore Records",
@@ -23862,6 +24654,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Check Restore",
@@ -24009,6 +24811,16 @@
               }
             },
             "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__skydiver__records__api__Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Export Spreadsheet",
@@ -24519,6 +25331,7 @@
     },
     "/api/skydiver/v1/social/reports": {
       "get": {
+        "description": "Reports about profiles and shared jumps. Open: oldest first; closed: newest first.",
         "operationId": "listSocialReports",
         "parameters": [
           {
@@ -24529,6 +25342,41 @@
               "default": "open",
               "title": "Status",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
             }
           },
           {
@@ -24553,11 +25401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ReportOut"
-                  },
-                  "title": "Response Listsocialreports",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ReportPageOut"
                 }
               }
             },

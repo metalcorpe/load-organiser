@@ -67,6 +67,19 @@ describe('jumpBody', () => {
 		});
 	});
 
+	it('sends a tandem role only with a tandem, and only a known one', () => {
+		const role = (fields: Record<string, string>) => {
+			const parsed = jumpBody(form({ ...BASE, ...fields }));
+			return 'body' in parsed ? parsed.body.tandem_role : 'refused';
+		};
+		expect(role({ jump_type: 'tandem', tandem_role: 'passenger' })).toBe('passenger');
+		expect(role({ jump_type: 'tandem', tandem_role: 'instructor' })).toBe('instructor');
+		expect(role({ jump_type: 'tandem', tandem_role: '' })).toBeNull();
+		expect(role({ jump_type: 'tandem', tandem_role: 'pilot' })).toBeNull();
+		// Hidden for another type, but sent without JavaScript: dropped.
+		expect(role({ jump_type: 'belly', tandem_role: 'passenger' })).toBeNull();
+	});
+
 	it('refuses a malformed form before sending', () => {
 		expect(jumpBody(form({ ...BASE, jumped_on: '10/10/2026' }))).toEqual({ error: 'missing' });
 		expect(jumpBody(form({ ...BASE, place_id: '' }))).toEqual({ error: 'location_required' });

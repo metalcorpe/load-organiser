@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, reviewerEmail, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -9,19 +9,13 @@ test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 const token = () => `Zr${randomBytes(5).toString('hex')}`;
 
-async function signIn(page: Page, email: string, password = PASSWORD, returnTo = '/profile') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string, returnTo = '/profile') {
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
 async function signInReviewer(page: Page, returnTo = '/review') {
-	const email = process.env.E2E_REVIEWER_EMAIL;
-	const password = process.env.E2E_REVIEWER_PASSWORD;
-	if (!email || !password) throw new Error('E2E_REVIEWER_EMAIL/PASSWORD must be set');
-	await signIn(page, email, password, returnTo);
+	await signIn(page, reviewerEmail(), returnTo);
 }
 
 /** Creates a published organizer and a published listing through the reviewer pages. */

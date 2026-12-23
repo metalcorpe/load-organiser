@@ -9,7 +9,8 @@ from typing import Any
 from sqlalchemy import (
     ColumnElement,
     Engine,
-    Subquery,
+    ScalarSelect,
+    Select,
     and_,
     delete,
     false,
@@ -33,7 +34,12 @@ from app.skydiver.history.tables import SkydiverExitWeight
 from app.skydiver.identity.tables import SkydiverPerson
 from app.skydiver.logbook import loading
 from app.skydiver.logbook.loading import WeightUnit
-from app.skydiver.logbook.policy import AltitudeDatum, AltitudeUnit, JumpType
+from app.skydiver.logbook.policy import (
+    AltitudeDatum,
+    AltitudeUnit,
+    JumpType,
+    TandemRole,
+)
 from app.skydiver.logbook.service import (
     BatchRecord,
     ComponentRef,
@@ -80,6 +86,10 @@ def _jump(row: SkydiverJump, component_ids: list[uuid.UUID]) -> Jump:
         venue_id=row.venue_id,
         place_id=row.place_id,
         jump_type=JumpType(row.jump_type),
+        # Only on a tandem, whatever an earlier release left in the column.
+        tandem_role=TandemRole(row.tandem_role)
+        if row.tandem_role and row.jump_type == JumpType.TANDEM
+        else None,
         jump_number=row.jump_number,
         exit_time=row.exit_time,
         time_zone=row.time_zone,
@@ -313,11 +323,9 @@ class SqlLogbookStore:
     def loading_inputs(
         self, actor: Actor, exclude: uuid.UUID | None = None
     ) -> list[loading.Inputs]:
-        mains = main_canopies(actor)
-        query = (
-            select(col(J.exit_weight_grams), mains.c.mains, mains.c.size)
-            .outerjoin(mains, mains.c.jump_id == col(J.id))
-            .where(col(J.owner_person_id) == actor.person_id)
+        mains, size = main_canopy_columns(actor)
+        query = select(col(J.exit_weight_grams), mains, size).where(
+            col(J.owner_person_id) == actor.person_id
         )
         if exclude is not None:
             query = query.where(col(J.id) != exclude)
@@ -508,22 +516,33 @@ def usual_exit_weight(session: Session, actor: Actor) -> ExitWeight:
     return ExitWeight(grams, WeightUnit(unit) if unit else WeightUnit.KG)
 
 
-def main_canopies(actor: Actor) -> Subquery:
-    """Per jump of the owner: how many main canopies it records, and their largest
-    size (the size, when exactly one is recorded). Jumps without one are absent."""
+def main_canopy_columns(
+    actor: Actor,
+) -> tuple[ScalarSelect[int], ScalarSelect[int | None]]:
+    """Per jump of the owner (selected from `SkydiverJump`): how many main canopies it
+    records, and their largest size (the size, when exactly one is recorded).
+
+    Correlated lookups by the jump's own id (the link table's key starts with it), so
+    the cost stays linear in the jumps whatever PostgreSQL's row estimates say. A join
+    to one aggregate over every jump was planned as a nested loop while estimates were
+    stale after a bulk import or restore: 174 s for a logbook at the cap."""
     C = SkydiverComponent
-    return (
-        select(
-            col(L.jump_id).label("jump_id"),
-            func.count().label("mains"),
-            func.max(col(C.canopy_size_sqft)).label("size"),
+
+    def per_jump(value: Any) -> Select[Any]:
+        return (
+            select(value)
+            .select_from(L)
+            .join(C, col(C.id) == col(L.component_id))
+            # Only the jump's id: an owner condition here would let the planner scan
+            # every link of the owner once per jump (139 s measured at the cap).
+            .where(col(L.jump_id) == col(J.id))
+            .where(col(C.owner_person_id) == actor.person_id)
+            .where(col(C.kind) == "main")
         )
-        .join(C, col(C.id) == col(L.component_id))
-        .where(col(L.owner_person_id) == actor.person_id)
-        .where(col(C.owner_person_id) == actor.person_id)
-        .where(col(C.kind) == "main")
-        .group_by(col(L.jump_id))
-        .subquery()
+
+    return (
+        per_jump(func.count()).scalar_subquery(),
+        per_jump(func.max(col(C.canopy_size_sqft))).scalar_subquery(),
     )
 
 

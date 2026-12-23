@@ -3,12 +3,15 @@
 Every read evaluates visibility from facts loaded in the same transaction, and a
 person who may not see a profile gets the same `not_found` as for a handle that
 does not exist. A target is resolved by handle only when the caller may see it
-or already has a follow or block with that person, so non-discoverable profiles
-cannot be probed. Writes are conditional statements (compare-and-swap): approving
-a request only succeeds while it is still pending and no block exists; blocking
-deletes both follows in its own transaction. Nothing here reads private records.
+or already has a follow or block with that person, so private and link-level
+profiles cannot be probed by handle; a link-level profile also needs the code of
+its current invite link (compared in constant time). Writes are conditional
+statements (compare-and-swap): approving a request only succeeds while it is still
+pending and no block exists; blocking deletes both follows in its own transaction.
+Nothing here reads private records.
 """
 
+import secrets
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -20,7 +23,13 @@ from app.skydiver.access.policy import Actor
 from app.skydiver.directory.policy import DirectoryRuleError as RuleError
 from app.skydiver.directory.service import DirectoryService, EditConflict, Venue
 from app.skydiver.social import policy
-from app.skydiver.social.policy import Decision, Facts, FollowState, ReportReason
+from app.skydiver.social.policy import (
+    Decision,
+    Facts,
+    FollowState,
+    ReportReason,
+    Visibility,
+)
 
 SEARCH_LIMIT = 20
 LIST_LIMIT = 500
@@ -47,13 +56,19 @@ class ProfileRow:
     bio: str | None
     disciplines: tuple[str, ...]
     home_venue_id: uuid.UUID | None
-    discoverable: bool
+    visibility: Visibility
+    invite_code: str | None  # the owner's only; never shown to anyone else
     hidden: bool
     publishing_restricted: bool
     moderation_reason: str | None
     version: int
     created_at: datetime
     updated_at: datetime
+
+    @property
+    def discoverable(self) -> bool:
+        """Public: in search, on the public web, and allowed public posts."""
+        return policy.searchable(self.visibility)
 
 
 @dataclass(frozen=True)
@@ -101,6 +116,13 @@ class Report:
     post_live: bool = False  # the reported post is still published
 
 
+@dataclass(frozen=True)
+class ReportPage:
+    items: list[Report]
+    next_cursor: uuid.UUID | None
+    open_count: int  # every open report, for the reviewer hub
+
+
 class SocialStore(Protocol):
     def profile(self, person_id: uuid.UUID) -> ProfileRow | None: ...
     def profile_by_handle(self, handle: str) -> ProfileRow | None: ...
@@ -124,6 +146,10 @@ class SocialStore(Protocol):
     def moderate_profile(
         self, person_id: uuid.UUID, values: dict[str, Any]
     ) -> None: ...
+    def set_invite_code(self, person_id: uuid.UUID, code: str, now: datetime) -> bool:
+        """Replace the invite code without touching the owner's version."""
+        ...
+
     def follow_status(self, follower: uuid.UUID, followee: uuid.UUID) -> str | None: ...
     def blocks(self, blocker: uuid.UUID, blocked: uuid.UUID) -> bool: ...
     def insert_follow(
@@ -160,7 +186,11 @@ class SocialStore(Protocol):
         """False when the same reporter already has an open report on the target."""
         ...
 
-    def reports(self, status: str, limit: int) -> list[Report]: ...
+    def reports(self, status: str, after: uuid.UUID | None, limit: int) -> list[Report]:
+        """Open: oldest first; closed: newest first. `after` is the last one seen."""
+        ...
+
+    def count_reports(self, status: str) -> int: ...
     def report(self, report_id: uuid.UUID) -> Report | None: ...
     def remove_post(self, post_id: uuid.UUID, reason: str, now: datetime) -> bool:
         """Delete a reported post and tell its owner on the jump's history."""
@@ -207,7 +237,6 @@ class SocialService:
             "display_name": policy.display_name(fields.get("display_name") or ""),
             "bio": policy.bio(fields.get("bio")),
             "disciplines": policy.disciplines(fields.get("disciplines")),
-            "discoverable": bool(fields.get("discoverable")),
             "home_venue_id": None,
         }
         if (venue_id := fields.get("home_venue_id")) is not None:
@@ -218,6 +247,14 @@ class SocialService:
         now = self._clock()
         with self._stores() as store:
             current = store.profile(actor.person_id)
+            chosen = policy.chosen_visibility(
+                fields.get("visibility"),
+                discoverable=fields.get("discoverable"),
+                current=current.visibility if current else None,
+            )
+            values.update(policy.stored(chosen))
+            if current is None or current.invite_code is None:
+                values["invite_code"] = _invite_code()
             if current is None:
                 if expected_version is not None:
                     raise EditConflict()
@@ -246,9 +283,22 @@ class SocialService:
 
     # -- viewing ---------------------------------------------------------------------
 
-    def view(self, viewer: Actor | None, handle: str) -> ProfileView:
+    def renew_invite(self, actor: Actor) -> OwnProfile:
+        """A new invite link; the old one stops opening the profile."""
         with self._stores() as store:
-            row, facts = self._visible(store, viewer, handle)
+            if not store.set_invite_code(
+                actor.person_id, _invite_code(), self._clock()
+            ):
+                raise NotFound()
+        own = self.own_profile(actor)
+        assert own is not None
+        return own
+
+    def view(
+        self, viewer: Actor | None, handle: str, invite: str | None = None
+    ) -> ProfileView:
+        with self._stores() as store:
+            row, facts = self._visible(store, viewer, handle, invite)
             if viewer is None or facts.is_owner:
                 follow = follows_you = FollowState.NONE
                 blocked = False
@@ -278,15 +328,19 @@ class SocialService:
 
     # -- follows ---------------------------------------------------------------------
 
-    def request_follow(self, actor: Actor, handle: str) -> FollowState:
+    def request_follow(
+        self, actor: Actor, handle: str, invite: str | None = None
+    ) -> FollowState:
         now = self._clock()
         with self._stores() as store:
             target = store.profile_by_handle(_key(handle))
             facts = (
-                self._facts(store, actor, target) if target else Facts(signed_in=True)
+                self._facts(store, actor, target, invite)
+                if target
+                else Facts(signed_in=True)
             )
             visible = target is not None and policy.profile_visible(
-                discoverable=target.discoverable, hidden=target.hidden, facts=facts
+                visibility=target.visibility, hidden=target.hidden, facts=facts
             )
             mine = store.profile(actor.person_id)
             refusal = policy.may_request_follow(
@@ -341,10 +395,10 @@ class SocialService:
 
     # -- blocks and reports ----------------------------------------------------------
 
-    def block(self, actor: Actor, handle: str) -> None:
+    def block(self, actor: Actor, handle: str, invite: str | None = None) -> None:
         now = self._clock()
         with self._stores() as store:
-            target = self._reachable(store, actor, handle)
+            target = self._reachable(store, actor, handle, invite)
             if target.person_id == actor.person_id:
                 raise SocialRefused("block_self")
             if store.blocks(actor.person_id, target.person_id):
@@ -361,7 +415,14 @@ class SocialService:
             ):
                 raise NotFound()
 
-    def report(self, actor: Actor, handle: str, reason: str, note: str | None) -> bool:
+    def report(
+        self,
+        actor: Actor,
+        handle: str,
+        reason: str,
+        note: str | None,
+        invite: str | None = None,
+    ) -> bool:
         """True when a new report was opened; False when one is already open."""
         try:
             kind = ReportReason(reason)
@@ -370,7 +431,7 @@ class SocialService:
         text = policy.report_note(note)
         now = self._clock()
         with self._stores() as store:
-            target = self._reachable(store, actor, handle)
+            target = self._reachable(store, actor, handle, invite)
             if target.person_id == actor.person_id:
                 raise SocialRefused("report_self")
             return store.insert_report(
@@ -393,11 +454,24 @@ class SocialService:
 
     # -- reviewer --------------------------------------------------------------------
 
-    def reports(self, status: str) -> list[Report]:
+    def reports(
+        self,
+        status: str,
+        *,
+        cursor: uuid.UUID | None = None,
+        limit: int | None = None,
+    ) -> ReportPage:
+        """Open reports oldest first (the longest waiting at the top); decided ones
+        newest first. Profiles and shared jumps share one queue."""
         if status not in ("open", "closed"):
             raise RuleError("status_invalid")
+        size = min(limit or REPORTS_PAGE, REPORTS_PAGE)
         with self._stores() as store:
-            return store.reports(status, REPORTS_PAGE)
+            rows = store.reports(status, cursor, size + 1)
+            waiting = store.count_reports("open")
+        items = rows[:size]
+        more = len(rows) > size
+        return ReportPage(items, items[-1].id if more else None, waiting)
 
     def decide(
         self, reviewer: Actor, report_id: uuid.UUID, decision: str, reason: str | None
@@ -466,10 +540,15 @@ class SocialService:
     # -- helpers ---------------------------------------------------------------------
 
     def _facts(
-        self, store: SocialStore, viewer: Actor | None, owner: ProfileRow
+        self,
+        store: SocialStore,
+        viewer: Actor | None,
+        owner: ProfileRow,
+        invite: str | None = None,
     ) -> Facts:
+        holds_link = _matches(invite, owner.invite_code)
         if viewer is None:
-            return Facts()
+            return Facts(holds_link=holds_link)
         me, them = viewer.person_id, owner.person_id
         if me == them:
             return Facts(is_owner=True, signed_in=True)
@@ -477,22 +556,33 @@ class SocialService:
             signed_in=True,
             approved_follower=store.follow_status(me, them) == "approved",
             blocked_either_way=store.blocks(me, them) or store.blocks(them, me),
+            holds_link=holds_link,
         )
 
     def _visible(
-        self, store: SocialStore, viewer: Actor | None, handle: str
+        self,
+        store: SocialStore,
+        viewer: Actor | None,
+        handle: str,
+        invite: str | None = None,
     ) -> tuple[ProfileRow, Facts]:
         row = store.profile_by_handle(_key(handle))
         if row is None:
             raise NotFound()
-        facts = self._facts(store, viewer, row)
+        facts = self._facts(store, viewer, row, invite)
         if not policy.profile_visible(
-            discoverable=row.discoverable, hidden=row.hidden, facts=facts
+            visibility=row.visibility, hidden=row.hidden, facts=facts
         ):
             raise NotFound()
         return row, facts
 
-    def _reachable(self, store: SocialStore, actor: Actor, handle: str) -> ProfileRow:
+    def _reachable(
+        self,
+        store: SocialStore,
+        actor: Actor,
+        handle: str,
+        invite: str | None = None,
+    ) -> ProfileRow:
         """Visible to the actor, or already connected by a follow or the actor's block.
 
         A person who blocked the actor is never reachable by them.
@@ -509,9 +599,9 @@ class SocialService:
             or store.follow_status(them, me) is not None
         )
         if not connected:
-            facts = self._facts(store, actor, row)
+            facts = self._facts(store, actor, row, invite)
             if not policy.profile_visible(
-                discoverable=row.discoverable, hidden=row.hidden, facts=facts
+                visibility=row.visibility, hidden=row.hidden, facts=facts
             ):
                 raise NotFound()
         return row
@@ -520,6 +610,16 @@ class SocialService:
         if venue_id is None:
             return None
         return self._directory.public_venues([venue_id]).get(venue_id)
+
+
+def _invite_code() -> str:
+    return secrets.token_urlsafe(12)  # 16 characters, 96 bits
+
+
+def _matches(invite: str | None, code: str | None) -> bool:
+    if not invite or not code:
+        return False
+    return secrets.compare_digest(invite.encode(), code.encode())
 
 
 def _key(handle: str) -> str:

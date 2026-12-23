@@ -16,7 +16,7 @@ from app.skydiver.directory import policy as directory_policy
 from app.skydiver.directory.policy import DirectoryRuleError as RuleError
 
 # Working design limits (release brief; architecture A7), not measured capacity.
-MAX_JUMPS = 2000
+MAX_JUMPS = 20_000
 NOTES_MAX = 2000
 LINKS_MAX = 5
 LINK_MAX = 2048
@@ -46,6 +46,24 @@ class JumpType(StrEnum):
     TANDEM = "tandem"
     TRAINING = "training"
     OTHER = "other"
+
+
+class TandemRole(StrEnum):
+    """On a tandem: the owner's part in it. A passenger tandem adds no currency."""
+
+    INSTRUCTOR = "instructor"
+    PASSENGER = "passenger"
+
+
+def tandem_role(value: str | None, jump_type: JumpType) -> TandemRole | None:
+    """The role on a tandem; None when not recorded, and always None on any other
+    type (a role sent with another type is dropped, not refused: the form hides it)."""
+    if value is None or jump_type is not JumpType.TANDEM:
+        return None
+    try:
+        return TandemRole(value)
+    except ValueError:
+        raise RuleError("tandem_role_invalid") from None
 
 
 class AltitudeUnit(StrEnum):

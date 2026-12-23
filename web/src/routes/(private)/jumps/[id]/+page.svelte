@@ -5,7 +5,7 @@
 	import LocationPicker from '#lib/components/LocationPicker.svelte';
 	import { countryName } from '#lib/countries.ts';
 	import { directoryMessage } from '#lib/directory-messages.ts';
-	import { JUMP_TYPE_LABEL, altitudeText, jumpMessage } from '#lib/jumps.ts';
+	import { altitudeText, jumpMessage, jumpTypeText } from '#lib/jumps.ts';
 	import {
 		formLoading,
 		formatLoading,
@@ -32,6 +32,7 @@
 	const saved = $derived<Record<string, string>>({
 		jumped_on: jump.jumped_on,
 		jump_type: jump.jump_type,
+		tandem_role: jump.tandem_role ?? '',
 		jump_number: jump.jump_number?.toString() ?? '',
 		exit_time: jump.exit_time?.slice(0, 5) ?? '',
 		time_zone: jump.time_zone ?? '',
@@ -105,7 +106,13 @@
 </svelte:head>
 
 <p><a href="/jumps">Logbook</a></p>
-{#if page.url.searchParams.get('saved')}<p role="status" class="ok">Saved privately.</p>{/if}
+{#if page.url.searchParams.get('saved')}
+	<!-- The moment to share: offered on the confirmation, private until a preview is published. -->
+	<p role="status" class="ok saved">
+		<span>Saved privately.</span>{#if !data.post}
+			<a class="share" href="{base}/share">Share</a>{/if}
+	</p>
+{/if}
 {#if data.detail.same_number.length > 0}
 	<p class="hint" role="note">
 		Another entry has jump number {jump.jump_number}:
@@ -124,7 +131,7 @@
 {#if jump.jump_number}<p class="number" aria-hidden="true">#{jump.jump_number}</p>{/if}
 <p class="lede">
 	<!-- Where a jump came from, when not typed in here: it helps when checking imported rows. -->
-	{JUMP_TYPE_LABEL[jump.jump_type]} · {current.name}{jump.source === 'restored'
+	{jumpTypeText(jump.jump_type, jump.tandem_role)} · {current.name}{jump.source === 'restored'
 		? ' · Restored from your export'
 		: jump.source === 'imported'
 			? ' · Imported'
@@ -272,6 +279,14 @@
 
 
 <style>
+	.saved .share {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-inline-start: 0.5rem;
+		font-weight: 600;
+	}
+
 	/* The jump itself: the screen's one brand card. */
 	.hero {
 		position: relative;

@@ -184,6 +184,8 @@ class HistoryStore(Protocol):
 
     def count_before(self, actor: Actor, on: date) -> int: ...
     def date_range(self, actor: Actor) -> tuple[date | None, date | None]: ...
+
+    def last_counted_on(self, actor: Actor) -> date | None: ...
     def per_day_since(self, actor: Actor, start: date) -> dict[date, int]: ...
     def by_type(self, actor: Actor) -> list[tuple[str, int]]: ...
     def by_location(
@@ -226,6 +228,7 @@ class HistoryService:
             state = store.baseline(actor)
             totals = self._totals(store, actor, state)
             first, last = store.date_range(actor)
+            counted = store.last_counted_on(actor)
             per_day = store.per_day_since(actor, start)
             by_type = store.by_type(actor)
             located = store.by_location(actor)
@@ -256,8 +259,9 @@ class HistoryService:
                 key=lambda u: (-u.jumps, u.component.label.casefold()),
             ),
             baseline_events=events,
-            # Only dated entries: a prior jump count adds no currency.
-            currency=currency.currency(licence, last),
+            # Only dated entries: a prior jump count adds no currency, and neither
+            # does a tandem as the passenger.
+            currency=currency.currency(licence, counted),
             # The reported total when it holds (prior jumps included), else the
             # entries; freefall time from entries only.
             progress=licences.progress(

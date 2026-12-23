@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Invite jump buddies to a discoverable profile. Without JavaScript the link is shown
+	// Invite jump buddies to a profile with its invite link. Without JavaScript the link is shown
 	// to copy by hand; with it, the button opens the phone's share sheet, or copies the
 	// link where there is none, and says which happened.
 	let { url, name }: { url: string; name: string } = $props();

@@ -1,10 +1,20 @@
 <script lang="ts">
 	import Disclosure from '#lib/components/Disclosure.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import TextArea from '#lib/components/TextArea.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fieldsFor } from '#lib/field-errors.ts';
-	import { KIND_LABEL } from '#lib/gear.ts';
-	import { DATUM_LABEL, JUMP_TYPE_LABEL } from '#lib/jumps.ts';
+	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/gear.ts';
+	import {
+		clearDraft,
+		deviceStorage,
+		draftFields,
+		savedKey,
+		unsavedDraft,
+		writeDraft,
+		type JumpDraft
+	} from '#lib/jump-draft.ts';
+	import { DATUM_LABEL, JUMP_TYPE_LABEL, TANDEM_ROLE_LABEL } from '#lib/jumps.ts';
 	import {
 		UNIT_LABEL,
 		formatWeight,
@@ -45,7 +55,9 @@
 		aircraftHint = null,
 		loading = null,
 		error = null,
-		openFilled = true
+		openFilled = true,
+		draft = null,
+		usualRig = null
 	}: {
 		action: string;
 		values: Record<string, string>;
@@ -70,6 +82,14 @@
 		 * proposed number, aircraft or copied details stay folded, named in each summary.
 		 */
 		openFilled?: boolean;
+		/**
+		 * Keep what is typed on this device for `owner` (jump-draft.ts), and bring it back when
+		 * the form is shown again. `restore` is false when the server re-shows a refused send:
+		 * then the form as shown (with its retry keys) becomes the kept draft instead.
+		 */
+		draft?: { owner: string; restore: boolean } | null;
+		/** The jumper's usual rig: named in the equipment summary while exactly it is ticked. */
+		usualRig?: UsualRig | null;
 	} = $props();
 
 	let dateInput: HTMLInputElement | undefined = $state();
@@ -85,10 +105,98 @@
 		if (zoneInput && !zoneInput.value) {
 			zoneInput.value = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
 		}
+		if (!draft) return;
+		const storage = deviceStorage();
+		const kept = storage ? unsavedDraft(storage, draft.owner, savedKey(document.cookie)) : null;
+		if (draft.restore && kept) {
+			void restore(kept);
+			restoredAt = kept.savedAt;
+		} else if (!draft.restore) {
+			keep();
+		}
 	});
 
+	// -- the draft kept on this device (Add jump only) --
+	let restoredAt = $state<string | null>(null);
+
+	function keep() {
+		const storage = deviceStorage();
+		if (!draft || !storage || !formElement) return;
+		writeDraft(storage, draft.owner, {
+			v: 1,
+			savedAt: new Date().toISOString(),
+			where: { venueId: location.venueId, placeId: location.placeId, name: location.name },
+			fields: draftFields(new FormData(formElement))
+		});
+	}
+
+	/** Put a kept draft back into the form; the place stays the one this form is for. */
+	async function restore(kept: JumpDraft) {
+		if (!formElement) return;
+		restoring = true;
+		const byName = new Map<string, string[]>();
+		for (const [name, value] of kept.fields) byName.set(name, [...(byName.get(name) ?? []), value]);
+		// Fields shown only for a type (the tandem role) must exist before they can be filled.
+		typeChosen = byName.get('jump_type')?.[0] ?? null;
+		carried = (byName.get('component_ids') ?? []).filter((id) => !listed(id));
+		await tick();
+		for (const field of Array.from(formElement.elements)) {
+			if (
+				!(field instanceof HTMLInputElement) &&
+				!(field instanceof HTMLSelectElement) &&
+				!(field instanceof HTMLTextAreaElement)
+			) {
+				continue;
+			}
+			// Carried gear already holds its ids (one hidden field each).
+			if (field instanceof HTMLInputElement && field.type === 'hidden' && field.name === 'component_ids') continue;
+			const saved = byName.get(field.name);
+			if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
+				field.checked = saved?.includes(field.value) ?? false;
+			} else if (saved !== undefined) {
+				field.value = saved[0];
+			} else {
+				continue;
+			}
+			// Bound fields (the notes) follow their value from this event.
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		restoring = false;
+		follow();
+	}
+
+	function discard() {
+		const storage = deviceStorage();
+		if (draft && storage) clearDraft(storage, draft.owner);
+		// A fresh load shows the form as it starts, with new retry keys.
+		window.location.replace(window.location.href);
+	}
+
+	const keptSince = (iso: string) => {
+		const at = new Date(iso);
+		const sameDay = at.toDateString() === new Date().toDateString();
+		return new Intl.DateTimeFormat(undefined, sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+	};
+
+	/** Any change keeps the draft, except the form's own (a restore). */
+	let restoring = false;
+	function edited() {
+		follow();
+		if (!restoring) keep();
+	}
+
 	const v = (name: string) => values[name] ?? '';
+	// A tandem asks whether you were the instructor or the passenger (a passenger tandem adds no
+	// currency). Shown for a saved or echoed tandem without JS; `typeChosen` follows the select.
+	let typeChosen = $state<string | null>(null);
+	const tandem = $derived((typeChosen ?? v('jump_type')) === 'tandem');
 	const chosen = $derived(new Set(selected));
+	// Gear ticked before (a refused save's echo, or a kept draft) that the list does not show
+	// now because it was slow to load: carried along unseen, so saving or keeping the draft
+	// does not drop it.
+	const listed = (id: string) => gear.some((item) => item.id === id);
+	// svelte-ignore state_referenced_locally
+	let carried = $state<string[]>(selected.filter((id) => !listed(id)));
 	// A refused form keeps the unit its number was typed in.
 	const unit = $derived<WeightUnit>(
 		v('exit_weight_unit') === 'lb' || v('exit_weight_unit') === 'kg'
@@ -156,9 +264,8 @@
 		const names: string[] = Object.entries(SECTIONS[section].named)
 			.filter(([field]) => (current ? (current[field] ?? '') : v(field)).trim() !== '')
 			.map(([, name]) => name);
-		if (section === 'equipment' && ticked.length > 0) {
-			names.unshift(ticked.length === 1 ? '1 item of gear' : `${ticked.length} items of gear`);
-		}
+		const gearNamed = section === 'equipment' ? equipmentFilled(ticked, usualRig) : null;
+		if (gearNamed) names.unshift(gearNamed);
 		return [...new Set(names)];
 	};
 	const errorFields = $derived(fieldsFor(error));
@@ -178,14 +285,24 @@
 	};
 </script>
 
+{#if restoredAt}
+	<Notice title="Not saved yet" tone="warn">
+		<p role="status">
+			This is the jump you were entering, kept on this device since {keptSince(restoredAt)}. It is
+			not in your logbook until you save it.
+		</p>
+		<button class="button secondary" type="button" onclick={discard}>Discard this draft</button>
+	</Notice>
+{/if}
 <form
 	method="POST"
 	{action}
 	class="form"
 	novalidate
 	bind:this={formElement}
-	onchange={follow}
-	oninput={follow}
+	onchange={edited}
+	oninput={edited}
+	onsubmit={keep}
 >
 	{#if keys.jump}<input type="hidden" name="client_key" value={keys.jump} />{/if}
 	{#if version}<input type="hidden" name="version" value={version} />{/if}
@@ -205,13 +322,30 @@
 		</div>
 		<div class="field">
 			<label for="jump_type">Type</label>
-			<select id="jump_type" name="jump_type" required>
+			<select
+				id="jump_type"
+				name="jump_type"
+				required
+				onchange={(event) => (typeChosen = event.currentTarget.value)}
+			>
 				{#each Object.entries(JUMP_TYPE_LABEL) as [value, label] (value)}
 					<option {value} selected={(v('jump_type') || 'unspecified') === value}>{label}</option>
 				{/each}
 			</select>
 		</div>
 	</div>
+	{#if tandem}
+		<fieldset class="field">
+			<legend>On this tandem you were</legend>
+			{#each Object.entries(TANDEM_ROLE_LABEL) as [value, label] (value)}
+				<label class="choice"
+					><input type="radio" name="tandem_role" {value} checked={v('tandem_role') === value} />
+					{label}</label
+				>
+			{/each}
+			<p class="hint">A tandem as the passenger does not count toward your jump currency.</p>
+		</fieldset>
+	{/if}
 
 	<!-- The essentials are enough to save: this button sends the whole form, folded
 	     sections included, exactly like the one at the end. -->
@@ -305,9 +439,20 @@
 			<fieldset class="field">
 				<legend>Equipment used (optional)</legend>
 				<p class="hint">
-					Tick only what you actually jumped. Leave everything empty if you don't know; your current rig is
-					not assumed.
+					{#if usualRig && isUsualSelection(ticked, usualRig)}
+						Your usual rig, {usualRig.label}, is ticked. Untick anything you did not jump; leave everything
+						empty if you don't know.
+					{:else}
+						Tick only what you actually jumped. Leave everything empty if you don't know.
+					{/if}
 				</p>
+				{#if carried.length}
+					<p class="hint">
+						{carried.length === 1 ? 'One item' : `${carried.length} items`} you ticked earlier
+						{carried.length === 1 ? 'stays' : 'stay'} with this jump, though your gear list could not be shown.
+					</p>
+					{#each carried as id (id)}<input type="hidden" name="component_ids" value={id} />{/each}
+				{/if}
 				{#each gear as item (item.id)}
 					<label class="choice">
 						<input type="checkbox" name="component_ids" value={item.id} checked={chosen.has(item.id)} />

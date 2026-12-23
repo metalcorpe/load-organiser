@@ -615,7 +615,8 @@ def test_venue_review_queue_and_due_checks(api: Api) -> None:
     base = token()
     draft = api.venue(f"{base} Draft", listed=False)
     old = api.venue(f"{base} Old", checked_on="2020-01-01")
-    api.venue(f"{base} Fresh", checked_on=date.today().isoformat())
+    # The API counts days in UTC: a local date runs ahead of it after local midnight.
+    api.venue(f"{base} Fresh", checked_on=datetime.now(UTC).date().isoformat())
     every = api.call("GET", f"/directory/venues?q={base}", api.reviewer).json()["items"]
     assert len(every) == 3 and draft["id"] in {v["id"] for v in every}
     due = api.call("GET", f"/directory/venues?q={base}&due=true", api.reviewer).json()

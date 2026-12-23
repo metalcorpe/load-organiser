@@ -18,7 +18,6 @@
 	import AppNav from '#lib/components/AppNav.svelte';
 	import NavigationStatus from '#lib/components/NavigationStatus.svelte';
 	import FormGuard from '#lib/components/FormGuard.svelte';
-	import SignInSheet from '#lib/components/SignInSheet.svelte';
 	import { navigating, page } from '$app/state';
 	import { pageLayout, tabSwitch } from '#lib/navigation.ts';
 	import TabSkeleton from '#lib/components/TabSkeleton.svelte';
@@ -27,7 +26,7 @@
 	let { data, children }: LayoutProps = $props();
 	// Sign in from the header returns to this page, except from the account pages themselves.
 	const onAccountPage = $derived(
-		['/sign-in', '/register', '/forgot-password', '/reset-password', '/sign-out', '/verify-email'].some((p) =>
+		['/sign-in', '/sign-out', '/auth/'].some((p) =>
 			page.url.pathname.startsWith(p)
 		)
 	);
@@ -49,8 +48,6 @@
 	const opening = $derived(
 		data.viewer ? tabSwitch(page.url.pathname, navigating.to?.url.pathname) : undefined
 	);
-	// On the registration page itself, Join would only point back at the form.
-	const onRegister = $derived(page.url.pathname.startsWith('/register'));
 	// Two initials from a display name; from an email address only its first letter
 	// ("firstuse-1794@…" is not "F1").
 	const initials = $derived(
@@ -91,14 +88,15 @@
 				<span class="who" data-testid="current-account">{data.viewer.displayName ?? data.viewer.email}</span>
 			</a>
 		{:else}
-			<a href={signInHref} data-sign-in>Sign in</a>
-			{#if !onRegister}<a class="button secondary join" href="/register">Join</a>{/if}
+			<!-- A full load: sign-in leaves for the provider (design 3.1). The first sign-in joins. -->
+			<a href={signInHref} data-sveltekit-reload>Sign in</a>
+			<a class="button secondary join" href={signInHref} data-sveltekit-reload>Join</a>
 		{/if}
 	</span>
 </header>
 
 <!-- The tab bar is the members' app; guests browse the public area (Explore) without it. -->
-{#if data.viewer}<AppNav />{:else if !onAccountPage}<SignInSheet />{/if}
+{#if data.viewer}<AppNav />{/if}
 
 <main id="main" tabindex="-1" class={layout} class:opening={opening !== undefined} aria-busy={opening ? 'true' : undefined}>
 	{#if opening}<div class="skeleton-slot"><TabSkeleton label={opening.label} /></div>{/if}

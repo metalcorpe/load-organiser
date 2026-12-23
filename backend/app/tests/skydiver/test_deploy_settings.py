@@ -1,6 +1,7 @@
 """#161 settings for a hosted deployment and the no-mail owner account command."""
 
 import uuid
+from typing import Literal
 
 import pytest
 
@@ -81,3 +82,48 @@ def test_a_settings_error_never_prints_the_values_it_received(
     assert "PROJECT_NAME" in message  # still says what is missing
     assert "do-not-print-this" not in message
     assert "re_do_not_print_this_either" not in message
+
+
+def _with_issuer(
+    issuer: str,
+    environment: Literal["local", "staging", "production"] = "local",
+    admin_url: str = "https://console.neon.tech/api/v2",
+) -> Settings:
+    return Settings(
+        PROJECT_NAME="x", DATABASE_URL=NEON, POSTGRES_SERVER="", POSTGRES_USER="",
+        ENVIRONMENT=environment, SECRET_KEY="k" * 43, SKYDIVER_AUTH_ISSUER=issuer,
+        SKYDIVER_WEB_PROXY_KEY="p" * 32, SKYDIVER_AUTH_ADMIN_URL=admin_url,
+        _env_file=None,
+    )  # type: ignore[call-arg]  # fmt: skip
+
+
+def test_the_sign_in_issuer_is_https_or_a_local_loopback_test_provider() -> None:
+    assert _with_issuer(
+        "https://ep-x.neonauth.aws.neon.tech/neondb/auth/"
+    ).SKYDIVER_AUTH_ISSUER == ("https://ep-x.neonauth.aws.neon.tech/neondb/auth")
+    assert (
+        _with_issuer("http://127.0.0.1:8244").SKYDIVER_AUTH_ISSUER
+        == "http://127.0.0.1:8244"
+    )
+    with pytest.raises(ValueError, match="SKYDIVER_AUTH_ISSUER"):
+        _with_issuer("http://auth.example.org")
+    with pytest.raises(ValueError, match="SKYDIVER_AUTH_ISSUER"):
+        _with_issuer("http://127.0.0.1:8244", environment="staging")
+    with pytest.raises(ValueError, match="SKYDIVER_AUTH_ISSUER"):
+        _with_issuer("https://auth.example.org/?x=1")
+
+
+def test_the_management_api_is_https_or_the_local_test_provider() -> None:
+    https = "https://ep-x.neonauth.aws.neon.tech/neondb/auth"
+    assert (
+        _with_issuer(https).SKYDIVER_AUTH_ADMIN_URL
+        == "https://console.neon.tech/api/v2"
+    )
+    local = _with_issuer(
+        "http://127.0.0.1:8244", admin_url="http://127.0.0.1:8244/api/v2/"
+    )
+    assert local.SKYDIVER_AUTH_ADMIN_URL == "http://127.0.0.1:8244/api/v2"
+    with pytest.raises(ValueError, match="SKYDIVER_AUTH_ADMIN_URL"):
+        _with_issuer(https, admin_url="http://console.example.org/api/v2")
+    with pytest.raises(ValueError, match="SKYDIVER_AUTH_ADMIN_URL"):
+        _with_issuer(https, environment="staging", admin_url="http://127.0.0.1:1/api")

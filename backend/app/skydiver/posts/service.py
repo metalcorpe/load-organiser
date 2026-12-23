@@ -83,6 +83,28 @@ class Sharing:
     listed_venue: Venue | None
     profile: ProfileRow | None
     post: Card | None
+    defaults: ShareDefaults
+
+
+@dataclass(frozen=True)
+class ShareDefaults:
+    """What a new share starts with: the owner's latest post's audience and parts."""
+
+    audience: Audience
+    shares: tuple[Share, ...]
+    remembered: bool  # False: nothing published yet, these are the plain defaults
+
+    @classmethod
+    def after(cls, latest: Post | None) -> ShareDefaults:
+        if latest is None:
+            return cls(Audience.FOLLOWERS, (Share.TYPE,), False)
+        carried = {
+            Share.TYPE: latest.jump_type is not None,
+            Share.VENUE: latest.venue_id is not None,
+            Share.ALTITUDE: latest.exit_altitude is not None,
+            Share.FREEFALL: latest.freefall_seconds is not None,
+        }
+        return cls(latest.audience, tuple(s for s in Share if carried[s]), True)
 
 
 class PostStore(Protocol):
@@ -99,6 +121,7 @@ class PostStore(Protocol):
         ...
 
     def post_for_jump(self, owner: uuid.UUID, jump_id: uuid.UUID) -> Post | None: ...
+    def latest_post(self, owner: uuid.UUID) -> Post | None: ...
     def insert_post(self, values: dict[str, Any]) -> Post | None: ...
     def set_audience(
         self,
@@ -194,6 +217,7 @@ class PostService:
                 raise NotFound()
             profile = store.profile(actor.person_id)
             post = store.post_for_jump(actor.person_id, jump_id)
+            latest = store.latest_post(actor.person_id)
         listed = self._listed(source.venue_id)
         card = None
         if post is not None and profile is not None:
@@ -203,7 +227,7 @@ class PostService:
                 self._venues([post])[0],
                 True,
             )
-        return Sharing(source, listed, profile, card)
+        return Sharing(source, listed, profile, card, ShareDefaults.after(latest))
 
     def publish(
         self,
@@ -356,10 +380,14 @@ class PostService:
         return PostPage(items, rows[-1][0].id if more else None)
 
     def by_person(
-        self, viewer: Actor | None, handle: str, before: uuid.UUID | None
+        self,
+        viewer: Actor | None,
+        handle: str,
+        before: uuid.UUID | None,
+        invite: str | None = None,
     ) -> PostPage:
         # The profile itself must be visible; each post is then checked again in SQL.
-        profile = self._social.view(viewer, handle)
+        profile = self._social.view(viewer, handle, invite)
         me = viewer.person_id if viewer else None
         with self._stores() as store:
             rows = store.by_owner(me, profile.row.person_id, before, PAGE + 1)

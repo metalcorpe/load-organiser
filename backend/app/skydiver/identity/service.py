@@ -9,10 +9,22 @@ import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Protocol
+from datetime import datetime, timedelta
+from typing import NoReturn, Protocol
 
 from app.skydiver.identity import policy
+from app.skydiver.identity.accounts import (
+    AccountsUnavailable,
+    CodeCheck,
+    ProviderSession,
+)
+from app.skydiver.identity.federation import (
+    FederatedToken,
+    ProviderUnavailable,
+    TokenRejected,
+    TokenVerifier,
+    is_federated_token,
+)
 from app.skydiver.identity.policy import ThrottleRule
 
 logger = logging.getLogger(__name__)
@@ -30,6 +42,19 @@ class PasswordHasher(Protocol):
     def burn(self, password: str) -> None:
         """Spend comparable time when no account exists (timing parity)."""
         ...
+
+
+class ProviderAccounts(Protocol):
+    """The provider's code, session and user calls (design section 11, account admin)."""
+
+    @property
+    def issuer(self) -> str: ...
+
+    def send_code(self, email: str) -> None: ...
+    def check_code(self, email: str, code: str) -> CodeCheck | None: ...
+    def revoke_all_sessions(self, session: ProviderSession) -> None: ...
+    def end_session(self, session: ProviderSession) -> None: ...
+    def delete_user(self, subject: str) -> None: ...
 
 
 class Mailer(Protocol):
@@ -64,6 +89,8 @@ class Profile:
     person_id: uuid.UUID
     display_name: str | None
     email_verified_at: datetime | None
+    # Sign out everywhere: provider sign-ins that started earlier no longer count.
+    sessions_not_before: datetime | None = None
 
 
 class IdentityStore(Protocol):
@@ -182,6 +209,39 @@ class IdentityStore(Protocol):
         """Run this unit of work SERIALIZABLE; a lost conflict raises `Contended`."""
         ...
 
+    def find_link(self, issuer: str, subject: str) -> uuid.UUID | None: ...
+    def linked_email(self, issuer: str, subject: str) -> str | None:
+        """The verified address the identity was linked with."""
+        ...
+
+    def set_sessions_not_before(
+        self, account_id: uuid.UUID, cutoff: datetime
+    ) -> None: ...
+    def record_deletion_intent(
+        self, *, issuer: str, subject: str, now: datetime
+    ) -> None: ...
+    def deletion_intended(self, issuer: str, subject: str) -> bool: ...
+    def claim_deletion(
+        self, *, issuer: str, subject: str, now: datetime, retry_after: timedelta
+    ) -> bool:
+        """Take one provider deletion attempt unless done or tried recently (CAS)."""
+        ...
+
+    def finish_deletion(
+        self, *, issuer: str, subject: str, now: datetime, error: str | None
+    ) -> None: ...
+    def pending_deletions(self, issuer: str, limit: int) -> list[str]: ...
+
+    def create_link(
+        self,
+        *,
+        account_id: uuid.UUID,
+        issuer: str,
+        subject: str,
+        email: str,
+        now: datetime,
+    ) -> bool: ...
+
 
 StoreFactory = Callable[[], AbstractContextManager[IdentityStore]]
 Clock = Callable[[], datetime]
@@ -210,6 +270,12 @@ class ConfirmationFailed(IdentityError):
     code = "password_confirmation_failed"
 
 
+class CodeRejected(IdentityError):
+    """The emailed code was wrong, expired, used, or proves a different person."""
+
+    code = "code_confirmation_failed"
+
+
 class RegistrationClosed(IdentityError):
     code = "registration_closed"
 
@@ -232,6 +298,31 @@ class PasswordRejected(IdentityError):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+class NotLinked(NotAuthenticated):
+    """A valid provider identity that is not (yet) linked to an account."""
+
+    code = "not_linked"
+
+
+class IdentityDeleted(NotAuthenticated):
+    """This provider identity's account was deleted and the provider user is still being
+    removed; once it is, signing in again starts a new account."""
+
+    code = "identity_deleted"
+
+
+class ProviderUnavailableError(IdentityError):
+    """The sign-in provider could not confirm the token: fail closed, retry later."""
+
+    code = "provider_unavailable"
+
+
+class ProviderEmailUnverified(IdentityError):
+    """The provider has no verified email for this identity, so it cannot be linked."""
+
+    code = "email_unverified"
 
 
 class Throttled(IdentityError):
@@ -259,6 +350,16 @@ class Viewer:
 class NewSession:
     secret: str
     viewer: Viewer
+
+
+@dataclass(frozen=True)
+class _Caller:
+    """A signed-in provider identity and the account it is linked to."""
+
+    account_id: uuid.UUID
+    issuer: str
+    subject: str
+    email: str
 
 
 @dataclass(frozen=True)
@@ -291,12 +392,16 @@ class IdentityService:
         mailer: Mailer | None,
         clock: Clock,
         config: IdentityConfig,
+        federation: TokenVerifier | None = None,
+        accounts: ProviderAccounts | None = None,
     ) -> None:
         self._stores = stores
         self._hasher = hasher
         self._mailer = mailer
         self._clock = clock
         self._config = config
+        self._federation = federation
+        self._accounts = accounts
 
     # -- registration and verification ------------------------------------------
 
@@ -436,13 +541,208 @@ class IdentityService:
             raise InvalidCredentials()
         return result
 
-    def current_viewer(self, *, secret: str) -> Viewer:
+    def current_viewer(
+        self, *, secret: str, live: bool = True, signed_in_at: int | None = None
+    ) -> Viewer:
+        """The signed-in viewer for our session secret or a provider access token.
+
+        `live=False` (reads) lets a provider token's check be reused for up to 30 s.
+        A provider token also needs `signed_in_at`, when that sign-in happened, which
+        must not be before the account's last sign out everywhere.
+        """
+        if self._is_provider_token(secret):
+            return self._federated_viewer(secret, live=live, signed_in_at=signed_in_at)
         now = self._clock()
         with self._stores() as store:
             account, profile, session = self._authenticated(store, secret, now)
             return self._viewer(
                 account, profile, session.expires_at, store.roles_for(account.id)
             )
+
+    # -- sign-in through a provider (design section 3.3) --------------------------
+
+    def _verify_token(self, token: str, *, live: bool) -> FederatedToken:
+        if self._federation is None:
+            raise NotAuthenticated()
+        try:
+            return self._federation.verify(token, live=live)
+        except TokenRejected:
+            raise NotAuthenticated() from None
+        except ProviderUnavailable:
+            raise ProviderUnavailableError() from None
+
+    def _is_provider_token(self, secret: str) -> bool:
+        return self._federation is not None and is_federated_token(secret)
+
+    def _federated_viewer(
+        self, token: str, *, live: bool, signed_in_at: int | None
+    ) -> Viewer:
+        verified = self._verify_token(token, live=live)
+        now = self._clock()
+        with self._stores() as store:
+            account_id = store.find_link(verified.issuer, verified.subject)
+            if account_id is not None:
+                return self._linked_viewer(
+                    store, account_id, verified, now, signed_in_at
+                )
+            deleted = store.deletion_intended(verified.issuer, verified.subject)
+        if deleted:
+            self._refuse_deleted(verified)
+        raise NotLinked()
+
+    def _refuse_deleted(self, verified: FederatedToken) -> NoReturn:
+        """A deleted identity still valid at the provider: refuse it, and retry the
+        provider deletion (at most once a minute)."""
+        if self._accounts is not None and self._accounts.issuer == verified.issuer:
+            self._delete_provider_user(
+                self._accounts, verified.issuer, verified.subject
+            )
+        raise IdentityDeleted()
+
+    @property
+    def has_provider_accounts(self) -> bool:
+        return self._accounts is not None
+
+    def retry_provider_deletions(self, *, limit: int = 100) -> None:
+        """At start-up: retry provider users still to delete (design 3.4)."""
+        accounts = self._accounts
+        if accounts is None:
+            return
+        with self._stores() as store:
+            subjects = store.pending_deletions(accounts.issuer, limit)
+        for subject in subjects:
+            self._delete_provider_user(accounts, accounts.issuer, subject)
+
+    def _delete_provider_user(
+        self, accounts: ProviderAccounts, issuer: str, subject: str
+    ) -> None:
+        with self._stores() as store:
+            if not store.claim_deletion(
+                issuer=issuer,
+                subject=subject,
+                now=self._clock(),
+                retry_after=policy.DELETION_RETRY,
+            ):
+                return
+        error: str | None = None
+        try:
+            accounts.delete_user(subject)
+        except AccountsUnavailable:
+            error = "provider_unavailable"
+            logger.warning("Provider user deletion failed; it will be retried")
+        with self._stores() as store:
+            store.finish_deletion(
+                issuer=issuer, subject=subject, now=self._clock(), error=error
+            )
+
+    def _linked_viewer(
+        self,
+        store: IdentityStore,
+        account_id: uuid.UUID,
+        verified: FederatedToken,
+        now: datetime,
+        signed_in_at: int | None,
+    ) -> Viewer:
+        account = store.get_account(account_id)
+        if account is None or not account.is_active:
+            # Suspension takes effect on the next request, as with sessions.
+            raise NotAuthenticated()
+        profile = store.profile(account.id, now)
+        # Read from the database on every request, so sign out everywhere is immediate.
+        if not policy.signed_in_in_time(signed_in_at, profile.sessions_not_before, now):
+            raise NotAuthenticated()
+        return self._viewer(
+            account, profile, verified.expires_at, store.roles_for(account.id)
+        )
+
+    def link_identity(
+        self, *, token: str, client_ip: str, signed_in_at: int | None = None
+    ) -> Viewer:
+        """After a provider sign-in: the linked account's viewer, linking it first if needed.
+
+        An unlinked identity links to the existing account with its *verified* email,
+        or gets a new account while registration is open and under the ceiling
+        (compare-and-swap, as `register`). Never by an unverified address.
+        """
+        if self._federation is None:
+            raise NotAuthenticated()
+        client_ip = policy.client_bucket(client_ip)
+        verified = self._verify_token(token, live=True)
+        now = self._clock()
+        with self._stores() as store:
+            linked = store.find_link(verified.issuer, verified.subject)
+            if linked is not None:
+                return self._linked_viewer(store, linked, verified, now, signed_in_at)
+            deleted = store.deletion_intended(verified.issuer, verified.subject)
+        if deleted:
+            self._refuse_deleted(verified)
+        try:
+            profile = self._federation.profile(token)
+        except TokenRejected:
+            raise NotAuthenticated() from None
+        except ProviderUnavailable:
+            raise ProviderUnavailableError() from None
+        if not profile.email or not profile.email_verified:
+            raise ProviderEmailUnverified()
+        email = policy.normalize_email(profile.email)
+        with self._stores() as store:
+            for _ in range(REGISTRATION_ATTEMPTS):
+                linked = store.find_link(verified.issuer, verified.subject)
+                if linked is not None:
+                    return self._linked_viewer(
+                        store, linked, verified, now, signed_in_at
+                    )
+                account = store.find_account_by_email(email)
+                if account is None:
+                    self._check(store, policy.REGISTER_IP, now, client_ip)
+                    self._hit(store, policy.REGISTER_IP, now, client_ip)
+                    if not self._config.registration_open:
+                        raise CommitThen(RegistrationClosed())
+                    version = store.registration_version()
+                    if store.count_accounts() >= self._config.max_accounts:
+                        raise CommitThen(RegistrationClosed())
+                    account = store.create_account_if_unchanged(
+                        expected_version=version,
+                        email=email,
+                        password_hash=policy.NO_PASSWORD,
+                        display_name=profile.name,
+                        now=now,
+                    )
+                    if account is None:
+                        continue  # another registration or the same address won; re-read
+                if not account.is_active:
+                    raise NotAuthenticated()
+                # Locks the account row and creates its state row if missing.
+                existing = store.lock_account(account.id, now)
+                if existing.email_verified_at is None:
+                    # Nobody ever proved this address for the account, so whoever created
+                    # it (perhaps someone else, before the owner arrived) must not keep a
+                    # way in: the verified owner takes it over. No password, no sessions,
+                    # no pending verification or reset links.
+                    store.set_password_hash(
+                        account.id, policy.NO_PASSWORD, replaced=True
+                    )
+                    store.revoke_sessions(
+                        now=now, reason="provider_takeover", account_id=account.id
+                    )
+                    for purpose in ("verify_email", "reset_password"):
+                        store.retire_tokens(
+                            account_id=account.id, purpose=purpose, now=now
+                        )
+                if not store.create_link(
+                    account_id=account.id,
+                    issuer=verified.issuer,
+                    subject=verified.subject,
+                    email=email,
+                    now=now,
+                ):
+                    continue  # linked concurrently (duplicate callback); re-read
+                # The provider verified this address.
+                store.mark_email_verified(account.id, email, now)
+                return self._linked_viewer(
+                    store, account.id, verified, now, signed_in_at
+                )
+            raise CommitThen(RegistrationBusy())
 
     def logout(self, *, secret: str) -> None:
         """Idempotent: an unknown or already revoked secret is not an error."""
@@ -462,6 +762,57 @@ class IdentityService:
         with self._stores() as store:
             account, _, _ = self._authenticated(store, secret, now)
             self._confirm_password(store, account, password, now, client_ip)
+
+    def confirm(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Fresh confirmation for a sensitive operation (records restore): a password
+        for our own sessions, an emailed code for provider sign-ins."""
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            _cleanup(accounts.end_session, check.session)
+            return
+        if password is None:
+            raise ConfirmationFailed()
+        self.confirm_password(secret=secret, password=password, client_ip=client_ip)
+
+    def send_confirmation_code(
+        self, *, secret: str, client_ip: str, signed_in_at: int | None = None
+    ) -> None:
+        """Ask the provider to email a sign-in code to the caller's own linked address.
+
+        Never an address from the request. Both limits are visible (Throttled): the caller
+        is signed in and the address is their own, so a neutral "sent" would only hide a
+        failure (deviation from the sign-in page's neutral answer, design 6).
+        """
+        if not self._is_provider_token(secret):
+            raise NotAuthenticated()
+        accounts = self._require_accounts()
+        caller = self._federated_caller(secret, signed_in_at)
+        ip = policy.client_bucket(client_ip)
+        ip_hit = self.reserve(rule=policy.CODE_SEND_IP, key=ip)
+        try:
+            address_hit = self.reserve(
+                rule=policy.CODE_SEND_ADDRESS, key=policy.normalize_email(caller.email)
+            )
+        except Throttled:
+            self.refund(hit_id=ip_hit)
+            raise
+        try:
+            accounts.send_code(caller.email)
+        except AccountsUnavailable:
+            # Nothing was sent: the attempt costs nothing.
+            self.refund(hit_id=address_hit)
+            self.refund(hit_id=ip_hit)
+            raise ProviderUnavailableError() from None
 
     def consume(self, *, rule: ThrottleRule, key: str) -> None:
         """Count one attempt against `rule` for `key`; Throttled when over the limit.
@@ -499,22 +850,77 @@ class IdentityService:
         with self._stores() as store:
             store.throttle_forget(hit_id=hit_id)
 
-    def revoke_all(self, *, secret: str, password: str, client_ip: str) -> None:
+    def revoke_all(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Sign out everywhere. A provider sign-in confirms with a fresh emailed code:
+        every provider sign-in that started before now stops counting (enforced here,
+        whatever the provider still holds), then the provider's sessions are revoked
+        with the session the code check created (best effort, after the commit)."""
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            now = self._clock()
+            with self._stores() as store:
+                store.lock_account(caller.account_id, now)
+                store.set_sessions_not_before(caller.account_id, now)
+                store.revoke_sessions(
+                    now=now, reason="revoke_all", account_id=caller.account_id
+                )
+            _cleanup(accounts.revoke_all_sessions, check.session)
+            return
+        if password is None:
+            raise ConfirmationFailed()
         client_ip = policy.client_bucket(client_ip)
         now = self._clock()
         with self._stores() as store:
             account, _, _ = self._authenticated(store, secret, now)
             self._confirm_password(store, account, password, now, client_ip)
             store.revoke_sessions(now=now, reason="revoke_all", account_id=account.id)
+            # Provider sign-ins to the same account end too.
+            store.set_sessions_not_before(account.id, now)
 
-    def delete_account(self, *, secret: str, password: str, client_ip: str) -> None:
-        """Delete the caller's account and everything it owns, after a fresh password.
+    def delete_account(
+        self,
+        *,
+        secret: str,
+        client_ip: str,
+        password: str | None = None,
+        code: str | None = None,
+        signed_in_at: int | None = None,
+    ) -> None:
+        """Delete the caller's account and everything it owns, after a fresh password
+        (our own sessions) or a fresh emailed code (provider sign-ins).
 
         One transaction: the session, profile, follows, blocks, posts, logbook, gear,
         places, history, saves, plans, restore receipts and reports by or about the
         person go together. Directory and moderation history keep their records with
         the person reference cleared (foreign keys SET NULL).
         """
+        if self._is_provider_token(secret):
+            accounts = self._require_accounts()
+            caller = self._federated_caller(secret, signed_in_at)
+            check = self._confirm_code(accounts, caller, code, client_ip)
+            now = self._clock()
+            with self._stores() as store:
+                # Same transaction: the provider user is deleted after commit, and
+                # retried until done; meanwhile this identity is refused here.
+                store.record_deletion_intent(
+                    issuer=caller.issuer, subject=caller.subject, now=now
+                )
+                store.delete_account(caller.account_id)
+            _cleanup(accounts.end_session, check.session)
+            self._delete_provider_user(accounts, caller.issuer, caller.subject)
+            return
+        if password is None:
+            raise ConfirmationFailed()
         client_ip = policy.client_bucket(client_ip)
         now = self._clock()
         with self._stores() as store:
@@ -548,6 +954,7 @@ class IdentityService:
                 account_id=account.id,
                 keep=session.id,
             )
+            store.set_sessions_not_before(account.id, now)
 
     # -- recovery -----------------------------------------------------------------
 
@@ -628,6 +1035,7 @@ class IdentityService:
             store.revoke_sessions(
                 now=now, reason="password_reset", account_id=account.id
             )
+            store.set_sessions_not_before(account.id, now)
 
     # -- helpers ------------------------------------------------------------------
 
@@ -654,6 +1062,66 @@ class IdentityService:
             raise NotAuthenticated()
         profile = store.profile(account.id, now)
         return account, profile, session
+
+    def _require_accounts(self) -> ProviderAccounts:
+        if self._accounts is None:
+            raise ProviderUnavailableError()
+        return self._accounts
+
+    def _federated_caller(self, token: str, signed_in_at: int | None) -> _Caller:
+        """The signed-in provider identity (checked live) with its account and address."""
+        verified = self._verify_token(token, live=True)
+        now = self._clock()
+        with self._stores() as store:
+            account_id = store.find_link(verified.issuer, verified.subject)
+            email = store.linked_email(verified.issuer, verified.subject)
+            if account_id is None or email is None:
+                raise NotLinked()
+            self._linked_viewer(store, account_id, verified, now, signed_in_at)
+        return _Caller(
+            account_id=account_id,
+            issuer=verified.issuer,
+            subject=verified.subject,
+            email=email,
+        )
+
+    def _confirm_code(
+        self,
+        accounts: ProviderAccounts,
+        caller: _Caller,
+        code: str | None,
+        client_ip: str,
+    ) -> CodeCheck:
+        """Check a fresh code with the provider in this request (design 3.4).
+
+        The provider consumes it, so a replay fails; the user it proves must be the
+        caller. Slots are reserved before the provider call; a wrong code keeps its
+        slot, a right one or an unreachable provider gives them back.
+        """
+        if not code:
+            raise CodeRejected()
+        ip = policy.client_bucket(client_ip)
+        pair = "\x1f".join((ip, policy.normalize_email(caller.email)))
+        pair_hit = self.reserve(rule=policy.CODE_CHECK_PAIR, key=pair)
+        try:
+            ip_hit = self.reserve(rule=policy.CODE_CHECK_IP, key=ip)
+        except Throttled:
+            self.refund(hit_id=pair_hit)
+            raise
+        try:
+            check = accounts.check_code(caller.email, code)
+        except AccountsUnavailable:
+            self.refund(hit_id=pair_hit)
+            self.refund(hit_id=ip_hit)
+            raise ProviderUnavailableError() from None
+        if check is None:
+            raise CodeRejected()
+        if check.subject != caller.subject:
+            _cleanup(accounts.end_session, check.session)
+            raise CodeRejected()
+        self.refund(hit_id=pair_hit)
+        self.refund(hit_id=ip_hit)
+        return check
 
     def _open_session(
         self,
@@ -780,6 +1248,14 @@ class IdentityService:
 
 
 RESERVE_ATTEMPTS = 5
+
+
+def _cleanup(call: Callable[[ProviderSession], None], session: ProviderSession) -> None:
+    """Provider clean-up after our change committed: logged, never undoes it."""
+    try:
+        call(session)
+    except AccountsUnavailable:
+        logger.warning("Provider session clean-up failed")
 
 
 class Contended(Exception):

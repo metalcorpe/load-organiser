@@ -29,7 +29,14 @@ export const load: PageServerLoad = async (event) => {
 		),
 		call<RigOut[]>(api, 'listRigs', { bearer: secret }, isList),
 		// Dates coming due on current gear; not shown with the archived list.
-		archived ? null : call<GearDueOut[]>(api, 'listGearDue', { bearer: secret }, isList)
+		archived
+			? null
+			: call<GearDueOut[]>(
+					api,
+					'listGearDue',
+					{ bearer: secret, query: { unknown: 'true' } },
+					isList
+				)
 	]);
 	return {
 		emailVerified: viewer.emailVerified,
@@ -78,5 +85,22 @@ export const actions: Actions = {
 		});
 		if (!result.ok) return fail(failStatus(result), { form: 'archiveRig', error: result.reason });
 		return { form: 'archiveRig', done: true };
+	},
+
+	// The usual rig: its current components are ticked on a new jump (one at most).
+	usualRig: async (event) => {
+		const secret = secretFor(event);
+		const data = await event.request.formData();
+		const id = field(data, 'id', { max: 64 });
+		const version = Number(field(data, 'version', { max: 12 }));
+		const usual = field(data, 'usual', { max: 5 }) === 'true';
+		if (!isUuid(id)) return fail(404, { form: 'usualRig', error: 'not_found' });
+		const result = await call<RigOut>(createRequestApi(), 'updateRig', {
+			bearer: secret,
+			id,
+			body: { usual, version: version || null }
+		});
+		if (!result.ok) return fail(failStatus(result), { form: 'usualRig', error: result.reason });
+		return { form: 'usualRig', done: true, usual };
 	}
 };

@@ -1,18 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, apiCall, apiSession, createAccount } from './support/accounts.ts';
+import { apiCall, apiSession, createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
-async function signIn(page: Page, email: string, returnTo = '/records') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string, returnTo = '/profile/data') {
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -50,10 +47,11 @@ test.describe('logbook as a spreadsheet', () => {
 		expect(row).toBe(`2026-10-10,42,Sheet strip,PT,Wingsuit,Cessna 208,,,,,"'=not a formula, really",`);
 
 		// A reversed range is explained on the page, keeping the dates.
-		await page.goto('/records');
+		await page.goto('/profile/data');
 		await page.getByLabel('From (optional)').fill('2026-10-02');
 		await page.getByLabel('Until (optional)').fill('2026-10-01');
 		await page.getByRole('button', { name: 'Download as spreadsheet (CSV)' }).click();
+		await expect(page).toHaveURL(/\/profile\/data\?spreadsheet=date_range_invalid/);
 		await expect(page.getByRole('alert')).toHaveText(
 			'The "from" date must be on or before the "until" date.'
 		);

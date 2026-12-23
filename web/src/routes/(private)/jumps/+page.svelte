@@ -12,7 +12,7 @@
 	import { KIND_LABEL } from '#lib/gear.ts';
 	import { appliedText, batchHeading, batchMessage, undoneText } from '#lib/jump-batch.ts';
 	import { freefallText, jumpsHref } from '#lib/jump-filters.ts';
-	import { JUMP_TYPE_LABEL, jumpMessage, loadFailure } from '#lib/jumps.ts';
+	import { JUMP_TYPE_LABEL, jumpMessage, jumpTypeText, loadFailure } from '#lib/jumps.ts';
 	import { formatDay, formatRange, statusLabel } from '#lib/listings.ts';
 	import { formatLoading, listNote, missingHelp } from '#lib/wing-loading.ts';
 	import type { PageProps } from './$types';
@@ -124,8 +124,7 @@
 	<h1>Logbook</h1>
 	<!-- Reading your jumps back: secondary to logging them, so links, not buttons. -->
 	<nav class="links" aria-label="Your totals">
-		<a href="/history">History</a>
-		<a href="/stats">Statistics</a>
+		<a href="/history">History and statistics</a>
 	</nav>
 </div>
 <PrivacyLabel text="Private logbook — only you can see your jumps" />
@@ -453,7 +452,7 @@
 							{#each changing as item (item.id)}
 								<li>
 									{formatDay(item.jumped_on)}{item.jump_number ? ` · #${item.jump_number}` : ''} ·
-									{JUMP_TYPE_LABEL[item.jump_type]} · {item.location.name ?? 'Dropzone no longer listed'}{item.aircraft
+									{jumpTypeText(item.jump_type, item.tandem_role)} · {item.location.name ?? 'Dropzone no longer listed'}{item.aircraft
 										? ` · ${item.aircraft}`
 										: ''}
 								</li>

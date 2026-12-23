@@ -18,26 +18,43 @@
 </script>
 
 <svelte:head>
-	<title>Profile reports · Reviewer tools · Load Organiser</title>
+	<title>Reports · Reviewer tools · Load Organiser</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <p><a href="/review">Reviewer tools</a></p>
-<h1>Profile reports</h1>
+<h1>Reports</h1>
 <p class="lede">
-	Reports about public profiles, separate from listing corrections. You see the reported profile's
-	public fields and the report, never anyone's logbook or gear. The reported person is not told
-	who reported them.
+	Reports about profiles and shared jumps, separate from listing corrections. You see what was
+	reported and the report, never anyone's logbook or gear. The reported person is not told who
+	reported them.
 </p>
-<p class="actions">
-	<a href="/review/social" aria-current={data.status === 'open' ? 'page' : undefined}>Open</a>
-	<a href="/review/social?status=closed" aria-current={data.status === 'closed' ? 'page' : undefined}>Decided</a>
-</p>
+<nav class="tabs" aria-label="Reports">
+	<a href="/review/social" aria-current={data.status === 'open' && !data.paged ? 'page' : undefined}
+		>Open{data.reports.ok ? ` (${data.reports.open})` : ''}</a
+	>
+	<a href="/review/social?status=closed" aria-current={data.status === 'closed' && !data.paged ? 'page' : undefined}
+		>Decided</a
+	>
+</nav>
+{#if data.reports.ok && data.reports.items.length > 0}
+	<p class="hint">
+		{data.status === 'open'
+			? 'Oldest first: the report waiting longest is at the top.'
+			: 'Newest first.'}
+	</p>
+{/if}
 
 {#if !data.reports.ok}
 	<p class="form-error" role="alert">{socialMessage(data.reports.reason)}</p>
 {:else if data.reports.items.length === 0}
-	<p class="hint">{data.status === 'open' ? 'No open reports.' : 'No decided reports yet.'}</p>
+	<p class="hint">
+		{data.paged
+			? 'No more reports.'
+			: data.status === 'open'
+				? 'No open reports.'
+				: 'No decided reports yet.'}
+	</p>
 {:else}
 	<ul class="results rows" aria-label="Reports">
 		{#each data.reports.items as report (report.id)}
@@ -117,4 +134,37 @@
 			</li>
 		{/each}
 	</ul>
+	{#if data.reports.next}
+		<p class="more">
+			<a href="/review/social?{data.status === 'closed' ? 'status=closed&' : ''}cursor={data.reports.next}"
+				>{data.status === 'open' ? 'Next reports (newer)' : 'Next reports (older)'}</a
+			>
+		</p>
+	{/if}
 {/if}
+{#if data.paged}
+	<p><a href="/review/social{data.status === 'closed' ? '?status=closed' : ''}">Back to the first page</a></p>
+{/if}
+
+<style>
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.25rem;
+		margin: 0.75rem 0 1rem;
+	}
+
+	.tabs a,
+	.more a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-weight: 600;
+	}
+
+	.tabs a[aria-current='page'] {
+		color: var(--fg);
+		text-decoration: none;
+	}
+</style>
+

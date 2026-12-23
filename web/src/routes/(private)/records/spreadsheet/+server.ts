@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
 /**
  * The owner's logbook as a spreadsheet (CSV) download. A POST (same-origin form,
  * Origin checked by SvelteKit), so no link prefetch or crawler can spend the rate
- * limit. One API call returns the whole file (at most 2,000 jumps); it is passed on
+ * limit. One API call returns the whole file (at most 20,000 jumps); it is passed on
  * with a byte-order mark so Excel reads it as UTF-8. The name holds no account detail.
  */
 export const POST: RequestHandler = async ({ locals, url, cookies, request }) => {
@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ locals, url, cookies, request }) =>
 	const from = dateParam(field(data, 'from', { max: 10 }));
 	const until = dateParam(field(data, 'until', { max: 10 }));
 	const range = `${from ? `&from=${from}` : ''}${until ? `&until=${until}` : ''}`;
-	if (from && until && from > until) redirect(303, `/records?spreadsheet=date_range_invalid${range}`);
+	if (from && until && from > until) redirect(303, `/profile/data?spreadsheet=date_range_invalid${range}#sheet-heading`);
 	const result = await createRequestApi().request('exportSpreadsheet', {
 		bearer: secret,
 		query: { from_on: from || undefined, until_on: until || undefined }
@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ locals, url, cookies, request }) =>
 					: result.kind === 'timeout'
 						? 'uncertain'
 						: 'unavailable';
-		redirect(303, `/records?spreadsheet=${reason}${range}`);
+		redirect(303, `/profile/data?spreadsheet=${reason}${range}#sheet-heading`);
 	}
 	const day = new Date().toISOString().slice(0, 10);
 	// The transport decodes the text and drops the API's byte-order mark; put it back.

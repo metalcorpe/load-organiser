@@ -7,7 +7,7 @@ describe('ListingDetails', () => {
 		const { body } = render(ListingDetails, {
 			props: { sourceUrl: 'https://example.org/dz/list', checkedOn: '2026-11-09', note: 'Listed from public information.' }
 		});
-		expect(body).toContain('<summary>Listing details</summary>');
+		expect(body).toContain('<summary>Source details</summary>');
 		expect(body).toMatch(/<details class="listing-details[^"]*">/);
 		expect(body).not.toMatch(/<details[^>]* open/);
 		expect(body).toContain('href="https://example.org/dz/list"');
@@ -27,6 +27,6 @@ describe('ListingDetails', () => {
 	it('renders nothing at all without provenance: no empty label, no empty disclosure', () => {
 		const { body } = render(ListingDetails, { props: { note: 'Listed from public information.' } });
 		expect(body).not.toContain('<details');
-		expect(body).not.toContain('Listing details');
+		expect(body).not.toContain('Source details');
 	});
 });

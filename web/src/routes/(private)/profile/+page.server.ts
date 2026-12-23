@@ -1,14 +1,12 @@
-import { fail, redirect } from '@sveltejs/kit';
-import { statusFor } from '#lib/auth-messages.ts';
 import type { ExitWeightSettingOut, LicenceOut, OwnProfileOut } from '#lib/contracts/index.ts';
 import { isLicence } from '#lib/currency.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { call, isRecord } from '#lib/server/maintenance.ts';
-import { resendVerification } from '#lib/server/identity.ts';
 import { listPlans, listSaved } from '#lib/server/opportunities.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
-import type { Actions, PageServerLoad } from './$types';
+import { visibilityOf } from '#lib/social.ts';
+import type { PageServerLoad } from './$types';
 
 const isLicenceOut = (body: unknown) => isRecord(body) && isLicence(body.licence);
 const isWeightOut = (body: unknown) =>
@@ -40,7 +38,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 				? {
 						handle: profile.value.handle,
 						displayName: profile.value.display_name,
-						discoverable: profile.value.discoverable
+						visibility: visibilityOf(profile.value)
 					}
 				: null
 			: undefined,
@@ -54,13 +52,3 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	};
 };
 
-export const actions: Actions = {
-	resend: async ({ locals, url, cookies }) => {
-		requireViewer(locals.viewer, url);
-		const secret = readSessionSecret(cookies);
-		if (!secret) redirect(303, '/sign-in');
-		const outcome = await resendVerification(createRequestApi(), secret);
-		if (!outcome.ok) return fail(statusFor(outcome.reason), { form: 'resend', error: outcome.reason });
-		return { form: 'resend', done: true };
-	}
-};

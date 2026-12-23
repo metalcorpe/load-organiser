@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // The production-cookie preview: the theme cookie is Secure there, as on the hosted app.
@@ -47,10 +47,7 @@ test.describe('theme button (theme.ts), one control for guests and members', () 
 		await toggle(page).click();
 		await toggle(page).click();
 		expect(await theme(page)).toBe('dark');
-		await page.goto('/sign-in?returnTo=%2Fjumps');
-		await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label: 'theme' }));
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Sign in' }).click();
+		await signInByCode(page, await createAccount({ label: 'theme' }), '/jumps');
 		await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 		expect(await theme(page)).toBe('dark');
 		await expect(toggle(page)).toHaveAccessibleName('Theme: Dark. Change to Use device setting');

@@ -1,17 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { createAccount, finishCodeSignIn, reviewerEmail, signInByCode, uniqueEmail } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Privacy page and beta feedback (#162) on the production-cookie preview.
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
-async function signIn(page: Page, email: string, password: string, returnTo: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string, returnTo: string) {
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -29,7 +26,10 @@ test.describe('privacy and feedback', () => {
 			await expect(page.getByRole('heading', { level: 2, name: section })).toBeVisible();
 		}
 		await page.getByRole('link', { name: 'send feedback about the beta' }).click();
-		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Fsubmit%3Fkind%3Dfeedback`);
+		// Asked to sign in, and back to the feedback form afterwards.
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
+		await finishCodeSignIn(page, uniqueEmail('feedback-guest'));
+		await expect(page).toHaveURL(`${ORIGIN}/submit?kind=feedback`);
 	});
 
 	test('a member sends feedback and a reviewer sees it without the sender', async ({
@@ -38,7 +38,7 @@ test.describe('privacy and feedback', () => {
 	}) => {
 		const note = `Feedback ${randomBytes(4).toString('hex')}: the save button is hard to find.`;
 		const email = await createAccount({ label: 'feedback' });
-		await signIn(page, email, PASSWORD, '/profile');
+		await signIn(page, email, '/profile');
 		await page.getByRole('link', { name: 'Send feedback' }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/submit?kind=feedback`);
 		await expect(page.getByLabel('Feedback about the beta')).toBeChecked();
@@ -55,11 +55,7 @@ test.describe('privacy and feedback', () => {
 		const reviewer = await (
 			await browser.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true })
 		).newPage();
-		const reviewerEmail = process.env.E2E_REVIEWER_EMAIL;
-		const reviewerPassword = process.env.E2E_REVIEWER_PASSWORD;
-		if (!reviewerEmail || !reviewerPassword)
-			throw new Error('E2E_REVIEWER_EMAIL/PASSWORD must be set');
-		await signIn(reviewer, reviewerEmail, reviewerPassword, '/review/submissions');
+		await signIn(reviewer, reviewerEmail(), '/review/submissions');
 		const item = reviewer.getByRole('listitem').filter({ hasText: note });
 		await expect(item).toContainText('Beta feedback');
 		await expect(item).not.toContainText(email);

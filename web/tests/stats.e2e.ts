@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, apiCall, apiSession, createAccount } from './support/accounts.ts';
+import { apiCall, apiSession, createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the logbook tests.
@@ -8,10 +8,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string, returnTo: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -37,11 +34,14 @@ test.describe('statistics', () => {
 			expect(made.status, await made.clone().text()).toBe(201);
 		}
 
-		// Reached from History, not from a new tab.
-		await signIn(page, email, '/history');
-		await page.getByRole('link', { name: 'Statistics' }).click();
-		await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible();
-		await expect(page.getByText('6 jumps recorded here.', { exact: true })).toBeVisible();
+		// Reached from the logbook, not from a new tab: one page with the history.
+		await signIn(page, email, '/jumps');
+		await page.getByRole('link', { name: 'History and statistics' }).click();
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'History and statistics' })
+		).toBeVisible();
+		const total = page.getByRole('region', { name: 'Jumps', exact: true });
+		await expect(total.getByText('6 jumps recorded here.', { exact: true })).toBeVisible();
 
 		const types = page.getByRole('table', { name: 'Jumps by type' });
 		await expect(types.getByRole('row', { name: /Belly/ }).getByRole('cell')).toHaveText('4');
@@ -55,8 +55,8 @@ test.describe('statistics', () => {
 		// One year: everything but the years narrows to it.
 		await page.getByLabel('Year', { exact: true }).selectOption('2026');
 		await page.getByRole('button', { name: 'Show' }).click();
-		await expect(page).toHaveURL(/year=2026/);
-		await expect(page.getByText('5 jumps recorded in 2026.', { exact: true })).toBeVisible();
+		await expect(page).toHaveURL(/\/history\?year=2026#statistics$/);
+		await expect(total.getByText('5 jumps recorded in 2026.', { exact: true })).toBeVisible();
 		const typesIn2026 = page.getByRole('table', { name: 'Jumps by type' });
 		await expect(typesIn2026.getByRole('row', { name: /Belly/ }).getByRole('cell')).toHaveText('3');
 		const months = page.getByRole('table', { name: 'Jumps per month in 2026' });
@@ -64,14 +64,26 @@ test.describe('statistics', () => {
 	});
 
 	test('an empty logbook says so', async ({ page }) => {
-		await signIn(page, await createAccount({ label: 'statsnone' }), '/stats');
-		await expect(page.getByText('No jumps recorded yet.', { exact: true })).toBeVisible();
+		await signIn(page, await createAccount({ label: 'statsnone' }), '/history');
+		await expect(page.getByRole('heading', { name: 'Nothing to look back on yet' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Statistics', exact: true })).toHaveCount(0);
 	});
 
-	test('the Logbook tab stays selected on Statistics, on a phone and on a large screen', async ({
+	test('the old Statistics address keeps working, with its year', async ({ page }) => {
+		await signIn(page, await createAccount({ label: 'statsold' }), '/history');
+		await page.goto('/stats?year=2025');
+		await expect(page).toHaveURL(`${ORIGIN}/history?year=2025#statistics`);
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'History and statistics' })
+		).toBeVisible();
+		await page.goto('/stats');
+		await expect(page).toHaveURL(`${ORIGIN}/history#statistics`);
+	});
+
+	test('the Logbook tab stays selected on History and statistics, on a phone and on a large screen', async ({
 		page
 	}) => {
-		await signIn(page, await createAccount({ label: 'statstab' }), '/stats');
+		await signIn(page, await createAccount({ label: 'statstab' }), '/history');
 		const primary = page.getByRole('navigation', { name: 'Primary' });
 		for (const viewport of [null, { width: 1280, height: 800 }]) {
 			if (viewport) await page.setViewportSize(viewport);

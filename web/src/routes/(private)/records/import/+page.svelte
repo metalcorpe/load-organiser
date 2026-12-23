@@ -6,9 +6,13 @@
 		DATE_ORDER_LABEL,
 		FIELD_LABEL,
 		IMPORT_FIELDS,
+		IMPORT_MAX_JUMPS,
+		IMPORT_MAX_ROWS,
+		LOGBOOK_MAX_JUMPS,
 		PLACE_KIND_LABEL,
 		describeImport,
 		describeUndo,
+		importFit,
 		importMessage,
 		importWhen,
 		rowProblem
@@ -29,7 +33,15 @@
 	const choices = $derived(
 		form && 'choices' in form && form.choices
 			? form.choices
-			: { date_order: 'dmy', unit: 'ft', country: '', columns: {}, expected: '' }
+			: {
+					date_order: 'dmy',
+					unit: 'ft',
+					country: '',
+					columns: {},
+					expected: '',
+					from_on: '',
+					until_on: ''
+				}
 	);
 	const check = $derived(form && form.form === 'check' && 'check' in form ? form.check : null);
 	const result = $derived(form && form.form === 'import' && 'result' in form ? form.result : null);
@@ -37,8 +49,20 @@
 	const day = (instant: string) => formatDay(instant.slice(0, 10));
 	const n = (value: number) => value.toLocaleString('en-GB');
 	const jumps = (value: number) => `${n(value)} ${value === 1 ? 'jump' : 'jumps'}`;
+	const rows = (value: number) => `${n(value)} ${value === 1 ? 'row' : 'rows'}`;
+	const fit = $derived(check ? importFit(check) : null);
 	const blocked = $derived(
-		!check || check.rows_ok === 0 || check.rows_ok > check.room || !data.emailVerified
+		!check || check.rows_ok === 0 || fit?.reason !== null || !data.emailVerified
+	);
+	// The choice of dates: needed when not everything fits, offered when the file spans years.
+	const choosing = $derived(
+		!!check &&
+			check.years.length > 0 &&
+			(fit?.reason === 'import_max' ||
+				fit?.reason === 'room' ||
+				check.years.length > 1 ||
+				check.rows_not_chosen > 0 ||
+				Boolean(choices.from_on || choices.until_on))
 	);
 </script>
 
@@ -47,7 +71,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<p><a href="/records">Records</a></p>
+<p><a href="/profile/data">Your data</a></p>
 <h1>Import from a spreadsheet</h1>
 <PrivacyLabel />
 <p class="lede">
@@ -80,7 +104,14 @@
 	<h2 id="file-heading">1. Choose your file</h2>
 	<p>
 		Save your spreadsheet as CSV (comma, semicolon or tab separated) with the column headings in the
-		first row. Up to 2,000 rows and 1 MB.
+		first row. A file can be up to 1 MB and {n(IMPORT_MAX_ROWS)} rows.
+	</p>
+	<p id="limits">
+		Your logbook holds up to {jumps(LOGBOOK_MAX_JUMPS)}{#if data.recorded !== null}; it has {n(
+				data.recorded
+			)} now, so {n(Math.max(LOGBOOK_MAX_JUMPS - data.recorded, 0))} more fit{/if}. One import
+		adds up to {jumps(IMPORT_MAX_JUMPS)}: from a longer file you choose the dates to import, then
+		import the rest the same way.
 	</p>
 	<p class="hint">
 		A date and a dropzone or place are needed on every row. Jump number, type, exit and deployment
@@ -103,7 +134,10 @@
 				accept=".csv,text/csv"
 				aria-describedby="check_file_hint"
 			/>
-			<p class="hint" id="check_file_hint">A .csv file of up to 1 MB and 2,000 rows.</p>
+			<p class="hint" id="check_file_hint">
+				A .csv file of up to 1 MB and {n(IMPORT_MAX_ROWS)} rows; up to {jumps(IMPORT_MAX_JUMPS)} an
+				import.
+			</p>
 		</div>
 		<div class="field">
 			<label for="check_date_order">Dates are written as</label>
@@ -145,24 +179,38 @@
 {#if check || (form && form.form === 'import' && 'error' in form)}
 	<section class="card" aria-labelledby="preview-heading">
 		<h2 id="preview-heading">2. Check what will be saved</h2>
-		{#if check}
+		{#if check && fit}
 			<Notice
-				title={check.rows_ok === 0
-					? 'Nothing to import'
-					: check.rows_ok > check.room
-						? 'Too many jumps for your logbook'
-						: 'Ready to import'}
-				tone={check.rows_ok === 0 || check.rows_ok > check.room ? 'warn' : 'ok'}
+				title={fit.reason === 'full'
+					? 'Your logbook is full'
+					: check.rows_ok === 0
+						? 'Nothing to import'
+						: fit.reason
+							? 'Choose which jumps to import'
+							: 'Ready to import'}
+				tone={check.rows_ok === 0 || fit.reason ? 'warn' : 'ok'}
 			>
 				<p role="status">
-					{n(check.rows_total)}
-					{check.rows_total === 1 ? 'row' : 'rows'} read: {jumps(check.rows_ok)} to import,
-					{n(check.problems_total)} skipped.
+					{rows(check.rows_total)} read: {jumps(check.rows_ok)} to import,
+					{n(check.problems_total)} skipped{check.rows_not_chosen > 0
+						? `, ${n(check.rows_not_chosen)} outside the dates you chose`
+						: ''}.
 				</p>
-				{#if check.rows_ok > check.room}
+				{#if fit.reason === 'full'}
 					<p>
-						Your logbook has room for {jumps(check.room)} more (the limit is 2,000). Remove rows from
-						the file, or jumps from your logbook, then check again.
+						Your logbook holds the most jumps it can ({n(check.limit)}), so nothing more can be
+						imported.
+					</p>
+				{:else if fit.reason === 'room'}
+					<p>
+						Your logbook has room for {jumps(check.room)} more (the limit is {n(check.limit)}).
+						Choose dates with at most {jumps(check.room)} under “Which jumps to import”, check
+						again, then import.
+					</p>
+				{:else if fit.reason === 'import_max'}
+					<p>
+						One import adds at most {jumps(check.import_max)}. Choose dates under “Which jumps to
+						import”, check again, then import. Import the rest the same way afterwards.
 					</p>
 				{/if}
 				{#if check.already_imported_at}
@@ -262,6 +310,30 @@
 					<input type="hidden" name="col_{name}" {value} />
 				{/each}
 				{#if choices.expected}<input type="hidden" name="expected" value={choices.expected} />{/if}
+				{#if choices.from_on}<input type="hidden" name="from_on" value={choices.from_on} />{/if}
+				{#if choices.until_on}<input type="hidden" name="until_on" value={choices.until_on} />{/if}
+			{/if}
+			{#if check && choosing}
+				<fieldset aria-describedby="years_hint">
+					<legend>Which jumps to import</legend>
+					<p class="hint" id="years_hint">
+						Rows in this file by year. Choose the dates to import (both are included), then check
+						again to see what will be saved. Leave both empty for every row.
+					</p>
+					<ul class="years" aria-label="Rows by year">
+						{#each check.years as entry (entry.year)}
+							<li>{entry.year}: {rows(entry.rows)}</li>
+						{/each}
+					</ul>
+					<div class="field">
+						<label for="from_on">From</label>
+						<input id="from_on" name="from_on" type="date" value={choices.from_on} />
+					</div>
+					<div class="field">
+						<label for="until_on">Until</label>
+						<input id="until_on" name="until_on" type="date" value={choices.until_on} />
+					</div>
+				</fieldset>
 			{/if}
 			{#if check}
 				<input type="hidden" name="expected" value={check.fingerprint} />
@@ -365,7 +437,8 @@
 	}
 
 	.places,
-	.problems {
+	.problems,
+	.years {
 		margin: 0.25rem 0 0.75rem;
 		padding-left: 1.25rem;
 	}

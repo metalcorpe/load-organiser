@@ -58,5 +58,8 @@
 	},
 	"overrides": {
 		"js-yaml": "4.3.2"
+	},
+	"dependencies": {
+		"oauth4webapi": "3.8.8"
 	}
 }

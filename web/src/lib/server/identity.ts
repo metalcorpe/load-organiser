@@ -20,15 +20,16 @@ export interface Viewer {
 }
 
 export type Reason =
-	| 'invalid_credentials'
 	| 'not_authenticated'
 	| 'too_many_attempts'
 	| 'registration_closed'
-	| 'invalid_or_expired_token'
-	| 'password_too_short'
-	| 'password_too_long'
-	| 'password_confirmation_failed'
+	/** The emailed code was wrong, expired, already used or for someone else. */
+	| 'code_confirmation_failed'
 	| 'mail_unavailable'
+	/** The account was deleted; the provider user is still being removed (design 3.4). */
+	| 'identity_deleted'
+	/** The provider has no verified email for this identity, so it cannot be linked. */
+	| 'email_unverified'
 	| 'invalid_input'
 	/** Timed out: the API may or may not have completed the operation. */
 	| 'uncertain'
@@ -37,15 +38,13 @@ export type Reason =
 export type Outcome<T> = { ok: true; value: T } | { ok: false; reason: Reason; retryAfter?: number };
 
 const KNOWN = new Set<Reason>([
-	'invalid_credentials',
 	'not_authenticated',
 	'too_many_attempts',
 	'registration_closed',
-	'invalid_or_expired_token',
-	'password_too_short',
-	'password_too_long',
-	'password_confirmation_failed',
-	'mail_unavailable'
+	'code_confirmation_failed',
+	'mail_unavailable',
+	'email_unverified',
+	'identity_deleted'
 ]);
 
 async function call(
@@ -112,93 +111,53 @@ export async function getViewer(api: ApiTransport, secret: string): Promise<Outc
 		: { ok: false, reason: 'unavailable' };
 }
 
-export async function signIn(
+/**
+ * After sign-in through the provider: the viewer for its access token, linking the
+ * identity to its account first if needed (POST /auth/provider-session).
+ */
+export async function linkProviderSession(
 	api: ApiTransport,
-	input: { email: string; password: string },
+	accessToken: string,
+	signedInAt: number,
 	clientIp: string
-): Promise<Outcome<{ secret: string; viewer: Viewer }>> {
-	const outcome = await call(api, 'createSession', { body: input, clientIp });
+): Promise<Outcome<Viewer>> {
+	const outcome = await call(api, 'linkProviderSession', { bearer: accessToken, signedInAt, clientIp });
 	if (!outcome.ok) return outcome;
-	const body = outcome.value as Partial<SessionOut> | null;
-	if (
-		!body ||
-		typeof body.session_secret !== 'string' ||
-		!/^[A-Za-z0-9_-]{43,128}$/.test(body.session_secret) ||
-		!isViewerOut(body.viewer)
-	) {
-		return { ok: false, reason: 'unavailable' };
-	}
-	return { ok: true, value: { secret: body.session_secret, viewer: toViewer(body.viewer) } };
+	return isViewerOut(outcome.value)
+		? { ok: true, value: toViewer(outcome.value) }
+		: { ok: false, reason: 'unavailable' };
 }
 
-export async function signOut(api: ApiTransport, secret: string): Promise<Outcome<null>> {
-	return done(await call(api, 'deleteSession', { bearer: secret }));
-}
 
-export async function register(
-	api: ApiTransport,
-	input: { email: string; password: string; display_name: string | null },
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'register', { body: input, clientIp }));
-}
-
-export async function confirmEmail(api: ApiTransport, token: string): Promise<Outcome<null>> {
-	return done(await call(api, 'confirmEmail', { body: { token } }));
-}
-
-export async function resendVerification(
-	api: ApiTransport,
-	secret: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'resendVerification', { bearer: secret }));
-}
-
-export async function requestPasswordReset(
-	api: ApiTransport,
-	email: string,
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'requestPasswordReset', { body: { email }, clientIp }));
-}
-
-export async function resetPassword(
-	api: ApiTransport,
-	token: string,
-	newPassword: string,
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(
-		await call(api, 'resetPassword', {
-			body: { token, new_password: newPassword },
-			clientIp
-		})
-	);
-}
-
-export async function changePassword(
-	api: ApiTransport,
-	secret: string,
-	input: { current_password: string; new_password: string },
-	clientIp: string
-): Promise<Outcome<null>> {
-	return done(await call(api, 'changePassword', { bearer: secret, body: input, clientIp }));
-}
+/** A fresh confirmation: a code the provider emailed to the person's own address (design 3.4). */
+export type Confirmation = { code: string };
 
 export async function deleteAccount(
 	api: ApiTransport,
 	secret: string,
-	password: string,
+	confirmation: Confirmation,
 	clientIp: string
 ): Promise<Outcome<null>> {
-	return done(await call(api, 'deleteAccount', { bearer: secret, body: { password }, clientIp }));
+	return done(await call(api, 'deleteAccount', { bearer: secret, body: confirmation, clientIp }));
 }
 
 export async function revokeAllSessions(
 	api: ApiTransport,
 	secret: string,
-	password: string,
+	confirmation: Confirmation,
 	clientIp: string
 ): Promise<Outcome<null>> {
-	return done(await call(api, 'revokeAllSessions', { bearer: secret, body: { password }, clientIp }));
+	return done(await call(api, 'revokeAllSessions', { bearer: secret, body: confirmation, clientIp }));
+}
+
+/**
+ * Asks the API to email a fresh code to the signed-in person's own address (provider
+ * sign-ins). The answer is the same whether or not a mail went out.
+ */
+export async function sendConfirmationCode(
+	api: ApiTransport,
+	secret: string,
+	clientIp: string
+): Promise<Outcome<null>> {
+	return done(await call(api, 'sendConfirmationCode', { bearer: secret, clientIp }));
 }

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Notice from '#lib/components/Notice.svelte';
+	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
+	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
 	import type { PageProps } from './$types';
 
@@ -7,7 +9,8 @@
 	const account = $derived(data.account);
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? authMessage(form.error) : undefined;
-	const doneFor = (name: string) => Boolean(form && form.form === name && 'done' in form && form.done);
+	const codeSentFor = (name: string) =>
+		Boolean(form && form.form === name && 'codeSent' in form && form.codeSent);
 	const expires = $derived(
 		new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
 			new Date(account.sessionExpiresAt)
@@ -22,7 +25,9 @@
 
 <p><a href="/profile">Me</a></p>
 <h1>Account and security</h1>
-<p class="lede">How you sign in, and the account itself. Each change here asks for your password.</p>
+<p class="lede">
+	How you sign in, and the account itself. Each change here asks for a code we email you.
+</p>
 
 <section class="card" aria-labelledby="account-heading">
 	<h2 id="account-heading">Account</h2>
@@ -33,85 +38,33 @@
 			<dt>Name</dt>
 			<dd>{account.displayName}</dd>
 		{/if}
-		<dt>Email</dt>
-		<dd data-testid="email-status">{account.emailVerified ? 'Confirmed' : 'Not confirmed'}</dd>
+		<dt>Signs in with</dt>
+		<dd>Google or a code emailed to this address</dd>
 		<dt>Session ends</dt>
-		<dd>{expires} UTC <span class="hint">(sessions last seven days)</span></dd>
+		<dd>
+			{expires} UTC
+			<span class="hint">(after 30 days without use, and at most 90 days after you signed in)</span>
+		</dd>
 	</dl>
 </section>
 
-<section class="card" aria-labelledby="password-heading">
-	<h2 id="password-heading">Change password</h2>
-	{#if doneFor('password')}
-		<Notice title="Password changed" tone="ok">
-			<p>Other devices were signed out. This one stays signed in.</p>
-		</Notice>
-	{/if}
-	<form method="POST" action="?/password" class="form" novalidate>
-		{#if errorFor('password')}
-			<p class="form-error" role="alert">{errorFor('password')}</p>
-		{/if}
-		<div class="field">
-			<label for="current_password">Current password</label>
-			<input
-				id="current_password"
-				name="current_password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
-		<div class="field">
-			<label for="new_password">New password</label>
-			<input
-				id="new_password"
-				name="new_password"
-				type="password"
-				autocomplete="new-password"
-				required
-				minlength="15"
-				maxlength="128"
-				aria-describedby="new-password-hint"
-			/>
-			<p class="hint" id="new-password-hint">15 to 128 characters.</p>
-		</div>
-		<div class="field">
-			<label for="new_password_confirm">Repeat new password</label>
-			<input
-				id="new_password_confirm"
-				name="new_password_confirm"
-				type="password"
-				autocomplete="new-password"
-				required
-				minlength="15"
-				maxlength="128"
-			/>
-		</div>
-		<div class="form-actions">
-			<button class="button" type="submit">Change password</button>
-		</div>
-	</form>
-</section>
 
 <section class="card" aria-labelledby="everywhere-heading">
 	<h2 id="everywhere-heading">Sign out everywhere</h2>
-	<p>Ends every session for this account, including this one. Confirm with your password.</p>
+	<p>
+		Ends every session for this account, including this one. Confirm with a code we email you.
+	</p>
+	<CodeRequestForm id="revoke" form="revokeAll" />
 	<form method="POST" action="?/revokeAll" class="form" novalidate>
 		{#if errorFor('revokeAll')}
 			<p class="form-error" role="alert">{errorFor('revokeAll')}</p>
 		{/if}
-		<div class="field">
-			<label for="revoke_password">Password</label>
-			<input
-				id="revoke_password"
-				name="password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
+		<FreshConfirmation
+			id="revoke"
+			codeSent={codeSentFor('revokeAll')}
+			focusCode={codeSentFor('revokeAll') && !errorFor('revokeAll')}
+			email={account.email}
+		/>
 		<div class="form-actions">
 			<button class="button secondary" type="submit">Sign out everywhere</button>
 		</div>
@@ -131,21 +84,17 @@
 		wrote. People who already saw or copied something you shared publicly keep their copy.
 		<a href="/privacy#deletion">More about what deletion removes and keeps</a>.
 	</p>
+	<CodeRequestForm id="delete" form="deleteAccount" />
 	<form method="POST" action="?/deleteAccount" class="form" novalidate>
 		{#if errorFor('deleteAccount')}
 			<p class="form-error" role="alert">{errorFor('deleteAccount')}</p>
 		{/if}
-		<div class="field">
-			<label for="delete_password">Password</label>
-			<input
-				id="delete_password"
-				name="password"
-				type="password"
-				autocomplete="current-password"
-				required
-				maxlength="1024"
-			/>
-		</div>
+		<FreshConfirmation
+			id="delete"
+			codeSent={codeSentFor('deleteAccount')}
+			focusCode={codeSentFor('deleteAccount') && !errorFor('deleteAccount')}
+			email={account.email}
+		/>
 		<label class="choice"><input type="checkbox" name="confirm" /> Delete my account and records</label>
 		<div class="form-actions">
 			<button class="button danger" type="submit">Delete account</button>
@@ -170,9 +119,16 @@
 
 	dl {
 		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.35rem 1rem;
+		gap: 0.1rem;
 		margin: 0 0 1rem;
+	}
+
+	/* Two columns only where there is room; narrow screens stack, as everywhere (app.css). */
+	@media (min-width: 30.0625rem) {
+		dl {
+			grid-template-columns: max-content 1fr;
+			gap: 0.35rem 1rem;
+		}
 	}
 
 	dt {

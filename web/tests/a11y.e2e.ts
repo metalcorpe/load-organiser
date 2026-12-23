@@ -2,12 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-	PASSWORD,
 	apiCall,
 	apiSession,
 	createAccount,
-	reviewerCredentials,
-	reviewerSession
+	reviewerEmail,
+	reviewerSession,
+	signInByCode
 } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -169,9 +169,8 @@ async function world(): Promise<World> {
 				'/privacy',
 				'/support',
 				'/status',
-				'/sign-in',
-				'/register',
-				'/forgot-password'
+				// Our code page, through the provider's authorize step.
+				'/sign-in'
 			],
 			member: [
 				'/jumps',
@@ -188,23 +187,21 @@ async function world(): Promise<World> {
 				`/jumps/${jump.id}/share`,
 				'/history',
 				'/history/baseline',
-				// Statistics for all years and for one, and a year without jumps.
-				'/stats',
-				'/stats?year=2026',
-				'/stats?year=2020',
+				// Statistics for one year, and a year without jumps.
+				'/history?year=2026',
+				'/history?year=2020',
 				'/activity',
 				'/people',
 				'/profile',
 				'/profile/account',
 				'/profile/public',
 				'/profile/data',
-				'/records',
 				'/records/import',
 				'/records/print',
 				// With the optional wing loading column.
 				'/records/print?loading=yes',
 				// The spreadsheet download refused (dates out of order), with its message.
-				'/records?spreadsheet=date_range_invalid&from=2026-10-02&until=2026-10-01',
+				'/profile/data?spreadsheet=date_range_invalid&from=2026-10-02&until=2026-10-01',
 				'/gear',
 				`/gear/${component.id}`,
 				'/places',
@@ -224,11 +221,8 @@ async function world(): Promise<World> {
 	};
 }
 
-async function signIn(page: Page, email: string, password = PASSWORD) {
-	await page.goto('/sign-in');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string) {
+	await signInByCode(page, email);
 	await expect(page.getByTestId('current-account')).toBeVisible();
 }
 
@@ -270,19 +264,8 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 		test.describe(scheme, () => {
 			test.use({ colorScheme: scheme });
 
-			test('public pages, signed out, and the sign-in sheet', async ({ page }) => {
+			test('public pages and sign-in, signed out', async ({ page }) => {
 				await scan(page, shared.paths.guest);
-				await page.goto('/');
-				await expect(page.locator('html[data-sign-in-sheet="ready"]')).toHaveCount(1);
-				await page.locator('header a[data-sign-in]').click();
-				await expect(page.getByRole('dialog')).toBeVisible();
-				expect.soft(await violations(page), 'sign-in sheet').toEqual([]);
-				// With its field errors, and with the password shown.
-				await page.getByRole('dialog').getByRole('button', { name: 'Sign in' }).click();
-				await expect(page.locator('#sheet-email-error')).toBeVisible();
-				await page.getByRole('dialog').getByRole('button', { name: 'Show password' }).click();
-				expect.soft(await violations(page), 'sign-in sheet with errors').toEqual([]);
-				await page.keyboard.press('Escape');
 
 				// The board with its filter panel and every group open.
 				await page.goto('/');
@@ -290,32 +273,28 @@ test.describe('accessibility (axe, WCAG 2.2 A/AA)', () => {
 				await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
 				expect.soft(await violations(page), 'board filters open').toEqual([]);
 
-				// Registration and sign-in after an empty submission (field errors).
-				for (const [path, button] of [
-					['/register', 'Create account'],
-					['/sign-in', 'Sign in']
-				]) {
-					await page.goto(path);
-					await page.getByRole('main').getByRole('button', { name: button }).click();
-					await expect(page.getByRole('alert')).toBeVisible();
-					expect.soft(await violations(page), `${path} with errors`).toEqual([]);
-				}
+				// Sign-in after an empty submission (our code page, with its error).
+				await page.goto('/sign-in');
+				await page.getByRole('main').getByRole('button', { name: 'Email me a code' }).click();
+				await expect(page.getByRole('alert')).toBeVisible();
+				expect.soft(await violations(page), 'sign-in with errors').toEqual([]);
 			});
 
 			test('member pages', async ({ page }) => {
 				await signIn(page, shared.member);
 				await scan(page, shared.paths.member);
 				// The export details folded under "What's included?", opened.
-				for (const path of ['/records', '/profile/data']) {
+				for (const path of ['/profile/data']) {
 					await page.goto(path);
-					await page.locator('summary', { hasText: "What's included?" }).click();
+					for (const summary of await page.locator('summary', { hasText: "What's included?" }).all())
+						await summary.click();
 					expect.soft(await violations(page), `${path} details open`).toEqual([]);
 				}
 			});
 
 			test('maintenance pages', async ({ page }) => {
-				const { email, password } = reviewerCredentials();
-				await signIn(page, email, password);
+				const email = reviewerEmail();
+				await signIn(page, email);
 				await scan(page, shared.paths.reviewer);
 			});
 		});

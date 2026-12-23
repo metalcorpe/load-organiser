@@ -1,9 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { requireReviewer } from './reviewer.ts';
+import { readSessionSecret } from './session.ts';
 import { isPrivateRoute, requireViewer, type Viewer } from './viewer.ts';
+
+// This request's provider access token, as opened from the sealed cookie (neon/session.ts).
+vi.mock('./session.ts', async (original) => ({
+	...(await original<typeof import('./session.ts')>()),
+	readSessionSecret: vi.fn(() => 'eyJ.provider-token')
+}));
 
 const PRIVATE_ROUTES = join(import.meta.dirname, '../../routes/(private)');
 
@@ -41,8 +48,8 @@ describe('private route guard', () => {
 
 	it('requireReviewer redirects anonymous viewers and hides tools from members', () => {
 		const url = new URL('https://app.example/review');
-		const secret = 'a'.repeat(43);
-		const cookies = { get: () => secret } as never;
+		const secret = readSessionSecret({} as never);
+		const cookies = {} as never;
 		const member: Viewer = {
 			accountId: 'a',
 			personId: 'p',

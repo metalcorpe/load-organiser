@@ -83,14 +83,46 @@ describe('createApiTransport', () => {
 		await createApiTransport({ fetch, origin: ORIGIN }).request('restoreRecords', {
 			bearer: 'secret',
 			rawBody: raw,
-			confirmPassword: 'pass phrase'
+			confirmCode: '123456'
 		});
 		const [url, init] = fetch.mock.calls[0];
 		expect(url).toBe('https://api.example.org/api/skydiver/v1/records/restore');
 		expect(init.body).toBe(raw);
 		const headers = new Headers(init.headers);
 		expect(headers.get('content-type')).toBe('application/json');
-		expect(headers.get('x-organiser-confirm-password')).toBe('pass phrase');
+		expect(headers.get('x-organiser-confirm-code')).toBe('123456');
+	});
+
+	it('sends when a provider sign-in happened with its bearer, never alone', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, {}));
+		const api = createApiTransport({ fetch, origin: ORIGIN });
+		await api.request('getSession', { bearer: 'eyJ.token', signedInAt: 1795719519 });
+		await api.request('getHealth', { signedInAt: 1795719519 });
+		await api.request('getSession', { bearer: 'eyJ.token', signedInAt: Number.NaN });
+		const sent = fetch.mock.calls.map(([, init]) => new Headers(init.headers).get('x-organiser-signed-in-at'));
+		expect(sent).toEqual(['1795719519', null, null]);
+	});
+
+	it('sends a fresh emailed code for restore in its own header', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, { outcome: 'restored' }));
+		await createApiTransport({ fetch, origin: ORIGIN }).request('restoreRecords', {
+			bearer: 'eyJ.token',
+			rawBody: new TextEncoder().encode('{}'),
+			confirmCode: '123456'
+		});
+		const headers = new Headers(fetch.mock.calls[0][1].headers);
+		expect(headers.get('x-organiser-confirm-code')).toBe('123456');
+		expect(headers.has('x-organiser-confirm-password')).toBe(false);
+	});
+
+	it('asks for a confirmation code with the bearer only', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(202, { status: 'accepted' }));
+		await createApiTransport({ fetch, origin: ORIGIN }).request('sendConfirmationCode', {
+			bearer: 'eyJ.token'
+		});
+		const [url, init] = fetch.mock.calls[0];
+		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/confirmation-code');
+		expect(init.method).toBe('POST');
 	});
 
 	it('sends an import file as CSV with its choices in the allowlisted query only', async () => {
@@ -113,7 +145,7 @@ describe('createApiTransport', () => {
 		).toEqual({ kind: 'invalid_request' });
 	});
 
-	it('passes an export through as text without parsing it', async () => {
+	it('passes an export through as a stream without reading it whole', async () => {
 		const file = '{"format":"load-organiser.personal-records","version":1}';
 		const fetch = vi.fn<FetchLike>(
 			async () => new Response(file, { headers: { 'content-type': 'application/json' } })
@@ -121,9 +153,49 @@ describe('createApiTransport', () => {
 		const result = await createApiTransport({ fetch, origin: ORIGIN }).request('exportRecords', {
 			bearer: 'secret'
 		});
-		expect(result).toEqual({ kind: 'response', status: 200, body: file });
+		expect(result).toMatchObject({ kind: 'response', status: 200 });
+		const body = result.kind === 'response' ? result.body : null;
+		expect(body).toBeInstanceOf(ReadableStream);
+		expect(await new Response(body as ReadableStream).text()).toBe(file);
 		const headers = new Headers(fetch.mock.calls[0][1].headers);
 		expect(headers.has('x-organiser-confirm-password')).toBe(false);
+	});
+
+	it('refuses an export stream beyond its cap, declared or not', async () => {
+		const big = 41 * 1024 * 1024;
+		const declared = vi.fn<FetchLike>(
+			async () =>
+				new Response('{}', {
+					headers: { 'content-type': 'application/json', 'content-length': String(big) }
+				})
+		);
+		expect(
+			await createApiTransport({ fetch: declared, origin: ORIGIN }).request('exportRecords')
+		).toEqual({ kind: 'invalid_response' });
+		const chunk = new Uint8Array(1024 * 1024);
+		let sent = 0;
+		const endless = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				sent += 1;
+				controller.enqueue(chunk);
+			}
+		});
+		const undeclared = vi.fn<FetchLike>(
+			async () => new Response(endless, { headers: { 'content-type': 'application/json' } })
+		);
+		const result = await createApiTransport({ fetch: undeclared, origin: ORIGIN }).request(
+			'exportRecords'
+		);
+		const body = result.kind === 'response' ? (result.body as ReadableStream) : null;
+		await expect(new Response(body).arrayBuffer()).rejects.toThrow();
+		expect(sent).toBeLessThan(50);
+	});
+
+	it('sends a restore file as the uploaded file itself, not a copy', async () => {
+		const fetch = vi.fn<FetchLike>(async () => json(200, { outcome: 'restored' }));
+		const file = new File(['{ "format" : 1 }'], 'records.json');
+		await createApiTransport({ fetch, origin: ORIGIN }).request('checkRestore', { rawBody: file });
+		expect(fetch.mock.calls[0][1].body).toBe(file);
 	});
 
 	it('accepts only a lowercase handle as a handle path parameter', async () => {
@@ -256,13 +328,13 @@ describe('createApiTransport', () => {
 	it('sends JSON bodies, bearer credentials and the proxy-keyed client address only', async () => {
 		const fetch = vi.fn<FetchLike>(async () => json(201, { ok: true }));
 		await createApiTransport({ fetch, origin: ORIGIN, proxyKey: 'k'.repeat(32) }).request(
-			'createSession',
-			{ body: { email: 'e' }, bearer: 'secret', clientIp: '203.0.113.9' }
+			'revokeAllSessions',
+			{ body: { code: '123456' }, bearer: 'secret', clientIp: '203.0.113.9' }
 		);
 		const [url, init] = fetch.mock.calls[0];
-		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/sessions');
+		expect(url).toBe('https://api.example.org/api/skydiver/v1/auth/sessions/revoke-all');
 		expect(init.method).toBe('POST');
-		expect(init.body).toBe('{"email":"e"}');
+		expect(init.body).toBe('{"code":"123456"}');
 		const headers = new Headers(init.headers);
 		expect(headers.get('authorization')).toBe('Bearer secret');
 		expect(headers.get('content-type')).toBe('application/json');
@@ -291,7 +363,7 @@ describe('createApiTransport', () => {
 
 	it('handles 204 and Retry-After', async () => {
 		const empty = vi.fn<FetchLike>(async () => new Response(null, { status: 204 }));
-		expect(await createApiTransport({ fetch: empty, origin: ORIGIN }).request('deleteSession')).toEqual({
+		expect(await createApiTransport({ fetch: empty, origin: ORIGIN }).request('sendConfirmationCode')).toEqual({
 			kind: 'response',
 			status: 204,
 			body: null
@@ -299,7 +371,7 @@ describe('createApiTransport', () => {
 		const limited = vi.fn<FetchLike>(async () =>
 			json(429, { detail: 'too_many_attempts' }, { 'retry-after': '900' })
 		);
-		expect(await createApiTransport({ fetch: limited, origin: ORIGIN }).request('createSession')).toEqual({
+		expect(await createApiTransport({ fetch: limited, origin: ORIGIN }).request('sendConfirmationCode')).toEqual({
 			kind: 'response',
 			status: 429,
 			body: { detail: 'too_many_attempts' },

@@ -76,6 +76,8 @@ class Rig:
     archived_at: datetime | None
     version: int
     fingerprint: str = ""
+    # The one rig the owner usually jumps (at most one; never an archived rig).
+    usual: bool = False
 
 
 @dataclass(frozen=True)
@@ -139,9 +141,14 @@ class JumpsDue:
 @dataclass(frozen=True)
 class DueItem:
     component: Component
-    due: policy.Due | None  # None for a jump-count limit
+    # None for a jump-count limit (`jumps`) and for an unknown repack date (neither).
+    due: policy.Due | None
     status: policy.DueStatus
     jumps: JumpsDue | None = None
+
+    @property
+    def repack_unknown(self) -> bool:
+        return self.due is None and self.jumps is None
 
 
 @dataclass(frozen=True)
@@ -202,7 +209,14 @@ class GearStore(Protocol):
         now: datetime,
         *,
         expected_version: int,
-    ) -> None: ...
+    ) -> None:
+        """Compare-and-swap; raises EditConflict if the version moved or another rig
+        was marked usual at the same time."""
+        ...
+
+    def clear_usual(self, actor: Actor, now: datetime, *, keep: uuid.UUID) -> None:
+        """Unmark every other usual rig of the owner (each one's version moves)."""
+        ...
 
     def memberships(
         self, actor: Actor, *, component_id: uuid.UUID | None = None
@@ -311,12 +325,14 @@ class GearService:
             ComponentSummary(c, current.get(c.id), due.get(c.id)) for c in components
         ]
 
-    def due(self, actor: Actor) -> list[DueItem]:
+    def due(self, actor: Actor, *, unknown: bool = False) -> list[DueItem]:
         """Every date coming due on the owner's current (not archived) gear, and
-        every jump-count limit, overdue first, then soon, then later; dates soonest
-        first. Three queries whatever the amount of gear. The status uses the latest
-        calendar date anywhere, so an item reads overdue no later than its owner's
-        own day (a few hours early at most, never late)."""
+        every jump-count limit, overdue first, then unknown, then soon, then later;
+        dates soonest first. With `unknown`, also each reserve with no repack
+        recorded (its repack date is unknown). Three queries whatever the amount of
+        gear. The status uses the latest calendar date anywhere, so an item reads
+        overdue no later than its owner's own day (a few hours early at most, never
+        late)."""
         today = self._latest_local_date()
         with self._stores() as store:
             components = store.list_components(actor, archived=False)
@@ -339,6 +355,12 @@ class GearService:
                 end_of_life_on=c.end_of_life_on,
             )
         ]
+        if unknown:
+            items.extend(
+                DueItem(c, None, policy.DueStatus.UNKNOWN)
+                for c in components
+                if policy.repack_unknown(c.kind, by_component.get(c.id, []))
+            )
         for c in components:
             if c.jump_limit is None or c.jump_limit_service_kind is None:
                 continue
@@ -365,15 +387,23 @@ class GearService:
                     ),
                 )
             )
-        rank = {policy.DueStatus.OVERDUE: 0, policy.DueStatus.SOON: 1}
+        rank = {
+            policy.DueStatus.OVERDUE: 0,
+            policy.DueStatus.UNKNOWN: 1,
+            policy.DueStatus.SOON: 2,
+        }
         return sorted(
             items,
             key=lambda i: (
-                rank.get(i.status, 2),
+                rank.get(i.status, 3),
                 i.due.due_on if i.due else date.max,
                 -(i.jumps.used - i.jumps.limit) if i.jumps else 0,
                 i.component.label.casefold(),
-                i.due.kind if i.due else policy.DueKind.JUMP_LIMIT,
+                i.due.kind
+                if i.due
+                else policy.DueKind.REPACK_UNKNOWN
+                if i.repack_unknown
+                else policy.DueKind.JUMP_LIMIT,
             ),
         )
 
@@ -564,6 +594,7 @@ class GearService:
         label: str | None,
         archived: bool | None,
         expected_version: int | None,
+        usual: bool | None = None,
     ) -> Rig:
         now = self._clock()
         with self._stores() as store:
@@ -573,6 +604,16 @@ class GearService:
                 values["label"] = _label(label)
             if archived is not None and (current.archived_at is not None) != archived:
                 values["archived_at"] = now if archived else None
+                # Archived or restored, a rig is not the usual one (until marked again).
+                values["usual"] = False
+            if usual:
+                if archived or (archived is None and current.archived_at is not None):
+                    raise RuleError("rig_archived")
+                if not current.usual:
+                    store.clear_usual(actor, now, keep=rig_id)
+                    values["usual"] = True
+            elif usual is False and current.usual:
+                values["usual"] = False
             if values:
                 store.update_rig(
                     actor, rig_id, values, now, expected_version=current.version

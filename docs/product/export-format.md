@@ -38,7 +38,7 @@ Every object rejects unknown keys and every list is bounded, so a valid file can
 | `rig_stints` | Which component was in which rig, `from_on`/`until_on` (never overlapping per component) |
 | `service_entries` | Kind, done/due dates, performed by, notes (100 per component) |
 | `gear_events` | Gear history: kind, detail, time |
-| `jumps` | Every jump field, its `links` (5), `component_ids` actually used (10) and `source` (`manual`/`restored`/`imported`) (2,000). `aircraft` (free text, at most 60 characters) and `exit_weight_grams` (the exit weight on that jump, 30,000–250,000 grams) are optional: files without them restore with none |
+| `jumps` | Every jump field, its `links` (5), `component_ids` actually used (10) and `source` (`manual`/`restored`/`imported`) (20,000). `aircraft` (free text, at most 60 characters), `exit_weight_grams` (the exit weight on that jump, 30,000–250,000 grams) and `tandem_role` (`instructor` or `passenger`, only on a `tandem`) are optional: files without them restore with none |
 | `jump_events` | Jump history: `created`, `corrected` (earlier and new facts; notes/links only "changed"; a change of many jumps adds `batch` with its ID, the version it produced and the earlier gear, and its undo adds `undo_of`; a restore drops these two markers, so a restored history can never be undone), `from_export`, and sharing: `post_published`, `post_audience`, `post_unpublished`. Restore copies sharing entries as history only and never republishes a post |
 | `baseline` | Prior jump count: `prior_jumps` before `before_on`, `source`; or `null` |
 | `baseline_events` | `declared`, `corrected` (from/to), `removed`, `from_export` |
@@ -57,7 +57,7 @@ Password or hash, sessions, email address, roles, follow approvals, publications
 
 ## Restore
 
-Profile → Your data → Restore. The raw file is limited to 8 MiB and the normalised content to 4 MiB.
+Profile → Your data → Restore. The raw file is limited to 40 MiB and the normalised content to 32 MiB (a 20,000-jump logbook with short notes is about 15 MiB).
 
 1. **Check** validates the whole file without writing. It shows the counts, what will become private or lose a link, and whether this account can take it.
 2. **Restore** needs a confirmed email and the account password. It is limited to three attempts per account per day.

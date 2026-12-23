@@ -31,6 +31,7 @@ from app.skydiver.imports.policy import Options
 from app.skydiver.imports.service import ImportService, LimitReached, PlaceName
 from app.skydiver.imports.store import SqlImportStore, sql_import_store_factory
 from app.skydiver.logbook.api import create_router as create_logbook_router
+from app.skydiver.logbook.policy import MAX_JUMPS
 from app.skydiver.logbook.service import LimitReached as JumpLimitReached
 from app.skydiver.logbook.service import LogbookService
 from app.skydiver.logbook.store import sql_logbook_store_factory
@@ -41,7 +42,7 @@ from app.skydiver.records.api import PASSWORD_HEADER
 from app.skydiver.records.api import create_router as create_records_router
 from app.skydiver.records.service import RecordsService
 from app.skydiver.records.store import sql_records_store_factory
-from app.tests.skydiver.support import PASSWORD, Accounts
+from app.tests.skydiver.support import PASSWORD, Accounts, seed_jumps
 
 NOW = datetime(2026, 11, 12, 12, 0, tzinfo=UTC)
 SOURCE = {"source_url": "https://example.org/dz", "checked_on": "2026-11-01"}
@@ -151,6 +152,15 @@ def _count(model: Any, actor: Actor) -> int:
         )
 
 
+def _fill(api: Api, secret: str, count: int) -> None:
+    """`count` jumps logged earlier (numbered from 100,000), written in bulk."""
+    place = api.ok("POST", "/places", secret, {"name": f"Old field {uuid.uuid4().hex[:6]}", "country": "PT"}, 201)  # fmt: skip
+    seed_jumps(
+        _actor(api, secret).person_id, count, place_id=uuid.UUID(place["id"]),
+        first_number=100_000,
+    )  # fmt: skip
+
+
 def _bulk(count: int, first: int = 1, place: str = "Bulk field") -> bytes:
     return _csv(
         *(f"2020-01-01,{n},{place},belly,,," for n in range(first, first + count))
@@ -191,7 +201,7 @@ def test_check_previews_every_rule_without_writing(api: Api) -> None:
         "date": 0, "number": 1, "place": 2, "type": 3, "altitude": 4, "freefall": 5,
         "notes": 6,
     }  # fmt: skip
-    assert (p["rows_total"], p["rows_ok"], p["room"]) == (9, 4, 1999)
+    assert (p["rows_total"], p["rows_ok"], p["room"]) == (9, 4, MAX_JUMPS - 1)
     assert p["new_places"] == ["New strip"]
     assert p["problems_total"] == 5
     assert [(x["row"], x["code"]) for x in p["problems"]] == [
@@ -308,8 +318,8 @@ def test_files_that_cannot_be_read_are_refused(api: Api) -> None:
 def test_the_jump_limit_refuses_the_whole_import_with_no_writes(api: Api) -> None:
     owner = api.accounts.session()
     actor = _actor(api, owner)
-    assert api.run(owner, _bulk(1995), country="PT").json()["outcome"] == "imported"
-    assert _count(SkydiverJump, actor) == 1995
+    _fill(api, owner, MAX_JUMPS - 5)
+    assert _count(SkydiverJump, actor) == MAX_JUMPS - 5
     extra = _bulk(10, first=5000, place="Second field")
     preview = api.check(owner, extra, country="PT").json()
     assert (preview["rows_ok"], preview["room"]) == (10, 5)
@@ -319,7 +329,7 @@ def test_the_jump_limit_refuses_the_whole_import_with_no_writes(api: Api) -> Non
         409,
         "jump_limit_reached",
     )
-    assert _count(SkydiverJump, actor) == 1995
+    assert _count(SkydiverJump, actor) == MAX_JUMPS - 5
     assert _count(SkydiverProvisionalPlace, actor) == places
     assert _count(SkydiverJumpImport, actor) == imports
 
@@ -424,7 +434,7 @@ def test_two_imports_at_once_never_pass_the_jump_limit_together(api: Api) -> Non
     """Both imports start counting at once; only one may pass the limit."""
     owner = api.accounts.session()
     actor = _actor(api, owner)
-    api.run(owner, _bulk(1990), country="PT")
+    _fill(api, owner, MAX_JUMPS - 10)
     files = [_bulk(8, first=3000, place="Race A"), _bulk(8, first=4000, place="Race B")]
     both_counted = threading.Barrier(2, timeout=10)
     lock = threading.Lock()
@@ -451,8 +461,8 @@ def test_two_imports_at_once_never_pass_the_jump_limit_together(api: Api) -> Non
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = sorted(pool.map(attempt, files))
     assert results == ["imported", "jump_limit_reached"]
-    assert _count(SkydiverJump, actor) == 1998
-    assert _count(SkydiverJumpImport, actor) == 2
+    assert _count(SkydiverJump, actor) == MAX_JUMPS - 2
+    assert _count(SkydiverJumpImport, actor) == 1
 
 
 def test_the_same_file_imported_twice_at_once_is_written_once(api: Api) -> None:
@@ -495,7 +505,7 @@ def test_an_import_and_a_jump_logged_meanwhile_never_pass_the_jump_limit(
 ) -> None:
     owner = api.accounts.session()
     actor = _actor(api, owner)
-    api.run(owner, _bulk(1995), country="PT")
+    _fill(api, owner, MAX_JUMPS - 5)
     place = uuid.UUID(api.ok("GET", "/places", owner)[0]["id"])
     counted = threading.Event()
 
@@ -530,7 +540,7 @@ def test_an_import_and_a_jump_logged_meanwhile_never_pass_the_jump_limit(
             "imported",
             "jump_limit_reached",
         )
-    assert _count(SkydiverJump, actor) == 2000
+    assert _count(SkydiverJump, actor) == MAX_JUMPS
 
 
 def test_an_import_and_a_place_added_meanwhile_never_pass_the_place_limit(
@@ -699,3 +709,67 @@ def test_an_aircraft_column_is_imported_as_written(api: Api) -> None:
     unread = api.check(other, raw, country="GR", col_aircraft="none").json()
     assert unread["columns"]["aircraft"] is None
     assert unread["problems"] == []
+
+
+def _years(*spans: tuple[int, int]) -> bytes:
+    """`count` numbered rows dated in `year` for each (year, count), in file order."""
+    rows, number = [], 1
+    for year, count in spans:
+        for i in range(count):
+            rows.append(f"{year}-{1 + i % 12:02d}-{1 + i % 28:02d},{number},Long field,belly,,,")  # fmt: skip
+            number += 1
+    return _csv(*rows)
+
+
+def test_a_file_longer_than_one_import_is_imported_by_chosen_dates(api: Api) -> None:
+    owner = api.accounts.session()
+    actor = _actor(api, owner)
+    raw = _years((2019, 1500), (2020, 900), (2021, 100))
+    whole = api.check(owner, raw, country="PT").json()
+    assert (whole["rows_ok"], whole["import_max"], whole["limit"]) == (2500, 2000, MAX_JUMPS)  # fmt: skip
+    assert whole["years"] == [
+        {"year": 2019, "rows": 1500}, {"year": 2020, "rows": 900}, {"year": 2021, "rows": 100},
+    ]  # fmt: skip
+    assert whole["rows_not_chosen"] == 0
+    refused = api.run(owner, raw, country="PT")
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422,
+        "selection_required",
+    )
+    assert _count(SkydiverJump, actor) == 0
+
+    early = {"country": "PT", "until_on": "2019-12-31"}
+    chosen = api.check(owner, raw, **early).json()
+    assert (chosen["rows_ok"], chosen["rows_not_chosen"]) == (1500, 1000)
+    assert chosen["years"] == whole["years"]  # always the whole file, to choose from
+    assert chosen["fingerprint"] != whole["fingerprint"]
+    first = api.run(owner, raw, expected=chosen["fingerprint"], **early).json()
+    assert (first["outcome"], first["item"]["counts"]["jumps"]) == ("imported", 1500)
+    assert first["item"]["counts"]["not_chosen"] == 1000
+
+    late = {"country": "PT", "from_on": "2020-01-01", "until_on": "2021-12-31"}
+    second = api.run(owner, raw, **late).json()
+    assert (second["outcome"], second["item"]["counts"]["jumps"]) == ("imported", 1000)
+    assert _count(SkydiverJump, actor) == 2500
+    again = api.run(owner, raw, **early).json()
+    assert again["outcome"] == "already_imported"
+    assert _count(SkydiverJump, actor) == 2500
+
+
+def test_a_chosen_range_must_be_in_order(api: Api) -> None:
+    owner = api.accounts.session()
+    raw = _years((2019, 3))
+    response = api.check(owner, raw, country="PT", from_on="2020-01-01", until_on="2019-01-01")  # fmt: skip
+    assert (response.status_code, response.json()["detail"]) == (
+        422,
+        "date_range_invalid",
+    )
+
+
+def test_a_choice_that_leaves_nothing_imports_nothing(api: Api) -> None:
+    owner = api.accounts.session()
+    raw = _years((2019, 3))
+    check = api.check(owner, raw, country="PT", from_on="2023-01-01").json()
+    assert (check["rows_ok"], check["rows_not_chosen"]) == (0, 3)
+    refused = api.run(owner, raw, country="PT", from_on="2023-01-01")
+    assert (refused.status_code, refused.json()["detail"]) == (422, "nothing_to_import")

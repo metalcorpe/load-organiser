@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { PASSWORD, apiCall, createAccount, reviewerSession } from './support/accounts.ts';
+import { apiCall, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // The Map view of the dropzone directory (/dz?view=map). Tiles are never fetched from the real
@@ -117,8 +117,12 @@ const leafletCssApplied = (page: Page) =>
 		)
 	);
 
+// Signing in passes through the identity provider (a navigation, not part of the map page).
+const IDP = process.env.E2E_IDP_ISSUER ? `${process.env.E2E_IDP_ISSUER}/` : undefined;
 const offSite = (seen: Seen) =>
-	seen.external.filter((url) => !url.startsWith('https://tile.openstreetmap.org/'));
+	seen.external.filter(
+		(url) => !url.startsWith('https://tile.openstreetmap.org/') && !(IDP && url.startsWith(IDP))
+	);
 
 async function showMap(page: Page) {
 	await page.getByRole('button', { name: 'Show map' }).click();
@@ -290,10 +294,7 @@ test.describe('dropzone map', () => {
 		const { base, alpha } = shared;
 		// A phone 390px wide, short enough that a marker can be scrolled under the tab bar.
 		await page.setViewportSize({ width: 390, height: 560 });
-		await page.goto('/sign-in');
-		await page.getByLabel('Email', { exact: true }).fill(await createAccount({ label: 'dzmaptabs' }));
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Sign in' }).click();
+		await signInByCode(page, await createAccount({ label: 'dzmaptabs' }));
 		await expect(page.getByTestId('current-account')).toBeVisible();
 		const tabs = page.getByRole('navigation', { name: 'Primary' });
 		const targets: [string, RegExp][] = [

@@ -287,10 +287,12 @@ def test_round_trip_into_an_empty_account(api: Api) -> None:
         1,
     )
     text = raw.decode()
-    # No credentials, roles or account identity travel in the file.
+    # No credentials, roles or account identity travel in the file (a jump's
+    # `tandem_role` is a logbook fact, not an account role: keys are matched).
     for absent in (
         "password",
-        "role",
+        '"role"',
+        '"roles"',
         "email",
         "session",
         "owner_person_id",
@@ -719,6 +721,27 @@ def test_an_earlier_file_without_aircraft_restores_with_none(api: Api) -> None:
     assert response.json()["problem"] == "jumps[0].aircraft_invalid"
 
 
+def test_a_tandem_role_is_exported_and_restored(api: Api) -> None:
+    place = _place()
+    target = api.accounts.session()
+    jumps = [
+        _jump(place_id=place["id"], jump_type="tandem", tandem_role="passenger"),
+        _jump(place_id=place["id"], jumped_on="2026-10-02", jump_type="tandem"),
+    ]
+    done = api.restore(
+        target, json.dumps(_archive(places=[place], jumps=jumps)).encode()
+    )
+    assert done.status_code == 200, done.text
+    restored = json.loads(api.export(target))["records"]["jumps"]
+    # An earlier file has no role: restored as not recorded.
+    assert [j["tandem_role"] for j in restored] == ["passenger", None]
+    # A role on another type than a tandem is refused before any write.
+    jump = _jump(place_id=place["id"], tandem_role="instructor")
+    bad = json.dumps(_archive(places=[place], jumps=[jump])).encode()
+    response = api.send("/records/restore/check", api.accounts.session(), bad)
+    assert response.json()["problem"] == "jumps[0].tandem_role_invalid"
+
+
 def test_a_restored_history_never_carries_undo_markers(api: Api) -> None:
     """Undo reads only what the service wrote: markers planted in a file are dropped."""
     place = _place()
@@ -798,3 +821,28 @@ def test_the_accounts_own_exit_weight_wins_over_the_files(api: Api) -> None:
     assert api.restore(target, raw).status_code == 200
     kept = api.ok("GET", "/me/exit-weight", target)["exit_weight"]
     assert kept == {"grams": 75_500, "value": 75.5, "unit": "kg"}
+
+
+def test_a_refused_file_never_spends_the_confirmation(api: Api) -> None:
+    """The file and the emptiness are checked before the fresh confirmation is used, so a
+    wrong file or non-empty records do not cost an emailed code (or a password attempt)."""
+    owner, target = api.accounts.session(), api.accounts.session()
+    api.ok("POST", "/places", owner, {"name": "Strip", "country": "PT"}, 201)
+    raw = api.export(owner)
+    wrong = "not the password at all"
+    malformed = api.send("/records/restore", target, b"{not json", password=wrong)
+    assert malformed.json()["detail"] != "password_confirmation_failed", malformed.text
+    not_empty = api.restore(owner, raw, password=wrong)
+    assert (not_empty.status_code, not_empty.json()) == (
+        409,
+        {"detail": "records_not_empty"},
+    )
+    # A file already restored here answers so without asking again (nothing is written).
+    assert api.restore(target, raw).json()["outcome"] == "restored"
+    again = api.restore(target, raw, password=wrong)
+    assert (again.status_code, again.json()["outcome"]) == (200, "already_restored")
+    # A file that would be written still needs the confirmation.
+    other = api.accounts.session()
+    refused = api.restore(other, raw, password=wrong)
+    assert refused.json() == {"detail": "password_confirmation_failed"}
+    assert api.ok("GET", "/records", other)["empty"]

@@ -454,3 +454,12 @@ def test_statistics_of_two_thousand_entries() -> None:
     s = stats.stats(entries, year=None, latest=TODAY, place_name=_named)
     assert s.jumps == 2000 and sum(n for _, n in s.per_year) == 2000
     assert s.by_place.others + sum(n for _, n in s.by_place.items) == 2000
+
+
+def test_a_passenger_tandem_adds_no_currency() -> None:
+    counts = currency.counts_toward_currency
+    assert counts("belly", None)
+    assert counts("tandem", "instructor")
+    # No role recorded (older entries, imports): counted, and said beside the result.
+    assert counts("tandem", None)
+    assert not counts("tandem", "passenger")

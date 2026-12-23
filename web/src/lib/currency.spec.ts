@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, currencyState, localToday, type CurrencyIn } from './currency.ts';
+import {
+	addDays,
+	currencyAssumptions,
+	currencyState,
+	localToday,
+	type CurrencyIn
+} from './currency.ts';
 
 const c = (over: Partial<CurrencyIn> = {}): CurrencyIn => ({
 	licence: 'a',
 	threshold_days: 60,
+	last_jump_on: '2026-03-01',
 	current_until: '2026-04-30',
 	...over
 });
@@ -21,7 +28,7 @@ describe('currencyState', () => {
 		expect(currencyState(c(), '2026-04-30')).toEqual({
 			kind: 'current',
 			until: '2026-04-30',
-			text: 'Current until 30 April 2026 (USPA guidance for an A licence: 60 days).'
+			text: 'Estimated current until 30 April 2026 (USPA guidance for an A licence: 60 days).'
 		});
 	});
 
@@ -29,7 +36,7 @@ describe('currencyState', () => {
 		const state = currencyState(c(), '2026-05-01');
 		expect(state).toMatchObject({ kind: 'lapsed', since: '2026-05-01' });
 		expect(state.kind === 'lapsed' && state.text).toBe(
-			'Not current since 1 May 2026: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.'
+			'Not current since 1 May 2026, by this estimate: USPA recommends a supervised jump before your next solo jump. Your dropzone may require more.'
 		);
 	});
 
@@ -42,6 +49,17 @@ describe('currencyState', () => {
 		expect(text('b', 90)).toContain('USPA guidance for a B licence: 90 days');
 		expect(text('c', 180)).toContain('USPA guidance for a C licence: 180 days');
 		expect(text('d', 180)).toContain('USPA guidance for a D licence: 180 days');
+	});
+
+	it('lists the assumptions the estimate rests on, beside the result', () => {
+		expect(currencyAssumptions(c())).toEqual([
+			'Counted from your latest logged jump that counts: 1 March 2026.',
+			'60 days for an A licence (USPA SIM 5-2); your dropzone or country may require more.',
+			'Every jump type counts except a tandem as the passenger. A tandem with no role recorded counts as one you made.',
+			'Prior jumps without dates do not count.'
+		]);
+		expect(currencyAssumptions(c({ licence: 'none', threshold_days: null }))).toEqual([]);
+		expect(currencyAssumptions(c({ last_jump_on: null, current_until: null }))).toEqual([]);
 	});
 
 	it('asks for a licence when none is set', () => {

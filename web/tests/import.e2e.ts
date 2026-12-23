@@ -1,13 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-	PASSWORD,
-	apiCall,
-	apiSession,
-	createAccount,
-	reviewerSession
-} from './support/accounts.ts';
+import { apiCall, apiSession, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -15,10 +9,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string, returnTo = '/jumps') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -119,4 +110,54 @@ test('import a spreadsheet, see the jumps in the logbook, then undo it', async (
 	await page.goto('/jumps');
 	await expect(page.getByText('1 jump recorded here.', { exact: false })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Jumps' })).not.toContainText('Olive grove');
+});
+
+test('a file longer than one import is imported a date range at a time', async ({ page }) => {
+	const email = await createAccount({ label: 'importlong' });
+	await signIn(page, email, '/records/import');
+	// The limits are on the page before any file is chosen.
+	const limits = page.locator('#limits');
+	await expect(limits).toContainText('Your logbook holds up to 20,000 jumps; it has 0 now, so 20,000');
+	await expect(limits).toContainText(/One import\s+adds up to 2,000 jumps/);
+
+	// 2,100 rows over two years: more than one import adds.
+	const rows = ['Date,Jump #,Dropzone'];
+	for (let i = 1; i <= 2100; i++) {
+		const year = i <= 1500 ? 2019 : 2020;
+		rows.push(`${year}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')},${i},Long strip`);
+	}
+	const file = { name: 'long.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
+	await page.getByLabel('Spreadsheet file (CSV)').setInputFiles(file);
+	await page.getByLabel('Country for places not in the directory').selectOption('PT');
+	await page.getByRole('button', { name: 'Check file' }).click();
+	await expect(page.getByRole('heading', { name: 'Choose which jumps to import' })).toBeVisible();
+	await expect(page.getByText('One import adds at most 2,000 jumps.')).toBeVisible();
+	await expect(page.getByText(/remove|delete/i)).toHaveCount(0);
+	const years = page.getByRole('list', { name: 'Rows by year' });
+	await expect(years).toContainText('2019: 1,500 rows');
+	await expect(years).toContainText('2020: 600 rows');
+	await expect(page.getByRole('button', { name: 'Import 2,100 jumps' })).toBeDisabled();
+
+	// Choose 2019, check again, import; then the rest.
+	await page.getByLabel('Until', { exact: true }).fill('2019-12-31');
+	await page.getByLabel('Choose the same file again').setInputFiles(file);
+	await page.getByRole('button', { name: 'Check again' }).click();
+	await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'rows read' })).toContainText(
+		'2,100 rows read: 1,500 jumps to import, 0 skipped, 600 outside the dates you chose.'
+	);
+	await page.getByLabel('Choose the same file again').setInputFiles(file);
+	await page.getByRole('button', { name: 'Import 1,500 jumps' }).click();
+	await expect(page.getByText('Imported 1,500 jumps, 1 new private place.')).toBeVisible();
+
+	await page.getByLabel('Spreadsheet file (CSV)').setInputFiles(file);
+	await page.getByLabel('Country for places not in the directory').selectOption('PT');
+	await page.getByRole('button', { name: 'Check file' }).click();
+	// The 2019 jumps are now in the logbook: their rows are skipped as likely duplicates.
+	await expect(page.getByRole('heading', { name: 'Ready to import' })).toBeVisible();
+	await page.getByLabel('Choose the same file again').setInputFiles(file);
+	await page.getByRole('button', { name: 'Import 600 jumps' }).click();
+	await expect(page.getByText(/^Imported 600 jumps/)).toBeVisible();
+	await page.goto('/records/import');
+	await expect(page.locator('#limits')).toContainText('it has 2,100 now, so 17,900 more fit');
 });

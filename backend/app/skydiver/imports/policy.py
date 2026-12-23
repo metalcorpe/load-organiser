@@ -2,8 +2,9 @@
 
 Reading: at most 1 MiB; UTF-8 with or without a byte-order mark, UTF-16 with a
 byte-order mark, otherwise Windows-1252. The delimiter (comma, semicolon or tab)
-is the one used most in the heading line. The first non-empty row holds the column headings; at most 2,000
-data rows follow. Columns are recognised by their heading (a few English, Greek,
+is the one used most in the heading line. The first non-empty row holds the column headings; at most 20,000
+data rows follow (a whole logbook at the jump cap), of which one import adds at most 2,000: a longer file
+is imported a date range at a time, chosen by the person. Columns are recognised by their heading (a few English, Greek,
 Spanish and Portuguese words) and the caller may override each one.
 
 Rows: each data row becomes a draft jump checked with the logbook's own rules, or
@@ -28,7 +29,8 @@ from app.skydiver.logbook import policy as logbook
 from app.skydiver.logbook.policy import AltitudeUnit, JumpType
 
 RAW_MAX_BYTES = 1024 * 1024
-MAX_ROWS = logbook.MAX_JUMPS
+MAX_ROWS = logbook.MAX_JUMPS  # rows read from one file
+IMPORT_MAX = 2_000  # jumps one import adds (one bounded transaction)
 MAX_COLUMNS = 100
 HEADING_MAX = 80
 PROBLEMS_SHOWN = 50
@@ -65,6 +67,14 @@ class Options:
     country: str | None = None  # for places that are not listed
     # Per field: a column index, None for "not in this file"; absent means detect.
     mapping: dict[str, int | None] = field(default_factory=dict)
+    # The rows the person chose to import, by date (inclusive); None: no bound.
+    from_on: date | None = None
+    until_on: date | None = None
+
+    def chosen(self, on: date) -> bool:
+        return (self.from_on is None or on >= self.from_on) and (
+            self.until_on is None or on <= self.until_on
+        )
 
 
 @dataclass(frozen=True)
@@ -303,7 +313,18 @@ def mapping(headings: list[str], overrides: dict[str, int | None]) -> dict[str, 
 
 
 def fingerprint(raw: bytes, options: Options, columns: dict[str, int | None]) -> str:
-    """SHA-256 over the exact bytes and the canonical options and columns used."""
+    """SHA-256 over the exact bytes and the canonical options and columns used.
+
+    A chosen date range enters only when given, so a file imported before choosing
+    existed keeps its fingerprint; each range of one file is its own import."""
+    chosen = {
+        name: value.isoformat()
+        for name, value in (
+            ("from_on", options.from_on),
+            ("until_on", options.until_on),
+        )
+        if value is not None
+    }
     canonical = json.dumps(
         {
             "date_order": options.date_order.value,
@@ -314,6 +335,7 @@ def fingerprint(raw: bytes, options: Options, columns: dict[str, int | None]) ->
                 for name in FIELDS
                 if name in _FIRST_FIELDS or columns.get(name) is not None
             },
+            **chosen,
         },
         sort_keys=True,
         separators=(",", ":"),

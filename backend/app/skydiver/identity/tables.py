@@ -66,6 +66,10 @@ class SkydiverAccountState(SQLModel, table=True):
     # The address that was verified; verification lapses if the email changes.
     email_verified_for: str | None = Field(default=None, max_length=255)
     created_at: datetime = Field(sa_column=_instant())
+    # Sign out everywhere: provider sign-ins that started earlier no longer count.
+    sessions_not_before: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
+    )
 
 
 class SkydiverSession(SQLModel, table=True):
@@ -150,4 +154,51 @@ class SkydiverRegistrationGate(SQLModel, table=True):
     id: int = Field(default=1, primary_key=True)
     version: int = Field(
         sa_column=Column(BigInteger, nullable=False, server_default="0")
+    )
+
+
+class SkydiverIdentityLink(SQLModel, table=True):
+    """A provider identity (issuer + subject) signing in as an account (design section 8).
+
+    Deleting the account deletes its links (cascade), as with sessions and grants.
+    """
+
+    __tablename__ = "skydiver_identity_link"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_skydiver_identity_link"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    account_id: uuid.UUID = Field(sa_column=_account_fk())
+    issuer: str = Field(max_length=255)
+    subject: str = Field(max_length=255)
+    # The verified address the link was made for (audit; the account email may change later).
+    email_at_link: str = Field(max_length=255)
+    linked_at: datetime = Field(sa_column=_instant())
+
+
+class SkydiverDeletionIntent(SQLModel, table=True):
+    """A provider user to delete after its account was (design section 3.4).
+
+    No foreign key: it outlives the account. Written in the deletion's transaction;
+    the provider call happens after commit and is retried until it succeeds. While a
+    row exists, that identity is refused here. Kept indefinitely (a few bytes each).
+    """
+
+    __tablename__ = "skydiver_deletion_intent"
+    __table_args__ = (
+        UniqueConstraint("issuer", "subject", name="uq_skydiver_deletion_intent"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    issuer: str = Field(max_length=255)
+    subject: str = Field(max_length=255)
+    created_at: datetime = Field(sa_column=_instant())
+    attempts: int = Field(default=0)
+    last_error: str | None = Field(default=None, max_length=64)
+    last_attempt_at: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
+    )
+    provider_deleted_at: datetime | None = Field(
+        default=None, sa_column=_instant(nullable=True)
     )

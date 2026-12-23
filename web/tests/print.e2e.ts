@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, apiCall, apiSession, createAccount } from './support/accounts.ts';
+import { apiCall, apiSession, createAccount, signInByCode } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Same production-cookie preview as the account tests.
@@ -7,10 +7,7 @@ const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
 async function signIn(page: Page, email: string, returnTo: string) {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+	await signInByCode(page, email, returnTo);
 	await expect(page).toHaveURL(`${ORIGIN}${returnTo}`);
 }
 
@@ -50,8 +47,11 @@ test.describe('printable logbook', () => {
 	test('renders the jumps in sheets with page and running totals', async ({ page }) => {
 		const email = await createAccount({ label: 'print' });
 		await seed(email);
-		await signIn(page, email, '/records');
-		await page.getByRole('link', { name: /Printable logbook/ }).click();
+		// Under Me → Your data, with the export and the spreadsheet.
+		await signIn(page, email, '/profile');
+		await page.getByRole('link', { name: /^Export, spreadsheet and print/ }).click();
+		await expect(page).toHaveURL(`${ORIGIN}/profile/data`);
+		await page.getByRole('link', { name: 'Open the printable logbook' }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/records/print`);
 		await expect(page.getByRole('heading', { name: 'Printable logbook', level: 1 })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Print or save as PDF' })).toBeVisible();

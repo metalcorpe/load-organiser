@@ -7,6 +7,9 @@ Check and import run the same steps; check writes nothing.
 2. Each row becomes a draft jump or a problem. A place name is, in order: the
    exact (case-insensitive) name or alias of one listed dropzone, the name of one
    of the person's private places, or a new private place in the chosen country.
+   Only rows dated inside the person's chosen range (if any) take part from here
+   on. One import adds at most `IMPORT_MAX` jumps: a longer file is imported a
+   range at a time (`selection_required`), never by deleting existing jumps.
 3. A row repeating an existing jump (same number; or no number and the same core
    facts the logbook's duplicate warning uses) is skipped as `likely_duplicate`;
    a number repeated inside the file skips the later row as `repeated_in_file`.
@@ -25,9 +28,10 @@ Check and import run the same steps; check writes nothing.
 """
 
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Protocol
 
@@ -129,6 +133,9 @@ class Preview:
     sample: list[SampleRow]
     room: int  # jumps that still fit under the limit
     already_imported_at: datetime | None
+    # Rows dated in each year of the whole file (choice aside), to choose from.
+    years: list[tuple[int, int]] = field(default_factory=list)
+    rows_not_chosen: int = 0  # dated outside the chosen range
 
 
 @dataclass(frozen=True)
@@ -206,6 +213,8 @@ class _Plan:
     problems: list[Problem]
     new_places: dict[_PlaceKey, _Target]  # name and country -> as first written
     existing_jumps: int
+    years: list[tuple[int, int]]  # rows dated in each year, whole file
+    not_chosen: int  # rows dated outside the chosen range
 
 
 def _core(draft: Draft, target: _Target) -> tuple[Any, ...]:
@@ -260,6 +269,8 @@ class ImportService:
             already_imported_at=done.created_at
             if done and not done.undone_at
             else None,
+            years=plan.years,
+            rows_not_chosen=plan.not_chosen,
         )
 
     # -- writes -----------------------------------------------------------------------
@@ -313,6 +324,8 @@ class ImportService:
             plan = self._plan(store, actor, table, columns, options, digest)
             if not plan.rows:
                 raise ImportRefused("nothing_to_import")
+            if len(plan.rows) > policy.IMPORT_MAX:
+                raise ImportRefused("selection_required")
             if plan.existing_jumps + len(plan.rows) > MAX_JUMPS:
                 raise LimitReached()
             if done is not None:  # undone earlier: the same file may come back
@@ -326,6 +339,11 @@ class ImportService:
                     "jumps": len(plan.rows),
                     "new_places": len(place_ids),
                     "skipped": len(plan.problems),
+                    **(
+                        {"not_chosen": plan.not_chosen}
+                        if options.from_on or options.until_on
+                        else {}
+                    ),
                 },
                 undone_at=None,
                 place_ids=tuple(place_ids.values()),
@@ -429,6 +447,8 @@ class ImportService:
     def _read(
         self, raw: bytes, options: Options
     ) -> tuple[Table, dict[str, int | None], str]:
+        if options.from_on and options.until_on and options.from_on > options.until_on:
+            raise ImportRefused("date_range_invalid")
         table = policy.read_table(raw)
         columns = policy.mapping(table.headings, options.mapping)
         return table, columns, policy.fingerprint(raw, options, columns)
@@ -442,7 +462,9 @@ class ImportService:
         options: Options,
         digest: str,
     ) -> _Plan:
-        drafts, problems = policy.drafts(table, columns, options, self._today())
+        dated, problems = policy.drafts(table, columns, options, self._today())
+        per_year = Counter(d.jumped_on.year for d in dated)
+        drafts = [d for d in dated if options.chosen(d.jumped_on)]
         venues: dict[str, list[VenueName]] = {}
         search = sorted({policy.heading_key(d.place) for d in drafts})
         for venue in store.venues_named(search) if search else []:
@@ -513,6 +535,8 @@ class ImportService:
             problems=sorted(problems, key=lambda p: p.row),
             new_places=new_places,
             existing_jumps=store.count_jumps(actor),
+            years=sorted(per_year.items()),
+            not_chosen=len(dated) - len(drafts),
         )
 
 

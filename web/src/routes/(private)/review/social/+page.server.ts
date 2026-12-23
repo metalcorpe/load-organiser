@@ -1,25 +1,34 @@
 import { fail } from '@sveltejs/kit';
-import type { ReportOut } from '#lib/contracts/index.ts';
+import type { ReportPageOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isHandle, isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
-import { call, failStatus, isList } from '#lib/server/maintenance.ts';
+import { call, failStatus, isPage } from '#lib/server/maintenance.ts';
 import { requireReviewer } from '#lib/server/reviewer.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const secret = requireReviewer(event);
 	const status = event.url.searchParams.get('status') === 'closed' ? 'closed' : 'open';
-	const reports = await call<ReportOut[]>(
+	const raw = event.url.searchParams.get('cursor') ?? '';
+	const cursor = isUuid(raw) ? raw : undefined;
+	// Open reports come oldest first (the longest waiting on top), decided ones newest first.
+	const reports = await call<ReportPageOut>(
 		createRequestApi(),
 		'listSocialReports',
-		{ bearer: secret, query: { status } },
-		isList
+		{ bearer: secret, query: { status, cursor } },
+		isPage
 	);
 	return {
 		status,
+		paged: cursor !== undefined,
 		reports: reports.ok
-			? { ok: true as const, items: reports.value }
+			? {
+					ok: true as const,
+					items: reports.value.items,
+					next: reports.value.next_cursor,
+					open: reports.value.open_count
+				}
 			: { ok: false as const, reason: reports.reason }
 	};
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { JumpNumberingOut, JumpOut } from './contracts/index.ts';
 import {
 	jumpMessage,
+	jumpTypeText,
 	loadFailure,
 	nextJumpValues,
 	numberHint,
@@ -44,9 +45,17 @@ describe('nextJumpValues', () => {
 			deployment_altitude: '1000',
 			altitude_unit: 'm',
 			altitude_datum: 'agl',
-			aircraft: 'Cessna 208 SX-ABC'
+			aircraft: 'Cessna 208 SX-ABC',
+			tandem_role: ''
 		});
 		expect(next.selected).toEqual(['main']); // archived gear is not preselected
+	});
+
+	it('keeps the tandem role for the next tandem', () => {
+		const next = nextJumpValues(jump({ jump_type: 'tandem', tandem_role: 'instructor' }), {
+			sameDay: true
+		});
+		expect(next.values.tandem_role).toBe('instructor');
 	});
 
 	it('never carries what describes one jump only', () => {
@@ -150,5 +159,14 @@ describe('altitude errors', () => {
 	it('name the altitude that failed', () => {
 		expect(jumpMessage('altitude_invalid')).toMatch(/^Check the exit altitude/);
 		expect(jumpMessage('deployment_altitude_invalid')).toMatch(/^Check the deployment altitude/);
+	});
+});
+
+describe('jumpTypeText', () => {
+	it('names a tandem role when one is recorded', () => {
+		expect(jumpTypeText('tandem', 'passenger')).toBe('Tandem (passenger)');
+		expect(jumpTypeText('tandem', 'instructor')).toBe('Tandem (instructor)');
+		expect(jumpTypeText('tandem', null)).toBe('Tandem');
+		expect(jumpTypeText('belly', 'passenger')).toBe('Belly / formation');
 	});
 });

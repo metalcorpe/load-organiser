@@ -11,6 +11,12 @@
 		form && form.form === name && 'error' in form && (!id || ('id' in form && form.id === id))
 			? directoryMessage(form.error)
 			: undefined;
+	// What a refused form sent, shown again as typed (for the place `id` it was about).
+	const sent = (name: string, id?: string): { name: string; country: string } | null =>
+		form && form.form === name && 'values' in form && form.values && (!id || ('id' in form && form.id === id))
+			? form.values
+			: null;
+	const typedNew = $derived(sent('create'));
 </script>
 
 <svelte:head>
@@ -38,14 +44,14 @@
 		{/if}
 		<div class="field">
 			<label for="new-name">Name</label>
-			<input id="new-name" name="name" required maxlength="120" autocomplete="off" />
+			<input id="new-name" name="name" required maxlength="120" autocomplete="off" defaultValue={typedNew?.name ?? ''} />
 		</div>
 		<div class="field">
 			<label for="new-country">Country</label>
 			<select id="new-country" name="country" required>
 				<option value="">Choose a country</option>
 				{#each COUNTRY_OPTIONS as option (option.code)}
-					<option value={option.code}>{option.name}</option>
+					<option value={option.code} selected={typedNew?.country === option.code}>{option.name}</option>
 				{/each}
 			</select>
 		</div>
@@ -60,6 +66,7 @@
 {:else}
 	<ul class="places" aria-label="Your private places">
 		{#each data.places.items as place (place.id)}
+			{@const typed = sent('rename', place.id)}
 			<li class="card" data-testid="place">
 				<h2>{place.name}</h2>
 				<p class="meta">
@@ -72,20 +79,21 @@
 					{/if}
 				</p>
 
-				<details>
+				<!-- Open again after a refused change, with what was typed, so it can be fixed. -->
+				<details open={Boolean(errorFor('rename', place.id))}>
 					<summary>Edit</summary>
 					<form method="POST" action="?/rename" class="form" novalidate>
 						{#if errorFor('rename', place.id)}<p class="form-error" role="alert">{errorFor('rename', place.id)}</p>{/if}
 						<input type="hidden" name="id" value={place.id} />
 						<div class="field">
 							<label for="name-{place.id}">Name</label>
-							<input id="name-{place.id}" name="name" maxlength="120" defaultValue={place.name} />
+							<input id="name-{place.id}" name="name" maxlength="120" defaultValue={typed?.name ?? place.name} />
 						</div>
 						<div class="field">
 							<label for="country-{place.id}">Country</label>
 							<select id="country-{place.id}" name="country">
 								{#each COUNTRY_OPTIONS as option (option.code)}
-									<option value={option.code} selected={option.code === place.country}>{option.name}</option>
+									<option value={option.code} selected={option.code === (typed ? typed.country : place.country)}>{option.name}</option>
 								{/each}
 							</select>
 						</div>

@@ -1,10 +1,15 @@
 import { fail, redirect } from '@sveltejs/kit';
-import type { ImportCheckOut, ImportOut, ImportResultOut } from '#lib/contracts/index.ts';
+import type {
+	ImportCheckOut,
+	ImportOut,
+	ImportResultOut,
+	JumpPageOut
+} from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
 import { readImportUpload } from '#lib/server/import-upload.ts';
-import { call, failStatus, isList, type Refusal } from '#lib/server/maintenance.ts';
+import { call, failStatus, isList, isPage, type Refusal } from '#lib/server/maintenance.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -30,14 +35,20 @@ function namesOf(refusal: Refusal): string[] {
 export const load: PageServerLoad = async (event) => {
 	const viewer = requireViewer(event.locals.viewer, event.url);
 	const secret = secretFor(event);
-	const imports = await call<ImportOut[]>(
-		createRequestApi(),
-		'listJumpImports',
-		{ bearer: secret },
-		isList
-	);
+	const api = createRequestApi();
+	const [imports, logbook] = await Promise.all([
+		call<ImportOut[]>(api, 'listJumpImports', { bearer: secret }, isList),
+		// How many jumps the logbook holds now, to state the room left before a file is chosen.
+		call<JumpPageOut>(
+			api,
+			'listJumps',
+			{ bearer: secret, query: { limit: '1' } },
+			(body) => isPage(body) && typeof (body as JumpPageOut).recorded_total === 'number'
+		)
+	]);
 	return {
 		emailVerified: viewer.emailVerified,
+		recorded: logbook.ok ? logbook.value.recorded_total : null,
 		imports: imports.ok
 			? { ok: true as const, items: imports.value }
 			: { ok: false as const, reason: imports.reason }
@@ -55,10 +66,13 @@ export const actions: Actions = {
 				choices: upload.choices
 			});
 		}
+		// "Check again" comes from the import form, which carries the checked fingerprint:
+		// a check takes none (only an import compares it).
+		const { expected: _checked, ...query } = upload.query;
 		const result = await call<ImportCheckOut>(createRequestApi(), 'checkJumpImport', {
 			bearer: secret,
 			rawBody: upload.bytes,
-			query: upload.query
+			query
 		});
 		if (!result.ok) {
 			return fail(failStatus(result), {

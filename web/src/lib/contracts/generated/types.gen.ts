@@ -348,6 +348,10 @@ export type BatchItemOut = {
     jumped_on: string;
     location: LocationOut;
     /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Version
      */
     version: number;
@@ -907,9 +911,26 @@ export type ComponentUseOut = {
 };
 
 /**
+ * ConfirmIn
+ *
+ * A fresh confirmation: `code` (emailed) for provider sign-ins, `password` for
+ * the legacy sessions until passwords go.
+ */
+export type ConfirmIn = {
+    /**
+     * Code
+     */
+    code?: string | null;
+    /**
+     * Password
+     */
+    password?: string | null;
+};
+
+/**
  * CurrencyOut
  *
- * Guidance computed from your own dated entries; not a verified status.
+ * An estimate from your own dated entries; not a verified status.
  */
 export type CurrencyOut = {
     /**
@@ -920,6 +941,8 @@ export type CurrencyOut = {
     current_until: string | null;
     /**
      * Last Jump On
+     *
+     * Your latest jump that counts: every logged jump except a tandem as the passenger (a tandem with no role recorded counts).
      */
     last_jump_on: string | null;
     /**
@@ -1137,9 +1160,9 @@ export type GearDueOut = {
     /**
      * Basis
      *
-     * `entered`: your own date. `interval`: your latest repack plus `interval_days`.
+     * `entered`: your own date. `interval`: your latest repack plus `interval_days`. `unknown`: nothing recorded to count from.
      */
-    basis: 'entered' | 'interval';
+    basis: 'entered' | 'interval' | 'unknown';
     component: DueComponentOut;
     /**
      * Counted Since
@@ -1150,7 +1173,7 @@ export type GearDueOut = {
     /**
      * Due On
      *
-     * Still in time on this day; overdue after it. Null for a jump limit.
+     * Still in time on this day; overdue after it. Null for a jump limit and an unknown repack date.
      */
     due_on: string | null;
     /**
@@ -1160,7 +1183,7 @@ export type GearDueOut = {
     /**
      * Interval Source
      *
-     * Set when the default interval applies.
+     * Set when the default interval applies: you have not chosen an interval for this reserve, so 180 days is assumed.
      */
     interval_source: 'USPA / FAA 14 CFR 105.43' | null;
     /**
@@ -1183,8 +1206,10 @@ export type GearDueOut = {
     jumps_used?: number | null;
     /**
      * Kind
+     *
+     * `reserve_repack_unknown`: a reserve with no repack recorded, so when its repack is due is unknown (only with `unknown=true`).
      */
-    kind: 'reserve_repack' | 'service' | 'end_of_life' | 'jump_limit';
+    kind: 'reserve_repack' | 'reserve_repack_unknown' | 'service' | 'end_of_life' | 'jump_limit';
     /**
      * Label
      *
@@ -1194,15 +1219,15 @@ export type GearDueOut = {
     /**
      * Service Kind
      *
-     * The service entry it comes from (for a jump limit: the one that restarts the count); null for an end of life.
+     * The service entry it comes from (for a jump limit: the one that restarts the count; for an unknown repack: `repack`); null for an end of life.
      */
     service_kind: 'repack' | 'inspection' | 'maintenance' | 'aad_service' | 'other' | null;
     /**
      * Status
      *
-     * `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
+     * `unknown`: an unknown repack date. `soon`: due within 30 days, or for a jump limit within 10% of it or 25 jumps (whichever is fewer) or at it. Dates are judged on the latest calendar date anywhere; compare `due_on` with your own day for the exact count.
      */
-    status: 'overdue' | 'soon' | 'later';
+    status: 'overdue' | 'soon' | 'later' | 'unknown';
 };
 
 /**
@@ -1349,6 +1374,18 @@ export type ImportCheckOut = {
      */
     headings: Array<string>;
     /**
+     * Import Max
+     *
+     * The most jumps one import adds.
+     */
+    import_max: number;
+    /**
+     * Limit
+     *
+     * The most jumps a logbook holds.
+     */
+    limit: number;
+    /**
      * New Places
      */
     new_places: Array<string>;
@@ -1365,9 +1402,15 @@ export type ImportCheckOut = {
     /**
      * Room
      *
-     * Jumps that still fit under the 2,000 limit.
+     * Jumps that still fit under `limit`.
      */
     room: number;
+    /**
+     * Rows Not Chosen
+     *
+     * Rows dated outside the chosen range.
+     */
+    rows_not_chosen: number;
     /**
      * Rows Ok
      */
@@ -1382,6 +1425,12 @@ export type ImportCheckOut = {
      * The first 10 rows to be saved.
      */
     sample: Array<SampleRowOut>;
+    /**
+     * Years
+     *
+     * Readable rows dated in each year of the whole file, oldest first, whatever range is chosen.
+     */
+    years: Array<YearOut>;
 };
 
 /**
@@ -1551,6 +1600,12 @@ export type JumpIn = {
      */
     place_id?: string | null;
     /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      *
      * IANA time zone of `exit_time`, e.g. Europe/Madrid.
@@ -1686,6 +1741,12 @@ export type JumpOut = {
      */
     source: 'manual' | 'restored' | 'imported';
     /**
+     * Tandem Role
+     *
+     * Only on a tandem; null when not recorded.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
+    /**
      * Time Zone
      */
     time_zone: string | null;
@@ -1750,6 +1811,10 @@ export type JumpSummaryOut = {
      */
     jumped_on: string;
     location: LocationOut;
+    /**
+     * Tandem Role
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     wing_loading: WingLoadingOut;
 };
 
@@ -1833,6 +1898,12 @@ export type JumpUpdateIn = {
      * Place Id
      */
     place_id?: string | null;
+    /**
+     * Tandem Role
+     *
+     * On a tandem: your part in it; null when not recorded. Dropped on any other type. A passenger tandem adds no jump currency.
+     */
+    tandem_role?: 'instructor' | 'passenger' | null;
     /**
      * Time Zone
      *
@@ -2785,6 +2856,8 @@ export type OwnProfileOut = {
     disciplines: Array<string>;
     /**
      * Discoverable
+     *
+     * Public: the same as visibility public.
      */
     discoverable: boolean;
     /**
@@ -2803,6 +2876,12 @@ export type OwnProfileOut = {
     hidden: boolean;
     home_venue: HomeVenueOut | null;
     /**
+     * Invite Code
+     *
+     * The code of your invite link, /people/{handle}?invite={code}. It opens your profile only at the link level (and the public level).
+     */
+    invite_code: string | null;
+    /**
      * Moderation Reason
      */
     moderation_reason: string | null;
@@ -2818,6 +2897,10 @@ export type OwnProfileOut = {
      * Version
      */
     version: number;
+    /**
+     * Visibility
+     */
+    visibility: 'private' | 'link' | 'public';
 };
 
 /**
@@ -2880,16 +2963,6 @@ export type PasswordChangeIn = {
      * New Password
      */
     new_password: string;
-};
-
-/**
- * PasswordConfirmIn
- */
-export type PasswordConfirmIn = {
-    /**
-     * Password
-     */
-    password: string;
 };
 
 /**
@@ -3344,8 +3417,10 @@ export type ProfileIn = {
     disciplines?: Array<'belly' | 'freefly' | 'angle' | 'wingsuit' | 'canopy' | 'crw' | 'accuracy' | 'hop_and_pop' | 'tandem' | 'training'>;
     /**
      * Discoverable
+     *
+     * The older switch, used only without `visibility`: true is public, false is private.
      */
-    discoverable?: boolean;
+    discoverable?: boolean | null;
     /**
      * Display Name
      */
@@ -3366,6 +3441,12 @@ export type ProfileIn = {
      * Omit to create; the current version to edit.
      */
     version?: number | null;
+    /**
+     * Visibility
+     *
+     * private: approved followers only; link: also signed-in people with your invite link; public: in search and on the public web. Omitted: link for a new profile, unchanged for an edit.
+     */
+    visibility?: 'private' | 'link' | 'public' | null;
 };
 
 /**
@@ -3757,6 +3838,28 @@ export type ReportOut = {
      * Target Publishing Restricted
      */
     target_publishing_restricted: boolean;
+};
+
+/**
+ * ReportPageOut
+ */
+export type ReportPageOut = {
+    /**
+     * Items
+     */
+    items: Array<ReportOut>;
+    /**
+     * Next Cursor
+     *
+     * Pass as `cursor` for the next page; null on the last.
+     */
+    next_cursor: string | null;
+    /**
+     * Open Count
+     *
+     * Every open report, whatever is listed.
+     */
+    open_count: number;
 };
 
 /**
@@ -4435,6 +4538,12 @@ export type RigOut = {
      */
     label: string;
     /**
+     * Usual
+     *
+     * The rig you usually jump: its current components start a new jump.
+     */
+    usual: boolean;
+    /**
      * Version
      */
     version: number;
@@ -4496,6 +4605,12 @@ export type RigUpdateIn = {
      * Label
      */
     label?: string | null;
+    /**
+     * Usual
+     *
+     * True marks this rig as the usual one (unmarking any other); false unmarks it. An archived rig cannot be marked (422 rig_archived).
+     */
+    usual?: boolean | null;
     /**
      * Version
      */
@@ -4700,9 +4815,30 @@ export type SessionOut = {
 };
 
 /**
+ * ShareDefaultsOut
+ */
+export type ShareDefaultsOut = {
+    /**
+     * Audience
+     */
+    audience: 'followers' | 'public';
+    /**
+     * Remembered
+     *
+     * True: the audience and parts of your latest post; false: nothing published yet.
+     */
+    remembered: boolean;
+    /**
+     * Shares
+     */
+    shares: Array<'type' | 'venue' | 'altitude' | 'freefall'>;
+};
+
+/**
  * SharingOut
  */
 export type SharingOut = {
+    defaults: ShareDefaultsOut;
     jump: SourceOut;
     post: PostOut | null;
     profile: SharingProfileOut | null;
@@ -5466,6 +5602,20 @@ export type YearCountOut = {
 };
 
 /**
+ * YearOut
+ */
+export type YearOut = {
+    /**
+     * Rows
+     */
+    rows: number;
+    /**
+     * Year
+     */
+    year: number;
+};
+
+/**
  * Problem
  */
 export type AppSkydiverDirectoryApiProblem = {
@@ -5588,7 +5738,7 @@ export type AppSkydiverSocialApiProblem = {
 };
 
 export type DeleteAccountData = {
-    body: PasswordConfirmIn;
+    body: ConfirmIn;
     headers?: {
         /**
          * Authorization
@@ -5637,6 +5787,57 @@ export type DeleteAccountResponses = {
 };
 
 export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
+export type SendConfirmationCodeData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/auth/confirmation-code';
+};
+
+export type SendConfirmationCodeErrors = {
+    /**
+     * Bad Request
+     */
+    400: AppSkydiverIdentityApiProblem;
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverIdentityApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverIdentityApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverIdentityApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverIdentityApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverIdentityApiProblem;
+};
+
+export type SendConfirmationCodeError = SendConfirmationCodeErrors[keyof SendConfirmationCodeErrors];
+
+export type SendConfirmationCodeResponses = {
+    /**
+     * Successful Response
+     */
+    202: Accepted;
+};
+
+export type SendConfirmationCodeResponse = SendConfirmationCodeResponses[keyof SendConfirmationCodeResponses];
 
 export type ResendVerificationData = {
     body?: never;
@@ -5875,6 +6076,57 @@ export type ResetPasswordResponses = {
 
 export type ResetPasswordResponse = ResetPasswordResponses[keyof ResetPasswordResponses];
 
+export type LinkProviderSessionData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/auth/provider-session';
+};
+
+export type LinkProviderSessionErrors = {
+    /**
+     * Bad Request
+     */
+    400: AppSkydiverIdentityApiProblem;
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverIdentityApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverIdentityApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverIdentityApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverIdentityApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverIdentityApiProblem;
+};
+
+export type LinkProviderSessionError = LinkProviderSessionErrors[keyof LinkProviderSessionErrors];
+
+export type LinkProviderSessionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ViewerOut;
+};
+
+export type LinkProviderSessionResponse = LinkProviderSessionResponses[keyof LinkProviderSessionResponses];
+
 export type RegisterData = {
     body: RegisterIn;
     path?: never;
@@ -6068,7 +6320,7 @@ export type CreateSessionResponses = {
 export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];
 
 export type RevokeAllSessionsData = {
-    body: PasswordConfirmIn;
+    body: ConfirmIn;
     headers?: {
         /**
          * Authorization
@@ -7756,7 +8008,14 @@ export type ListGearDueData = {
         authorization?: string | null;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Unknown
+         *
+         * Also list each current reserve with no repack recorded (`reserve_repack_unknown`, status `unknown`). Opt-in: a client that does not know the kind leaves it out.
+         */
+        unknown?: boolean;
+    };
     url: '/api/skydiver/v1/gear/due';
 };
 
@@ -8702,6 +8961,18 @@ export type ImportJumpsData = {
          * Col Gear
          */
         col_gear?: string | null;
+        /**
+         * From On
+         *
+         * Import rows dated on or after.
+         */
+        from_on?: string | null;
+        /**
+         * Until On
+         *
+         * Import rows dated on or before.
+         */
+        until_on?: string | null;
     };
     url: '/api/skydiver/v1/jumps/import';
 };
@@ -8825,6 +9096,18 @@ export type CheckJumpImportData = {
          * Col Gear
          */
         col_gear?: string | null;
+        /**
+         * From On
+         *
+         * Import rows dated on or after.
+         */
+        from_on?: string | null;
+        /**
+         * Until On
+         *
+         * Import rows dated on or before.
+         */
+        until_on?: string | null;
     };
     url: '/api/skydiver/v1/jumps/import/check';
 };
@@ -10262,6 +10545,57 @@ export type SaveOwnProfileResponses = {
 
 export type SaveOwnProfileResponse = SaveOwnProfileResponses[keyof SaveOwnProfileResponses];
 
+export type RenewInviteLinkData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/skydiver/v1/me/profile/invite';
+};
+
+export type RenewInviteLinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: AppSkydiverSocialApiProblem;
+    /**
+     * Forbidden
+     */
+    403: AppSkydiverSocialApiProblem;
+    /**
+     * Not Found
+     */
+    404: AppSkydiverSocialApiProblem;
+    /**
+     * Conflict
+     */
+    409: AppSkydiverSocialApiProblem;
+    /**
+     * Unprocessable Content
+     */
+    422: AppSkydiverSocialApiProblem;
+    /**
+     * Too Many Requests
+     */
+    429: AppSkydiverSocialApiProblem;
+};
+
+export type RenewInviteLinkError = RenewInviteLinkErrors[keyof RenewInviteLinkErrors];
+
+export type RenewInviteLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: OwnProfileOut;
+};
+
+export type RenewInviteLinkResponse = RenewInviteLinkResponses[keyof RenewInviteLinkResponses];
+
 export type SearchOpportunitiesData = {
     body?: never;
     path?: never;
@@ -10511,7 +10845,12 @@ export type GetPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}';
 };
 
@@ -10623,7 +10962,12 @@ export type BlockPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/block';
 };
 
@@ -10735,7 +11079,12 @@ export type FollowPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/follow';
 };
 
@@ -10796,6 +11145,10 @@ export type ListPersonPostsData = {
          * Before
          */
         before?: string | null;
+        /**
+         * Invite
+         */
+        invite?: string | null;
     };
     url: '/api/skydiver/v1/people/{handle}/posts';
 };
@@ -10852,7 +11205,12 @@ export type ReportPersonData = {
          */
         handle: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Invite
+         */
+        invite?: string | null;
+    };
     url: '/api/skydiver/v1/people/{handle}/reports';
 };
 
@@ -11494,6 +11852,10 @@ export type GetRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type GetRecordsError = GetRecordsErrors[keyof GetRecordsErrors];
@@ -11549,6 +11911,10 @@ export type ExportRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type ExportRecordsError = ExportRecordsErrors[keyof ExportRecordsErrors];
@@ -11607,6 +11973,10 @@ export type RestoreRecordsErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type RestoreRecordsError = RestoreRecordsErrors[keyof RestoreRecordsErrors];
@@ -11667,6 +12037,10 @@ export type CheckRestoreErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type CheckRestoreError = CheckRestoreErrors[keyof CheckRestoreErrors];
@@ -11735,6 +12109,10 @@ export type ExportSpreadsheetErrors = {
      * Too Many Requests
      */
     429: AppSkydiverRecordsApiProblem;
+    /**
+     * Service Unavailable
+     */
+    503: AppSkydiverRecordsApiProblem;
 };
 
 export type ExportSpreadsheetError = ExportSpreadsheetErrors[keyof ExportSpreadsheetErrors];
@@ -12025,6 +12403,14 @@ export type ListSocialReportsData = {
          * Status
          */
         status?: string;
+        /**
+         * Cursor
+         */
+        cursor?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number | null;
     };
     url: '/api/skydiver/v1/social/reports';
 };
@@ -12060,11 +12446,9 @@ export type ListSocialReportsError = ListSocialReportsErrors[keyof ListSocialRep
 
 export type ListSocialReportsResponses = {
     /**
-     * Response Listsocialreports
-     *
      * Successful Response
      */
-    200: Array<ReportOut>;
+    200: ReportPageOut;
 };
 
 export type ListSocialReportsResponse = ListSocialReportsResponses[keyof ListSocialReportsResponses];

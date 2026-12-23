@@ -115,10 +115,21 @@
 		Array.from(form.querySelectorAll<HTMLElement>('[aria-invalid="true"]')).find(hasOwnError) ??
 		null;
 
+	/**
+	 * The form whose messages answer `form`: itself, or for a form submitted only by a button
+	 * elsewhere (`<button form=id>`, e.g. "Email me a code"), the form holding that button.
+	 */
+	function hostOf(form: HTMLFormElement): HTMLFormElement {
+		if (!form.id) return form;
+		const button = document.querySelector(`button[form="${CSS.escape(form.id)}"]`);
+		return button?.closest('form') ?? form;
+	}
+
 	function focusError(sent: Sent) {
 		if (sent.path !== location.pathname) return; // a success redirected elsewhere
-		const form = postForms()[sent.index];
-		if (!form) return;
+		const sentForm = postForms()[sent.index];
+		if (!sentForm) return;
+		const form = hostOf(sentForm);
 		// Fields that carry their own error keep only that (and their hints): the summary
 		// would repeat it and add guidance about other fields.
 		const own = firstOwnError(form);

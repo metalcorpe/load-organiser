@@ -1,8 +1,11 @@
 <script lang="ts">
-	/** Jump currency guidance (USPA SIM 5-2) from the jumper's own entries. Shown on Logbook and History. */
+	/**
+	 * Jump currency guidance (USPA SIM 5-2) from the jumper's own entries, labelled as an
+	 * estimate with its assumptions beside it. Shown on Logbook and History.
+	 */
 	import { onMount } from 'svelte';
 	import type { CurrencyOut } from '#lib/contracts/index.ts';
-	import { currencyState, localToday } from '#lib/currency.ts';
+	import { currencyAssumptions, currencyState, localToday } from '#lib/currency.ts';
 	import { progressSummary, type ProgressIn } from '#lib/licence-progress.ts';
 
 	let {
@@ -23,6 +26,7 @@
 		today = localToday();
 	});
 	const status = $derived(currencyState(currency, today));
+	const assumptions = $derived(currencyAssumptions(currency));
 	const id = $props.id();
 </script>
 
@@ -31,22 +35,14 @@
 	{#if status.kind === 'no_licence'}
 		<p><a href="/profile/preferences#licence-heading">Set your licence</a> to see your jump currency.</p>
 	{:else if status.kind === 'no_jumps'}
-		<p>Your currency shows here once you log a jump.</p>
+		<p>Your currency shows here once you log a jump (a tandem as the passenger does not count).</p>
 	{:else}
 		<p data-testid="currency-status"><strong>{status.text}</strong></p>
-		<p class="hint">Guidance from the jumps in your logbook, not a qualification.</p>
-		<!-- How it is calculated matters only once there is a computed status to read it against. -->
-		<details class="how">
-			<summary>How this is calculated</summary>
-			<p>
-				You stay current for the number of days USPA recommends for your licence (USPA SIM 5-2),
-				counted from your most recent logged jump.
-			</p>
-			<p>
-				Every jump type counts, tandem included: the logbook does not record whether you were the
-				instructor or the passenger. A prior jump count has no dates, so it does not count.
-			</p>
-		</details>
+		<!-- An estimate, with what it rests on beside it, never behind a disclosure (#2.2). -->
+		<p class="hint">An estimate from the jumps in your logbook, not a qualification. It assumes:</p>
+		<ul class="assumptions" aria-label="What the estimate assumes">
+			{#each assumptions as line (line)}<li>{line}</li>{/each}
+		</ul>
 	{/if}
 	{#if nextLicence}
 		<p data-testid="licence-progress">
@@ -78,7 +74,10 @@
 		margin: 0.25rem 0 0;
 	}
 
-	.how {
+	.assumptions {
 		margin: 0.25rem 0 0;
+		padding-left: 1.25rem;
+		color: var(--muted);
+		font-size: 0.9rem;
 	}
 </style>

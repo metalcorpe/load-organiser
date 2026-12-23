@@ -1,12 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {
-	PASSWORD,
 	apiCall,
 	apiSession,
 	createAccount,
-	reviewerCredentials,
-	reviewerSession
+	reviewerEmail,
+	reviewerSession,
+	signInByCode
 } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -170,7 +170,7 @@ async function world(): Promise<World> {
 				`/jumps/new?venue=${venue.id}`,
 				'/history',
 				'/history/baseline',
-				'/stats',
+				'/history?year=2026',
 				'/dz',
 				`/jumps/${jump.id}`,
 				'/profile',
@@ -192,11 +192,8 @@ async function world(): Promise<World> {
 	};
 }
 
-async function signIn(page: Page, email: string, password = PASSWORD) {
-	await page.goto('/sign-in');
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByRole('button', { name: 'Sign in' }).click();
+async function signIn(page: Page, email: string) {
+	await signInByCode(page, email);
 	await expect(page.getByTestId('current-account')).toBeVisible();
 }
 
@@ -275,7 +272,7 @@ test.describe('reflow at 320px with 200% text', () => {
 		page
 	}, info) => {
 		await signIn(page, shared.member);
-		await page.goto('/stats');
+		await page.goto('/history#statistics');
 		const years = page.getByRole('region', { name: 'Jumps per year' });
 		// At ordinary sizes it fits: no extra tab stop or landmark.
 		await expect(page.getByRole('table', { name: 'Jumps per year' })).toBeVisible();
@@ -308,8 +305,8 @@ test.describe('reflow at 320px with 200% text', () => {
 	});
 
 	test('maintenance pages', async ({ page }) => {
-		const { email, password } = reviewerCredentials();
-		await signIn(page, email, password);
+		const email = reviewerEmail();
+		await signIn(page, email);
 		await check(page, shared.paths.reviewer);
 	});
 });

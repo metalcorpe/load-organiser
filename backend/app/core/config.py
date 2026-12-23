@@ -1,6 +1,7 @@
 import secrets
 import warnings
 from typing import Annotated, Any, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import (
     AnyUrl,
@@ -125,6 +126,19 @@ class Settings(BaseSettings):
     SKYDIVER_WEB_PROXY_KEY: str | None = None
     # Local/test only: write identity mail as JSON files instead of sending it.
     SKYDIVER_MAIL_OUTBOX_DIR: str | None = None
+    # Sign-in through an OpenID provider (Neon Managed Better Auth, design 3.3): the API
+    # introspects the access tokens the web server forwards. Off while any is unset.
+    SKYDIVER_AUTH_ISSUER: str | None = None
+    SKYDIVER_AUTH_CLIENT_ID: str | None = None
+    SKYDIVER_AUTH_CLIENT_SECRET: str | None = None
+    # The API the tokens are for (OAuth resource), e.g. https://load-organiser.fastapicloud.dev.
+    SKYDIVER_AUTH_RESOURCE: str | None = None
+    # Deleting an account also deletes its provider user through Neon's management API
+    # (design 3.4). Held by the API only; without all three, deletions stay pending.
+    SKYDIVER_AUTH_ADMIN_URL: str = "https://console.neon.tech/api/v2"
+    SKYDIVER_AUTH_ADMIN_KEY: str | None = None
+    SKYDIVER_AUTH_PROJECT_ID: str | None = None
+    SKYDIVER_AUTH_BRANCH_ID: str | None = None
 
     @model_validator(mode="after")
     def _required_proxy_key_is_set(self) -> Self:
@@ -149,6 +163,36 @@ class Settings(BaseSettings):
             raise ValueError(
                 "LEGACY_API_ENABLED is only allowed when ENVIRONMENT=local"
             )
+        return self
+
+    def _provider_url(self, name: str, raw: str) -> str:
+        # https, or the local test identity provider on a loopback address (design 11).
+        url = urlsplit(raw.strip())
+        loopback = url.hostname in ("127.0.0.1", "localhost", "::1")
+        local_test = url.scheme == "http" and loopback and self.ENVIRONMENT == "local"
+        if (
+            (url.scheme != "https" and not local_test)
+            or not url.hostname
+            or url.query
+            or url.fragment
+            or url.username
+            or url.password
+        ):
+            raise ValueError(
+                f"{name} must be a plain https URL "
+                "(http only for a loopback test provider when ENVIRONMENT=local)"
+            )
+        return raw.strip().rstrip("/")
+
+    @model_validator(mode="after")
+    def _auth_issuer_is_https(self) -> Self:
+        if self.SKYDIVER_AUTH_ISSUER:
+            self.SKYDIVER_AUTH_ISSUER = self._provider_url(
+                "SKYDIVER_AUTH_ISSUER", self.SKYDIVER_AUTH_ISSUER
+            )
+        self.SKYDIVER_AUTH_ADMIN_URL = self._provider_url(
+            "SKYDIVER_AUTH_ADMIN_URL", self.SKYDIVER_AUTH_ADMIN_URL
+        )
         return self
 
     @model_validator(mode="after")

@@ -104,10 +104,20 @@ class SharingProfileOut(BaseModel):
     publishing_restricted: bool
 
 
+class ShareDefaultsOut(BaseModel):
+    audience: AudienceIn
+    shares: list[Share]
+    remembered: bool = Field(
+        description="True: the audience and parts of your latest post; false: "
+        "nothing published yet."
+    )
+
+
 class SharingOut(BaseModel):
     jump: SourceOut
     profile: SharingProfileOut | None
     post: PostOut | None
+    defaults: ShareDefaultsOut
     publishing_open: bool = Field(
         description="False while new posts and widening to public are paused."
     )
@@ -227,6 +237,11 @@ def create_router(
             if profile
             else None,
             post=_post(found.post) if found.post else None,
+            defaults=ShareDefaultsOut(
+                audience=found.defaults.audience.value,
+                shares=[s.value for s in found.defaults.shares],
+                remembered=found.defaults.remembered,
+            ),
             publishing_open=service().publishing_open(),
         )
 
@@ -314,10 +329,13 @@ def create_router(
         dependencies=deps,
     )
     def list_posts(
-        handle: str, viewer: Viewer, before: uuid.UUID | None = None
+        handle: str,
+        viewer: Viewer,
+        before: uuid.UUID | None = None,
+        invite: Annotated[str | None, Query(max_length=64)] = None,
     ) -> PostPageOut | JSONResponse:
         try:
-            page = service().by_person(viewer, handle, before)
+            page = service().by_person(viewer, handle, before, invite)
         except Errors as error:
             return _problem(error)
         return _page(page)

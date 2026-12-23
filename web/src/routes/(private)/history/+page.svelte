@@ -5,17 +5,28 @@
 	import CurrencyStatus from '#lib/components/CurrencyStatus.svelte';
 	import LicenceProgress from '#lib/components/LicenceProgress.svelte';
 	import Notice from '#lib/components/Notice.svelte';
-	import { countryName } from '#lib/countries.ts';
 	import { KIND_LABEL } from '#lib/gear.ts';
 	import { count, formatMonth, historyMessage, milestoneText } from '#lib/history.ts';
-	import { JUMP_TYPE_LABEL } from '#lib/jumps.ts';
 	import { formatDay } from '#lib/listings.ts';
+	import { scrollRegion } from '#lib/scroll-region.ts';
+	import {
+		aircraftRows,
+		freefallRows,
+		monthRows as statsMonthRows,
+		placeRows,
+		totalText,
+		typeRows,
+		yearRows
+	} from '#lib/stats.ts';
 	import { formatLoading, formatWeight, missingHelp, missingText } from '#lib/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const h = $derived(data.history);
 	const ms = $derived(data.milestones);
+	const s = $derived(data.stats);
+	const n = (value: number) => value.toLocaleString('en-GB');
+	const UNIT_NAME: Record<string, string> = { ft: 'Feet', m: 'Metres' };
 	// The last 12 months, newest first.
 	const monthRows = $derived(
 		h.ok ? [...h.months].reverse().map((m) => ({ label: formatMonth(m.month), value: m.jumps })) : []
@@ -37,14 +48,17 @@
 </script>
 
 <svelte:head>
-	<title>History · Load Organiser</title>
+	<title>History and statistics · Load Organiser</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<p><a href="/records">Records</a> · <a href="/stats">Statistics</a></p>
-<h1>History</h1>
+<p><a href="/jumps">Logbook</a></p>
+<h1>History and statistics</h1>
 <PrivacyLabel />
-<p class="lede">Your totals, recent months, milestones and gear use, from the jumps you logged.</p>
+<p class="lede">
+	Your totals, recent months, statistics by year, type, place and aircraft, milestones and gear
+	use, from the jumps you logged.
+</p>
 {#if page.url.searchParams.get('saved')}<p role="status" class="ok">Prior jump count saved.</p>{/if}
 {#if page.url.searchParams.get('removed')}
 	<p role="status" class="ok">Prior jump count removed. Your recorded jumps are kept.</p>
@@ -109,8 +123,8 @@
 		<section class="empty-state" aria-labelledby="history-empty-heading">
 			<h2 id="history-empty-heading">Nothing to look back on yet</h2>
 			<p>
-				No jumps recorded yet. Your totals, recent months and gear use show here once your
-				logbook has jumps.
+				No jumps recorded yet. Your totals, recent months, statistics and gear use show here once
+				your logbook has jumps.
 			</p>
 			<p class="actions">
 				<a class="button" href="/jumps/new">Log your first jump</a>
@@ -133,6 +147,130 @@
 		/>
 		<p><a href="/records/print">Print your logbook</a> (paper or PDF, with a signature column)</p>
 		</section>
+
+		<h2 id="statistics" class="section-heading">Statistics</h2>
+		<!-- novalidate: the server checks the year and explains. -->
+		<form method="GET" action="/history#statistics" class="year-filter" novalidate>
+			<div class="field">
+				<label for="year">Year</label>
+				<select id="year" name="year">
+					<option value="" selected={!data.year}>All years</option>
+					{#if s.ok}
+						{#if data.year && !s.years.includes(Number(data.year))}
+							<option value={data.year} selected>{data.year}</option>
+						{/if}
+						{#each s.years as year (year)}
+							<option value={String(year)} selected={String(year) === data.year}>{year}</option>
+						{/each}
+					{/if}
+				</select>
+			</div>
+			<button class="button secondary" type="submit">Show</button>
+		</form>
+
+		{#if !s.ok}
+			<p class="form-error" role="alert">
+				{s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)}
+			</p>
+		{:else}
+			<section class="card" aria-labelledby="total-heading">
+				<h2 id="total-heading">Jumps</h2>
+				<p role="status">{totalText(s)}</p>
+				<p class="hint">
+					Only this total includes a declared prior jump count; it has no dates, types or places,
+					so everything below counts your recorded jumps only.
+				</p>
+				<BarTable caption="Jumps per year" rowHeader="Year" valueHeader="Jumps" rows={yearRows(s)} />
+				<BarTable
+					caption={s.year ? `Jumps per month in ${s.year}` : 'Jumps per month, last 24 months'}
+					rowHeader="Month"
+					valueHeader="Jumps"
+					rows={statsMonthRows(s)}
+				/>
+			</section>
+
+			{#if s.total.recorded === 0}
+				<p class="hint">No jumps recorded in {s.year}. <a href="/history#statistics">All years</a></p>
+			{:else}
+				<section class="card" aria-labelledby="kinds-heading">
+					<h2 id="kinds-heading">Types, places and aircraft</h2>
+					<BarTable caption="Jumps by type" rowHeader="Type" valueHeader="Jumps" rows={typeRows(s)} />
+					<BarTable
+						caption={s.by_place.other_places > 0 ? 'Jumps by place, top 10' : 'Jumps by place'}
+						rowHeader="Place"
+						valueHeader="Jumps"
+						rows={placeRows(s)}
+					/>
+					{#if s.by_aircraft.items.length > 0}
+						<BarTable
+							caption={s.by_aircraft.other_aircraft > 0
+								? 'Jumps by aircraft, top 10'
+								: 'Jumps by aircraft'}
+							rowHeader="Aircraft"
+							valueHeader="Jumps"
+							rows={aircraftRows(s)}
+							hint={s.by_aircraft.not_recorded > 0
+								? `${count(s.by_aircraft.not_recorded)} without an aircraft recorded.`
+								: null}
+						/>
+					{:else}
+						<p class="hint">No aircraft recorded on these jumps.</p>
+					{/if}
+				</section>
+
+				<section class="card" aria-labelledby="measures-heading">
+					<h2 id="measures-heading">Freefall, altitude and wing loading</h2>
+					<BarTable
+						caption="Freefall time per year"
+						rowHeader="Year"
+						valueHeader="Freefall"
+						extraHeader="Jumps without a freefall time"
+						rows={freefallRows(s)}
+						hint="Recorded freefall times only; jumps without one add nothing."
+					/>
+
+					{#if s.altitudes.length > 0}
+						<div class="table-scroll" {@attach scrollRegion}>
+							<table class="plain">
+								<caption>Exit altitude</caption>
+								<thead>
+									<tr>
+										<th scope="col">Unit</th>
+										<th scope="col" class="num">Jumps</th>
+										<th scope="col" class="num">Average</th>
+										<th scope="col" class="num">Highest</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each s.altitudes as a (a.unit)}
+										<tr>
+											<th scope="row">{UNIT_NAME[a.unit] ?? a.unit}</th>
+											<td class="num">{n(a.jumps)}</td>
+											<td class="num">{n(a.average)} {a.unit}</td>
+											<td class="num">{n(a.highest)} {a.unit}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+						<p class="hint">
+							In the unit each altitude was entered in; feet and metres are not mixed or converted.
+							{#if s.altitude_not_recorded > 0}{count(s.altitude_not_recorded)} without an exit altitude.{/if}
+						</p>
+					{:else}
+						<p class="hint">No exit altitude recorded on these jumps.</p>
+					{/if}
+
+					{#if s.wing_loading.known > 0 && s.wing_loading.lowest !== null && s.wing_loading.highest !== null}
+						<p>
+							Wing loading from {formatLoading(s.wing_loading.lowest)} to {formatLoading(
+								s.wing_loading.highest
+							)} over {count(s.wing_loading.known)}{s.year ? ` in ${s.year}` : ''}.
+						</p>
+					{/if}
+				</section>
+			{/if}
+		{/if}
 
 		<section class="card" aria-labelledby="loading-heading">
 			<h2 id="loading-heading">Wing loading</h2>
@@ -202,40 +340,6 @@
 		</section>
 
 		<section class="card">
-		<h2>By type</h2>
-		<ul class="results rows" aria-label="By type">
-			{#each h.by_type as item (item.jump_type)}
-				<li>
-					<span class="title">{JUMP_TYPE_LABEL[item.jump_type] ?? item.jump_type}</span>
-					<span class="meta">{count(item.jumps)}</span>
-				</li>
-			{/each}
-		</ul>
-		</section>
-
-		<section class="card">
-		<h2>By place</h2>
-		<ul class="results rows" aria-label="By place">
-			{#each h.by_location as item (item.location.kind + item.location.id)}
-				<li>
-					<span class="title"
-						>{item.location.name ??
-							(item.location.kind === 'venue' ? 'Dropzone no longer listed' : 'Private place')}</span
-					>
-					<span class="meta"
-						>{item.location.country ? countryName(item.location.country) : ''}{item.location.kind ===
-						'place'
-							? ' · private place'
-							: item.location.closed
-								? ' · closed'
-								: ''} · {count(item.jumps)}</span
-					>
-				</li>
-			{/each}
-		</ul>
-		</section>
-
-		<section class="card">
 		<h2>Equipment used</h2>
 		{#if h.by_component.length === 0}
 			<p class="hint">No jump records a component yet.</p>
@@ -291,6 +395,45 @@
 		font-size: min(3.4rem, 26cqi);
 		line-height: 0.95;
 		color: var(--highlight);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.section-heading {
+		margin: 1.5rem 0 0.5rem;
+	}
+
+	.year-filter {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.75rem;
+		margin: 0 0 1rem;
+	}
+
+	.year-filter .field {
+		margin: 0;
+	}
+
+	.plain {
+		border-collapse: collapse;
+		margin-block: 0.5rem;
+	}
+
+	.plain caption {
+		text-align: start;
+		font-weight: 600;
+		padding-block-end: 0.25rem;
+	}
+
+	.plain th,
+	.plain td {
+		padding: 0.25rem 1rem 0.25rem 0;
+		text-align: start;
+		border-block-end: 1px solid var(--border);
+	}
+
+	.plain .num {
+		text-align: end;
 		font-variant-numeric: tabular-nums;
 	}
 

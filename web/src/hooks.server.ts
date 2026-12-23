@@ -5,6 +5,8 @@ import { isPrivateRoute, resolveViewer } from '#lib/server/viewer.ts';
 import { signInPath } from '#lib/safe-return.ts';
 import { THEME_COOKIE, htmlTheme, parseTheme } from '#lib/theme.ts';
 import { serverTimingHeader } from '#lib/server/server-timing.ts';
+import { openSession } from '#lib/server/neon/session.ts';
+import { neonSettings } from '#lib/server/neon/settings.ts';
 
 const SECURITY_HEADERS: Record<string, string> = {
 	// Dynamic HTML/data/errors are never shared-cached (architecture A3).
@@ -36,6 +38,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const started = performance.now();
 	event.locals.timings = [];
+	// Sign-in through the provider: open the sealed session, refreshing it if due.
+	await openSession(event.cookies, neonSettings());
 	const resolution = await resolveViewer(event);
 	const viewerMs = performance.now() - started;
 	event.locals.viewer = resolution.viewer;

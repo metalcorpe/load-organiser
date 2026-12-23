@@ -261,6 +261,19 @@ def test_due_dates_come_from_the_owners_own_records(api: Api) -> None:
     )  # fmt: skip
     assert bad.status_code == 422
 
+    # A reserve with no repack recorded: its repack date is unknown, said only to a
+    # client that asks for it (an older web would not know the kind).
+    unknown = api.component(owner, kind="reserve", label="Spare reserve")["component"]
+    assert all(d["component"]["id"] != unknown["id"] for d in api.ok("GET", "/gear/due", owner))  # fmt: skip
+    listed = api.ok("GET", "/gear/due?unknown=true", owner)
+    # After everything overdue, before everything due soon.
+    assert [d["status"] for d in listed] == ["overdue", "overdue", "unknown", "soon", "later"]  # fmt: skip
+    gap = listed[2]
+    assert (gap["component"]["label"], gap["kind"]) == ("Spare reserve", "reserve_repack_unknown")  # fmt: skip
+    assert (gap["due_on"], gap["basis"], gap["interval_days"], gap["service_kind"]) == (None, "unknown", None, "repack")  # fmt: skip
+    service(unknown, "repack", "2026-10-20")
+    assert all(d["kind"] != "reserve_repack_unknown" for d in api.ok("GET", "/gear/due?unknown=true", owner))  # fmt: skip
+
     # Owner-scoped: nobody else sees any of it; no session, no answer.
     assert api.ok("GET", "/gear/due", api.accounts.session()) == []
     assert api.call("GET", "/gear/due").status_code == 401
@@ -316,6 +329,43 @@ def test_stints_never_overlap_or_end_before_they_start(api: Api) -> None:
     api.ok("PATCH", f"/gear/rigs/{rig['id']}", owner, {"archived": True})
     history = api.ok("GET", f"/gear/components/{other['id']}", owner)["rig_history"]
     assert history[0]["until_on"] == "2026-11-04"
+
+
+def test_one_rig_is_usual_and_marking_another_moves_it(api: Api) -> None:
+    owner, other = api.accounts.session(), api.accounts.session()
+    first, second = api.rig(owner, "Rig A"), api.rig(owner, "Rig B")
+    assert (first["usual"], second["usual"]) == (False, False)
+    marked = api.ok(
+        "PATCH", f"/gear/rigs/{first['id']}", owner, {"usual": True, "version": 1}
+    )
+    assert marked["usual"] is True and marked["version"] == 2
+    # Another account's usual rig is its own; it never touches this one.
+    theirs = api.rig(other, "Theirs")
+    api.ok("PATCH", f"/gear/rigs/{theirs['id']}", other, {"usual": True})
+
+    # Marking another rig moves the mark; the first rig's version moves with it, so
+    # a page still showing it as usual cannot act on that stale view.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True, "version": 1})
+    rigs = {r["label"]: r for r in api.ok("GET", "/gear/rigs", owner)}
+    assert (rigs["Rig A"]["usual"], rigs["Rig B"]["usual"]) == (False, True)
+    assert rigs["Rig A"]["version"] == 3
+    stale = api.call(
+        "PATCH", f"/gear/rigs/{first['id']}", owner, {"usual": False, "version": 2}
+    )
+    assert stale.status_code == 409
+    assert [r["usual"] for r in api.ok("GET", "/gear/rigs", other)] == [True]
+
+    # Unmarking leaves no usual rig.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": False})
+    assert not any(r["usual"] for r in api.ok("GET", "/gear/rigs", owner))
+
+    # Archiving the usual rig clears the mark; an archived rig cannot be marked.
+    api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True})
+    archived = api.ok("PATCH", f"/gear/rigs/{second['id']}", owner, {"archived": True})
+    assert (archived["archived"], archived["usual"]) == (True, False)
+    refused = api.call("PATCH", f"/gear/rigs/{second['id']}", owner, {"usual": True})
+    assert refused.status_code == 422
+    assert refused.json() == {"detail": "rig_archived"}
 
 
 class _LateStore(SqlGearStore):

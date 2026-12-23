@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { localToday } from '#lib/currency.ts';
 	import { formatDay } from '#lib/listings.ts';
-	import { KIND_LABEL, RELATION_LABEL, gearMessage } from '#lib/gear.ts';
+	import { KIND_LABEL, RELATION_LABEL, gearMessage, repackUnknown } from '#lib/gear.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -17,6 +17,8 @@
 	});
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? gearMessage(form.error) : undefined;
+	// Reserves with no repack recorded: said on their row too, not only in the due list.
+	const unknown = $derived(repackUnknown(data.due));
 </script>
 
 <svelte:head>
@@ -24,7 +26,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<p><a href="/records">Records</a></p>
+<p><a href="/profile">Me</a></p>
 <h1>Gear</h1>
 <PrivacyLabel />
 <p class="lede">Your containers, canopies and AADs, with the service dates and limits you track.</p>
@@ -51,8 +53,8 @@
 			<DueList items={data.due} {today} label="Due dates" detailed />
 		{/if}
 		<p class="hint">
-			From the dates you entered and, for a reserve, your last recorded repack. Your rigger and the
-			manufacturer decide whether gear is airworthy.
+			From the dates you entered and, for a reserve, your last recorded repack and the interval you
+			chose. Your rigger and the manufacturer decide whether gear is airworthy.
 		</p>
 	</section>
 {/if}
@@ -73,6 +75,9 @@
 				</span>
 				{#if item.rig}<span class="meta">In {item.rig.rig_label} since {formatDay(item.rig.from_on)}</span>{/if}
 				{#if item.next_due}<span class="meta">Next due: {formatDay(item.next_due)}</span>{/if}
+				{#if unknown.has(item.component.id)}<span class="meta"
+						><strong>Repack date unknown:</strong> no repack recorded.</span
+					>{/if}
 			</li>
 		{/each}
 	</ul>
@@ -81,20 +86,43 @@
 {#if !data.archived}
 	<section class="card" aria-labelledby="rigs-heading">
 	<h2 id="rigs-heading">Rigs</h2>
-	<p class="hint">A rig is a dated assembly. Moving a component keeps where it was before.</p>
+	<p class="hint">
+		A rig is a dated assembly. Moving a component keeps where it was before. Mark the rig you
+		usually jump: its components are ticked on each new jump, and you can untick them there.
+	</p>
 	{#if errorFor('archiveRig')}<p class="form-error" role="alert">{errorFor('archiveRig')}</p>{/if}
+	{#if errorFor('usualRig')}<p class="form-error" role="alert">{errorFor('usualRig')}</p>{/if}
+	{#if form && form.form === 'usualRig' && 'done' in form}
+		<p role="status">{form.usual ? 'Usual rig set. New jumps start with its gear ticked.' : 'No usual rig: new jumps start with no gear ticked.'}</p>
+	{/if}
 	{#if !data.rigs.ok}
 		<p class="form-error" role="alert">{gearMessage(data.rigs.reason)}</p>
 	{:else}
 		<ul class="results rows" aria-label="Rigs">
 			{#each data.rigs.items as rig (rig.id)}
 				<li>
-					<span class="title">{rig.label}{rig.archived ? ' (archived)' : ''}</span>
+					<span class="title"
+						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="usual">{' · Usual rig'}</span>{/if}</span
+					>
 					<span class="meta">
 						{rig.components.length
 							? rig.components.map((c) => c.label).join(', ')
 							: 'No components'}
 					</span>
+					<div class="rig-actions">
+					{#if !rig.archived}
+						<form method="POST" action="?/usualRig">
+							<input type="hidden" name="id" value={rig.id} />
+							<input type="hidden" name="version" value={rig.version} />
+							<input type="hidden" name="usual" value={rig.usual ? 'false' : 'true'} />
+							<button
+								class="button secondary small"
+								type="submit"
+								aria-label="{rig.usual ? 'Not my usual rig' : 'Mark as usual'}: {rig.label}"
+								>{rig.usual ? 'Not my usual rig' : 'Mark as usual'}</button
+							>
+						</form>
+					{/if}
 					<form method="POST" action="?/archiveRig">
 						<input type="hidden" name="id" value={rig.id} />
 						<input type="hidden" name="version" value={rig.version} />
@@ -103,6 +131,7 @@
 							>{rig.archived ? 'Restore' : 'Archive'}</button
 						>
 					</form>
+					</div>
 				</li>
 			{:else}
 				<li><span class="meta">No rigs yet.</span></li>
@@ -138,6 +167,17 @@
 	.meta {
 		color: var(--muted);
 		flex-basis: 100%;
+	}
+
+	.usual {
+		font-weight: 400;
+		color: var(--muted);
+	}
+
+	.rig-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 	}
 
 </style>

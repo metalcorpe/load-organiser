@@ -106,6 +106,7 @@ def seed(manifest: Path) -> None:
                 "stranger_person": _ok(c, "GET", "/auth/session", stranger)[
                     "person_id"
                 ],  # fmt: skip
+                "owner_invite": _ok(c, "GET", "/me/profile", owner)["invite_code"],
                 "leaver_account": _account(accounts, leaver),
                 "leaver_person": _ok(c, "GET", "/auth/session", leaver)["person_id"],
             }
@@ -118,7 +119,8 @@ def _account(accounts: Accounts, secret: str) -> str:
 
 
 def snapshot() -> dict[str, list[Any]]:
-    """Row count and an order-independent digest of every table's full content.
+    """Row count and an order-independent digest of every table's full content
+    (the account state without its sign-in cutoff, which each replay sets).
 
     The drill seeds no submissions. If it ever seeds one from the leaver, replaying
     the deletion stamps `skydiver_submission.author_removed_at` with the replay time,
@@ -134,10 +136,17 @@ def snapshot() -> dict[str, list[Any]]:
             )
         ).scalars()
         for table in list(tables):
+            # Each ledger replay moves the sign-in cutoff to its own time (ledger.apply):
+            # compare everything else in that table.
+            row_text = (
+                "(to_jsonb(t) - 'sessions_not_before')::text"
+                if table == "skydiver_account_state"
+                else "t::text"
+            )
             row = conn.execute(
                 text(
-                    f"SELECT count(*), md5(coalesce(string_agg(t::text, chr(10) "  # noqa: S608
-                    f"ORDER BY t::text), '')) FROM \"{table}\" t"
+                    f"SELECT count(*), md5(coalesce(string_agg({row_text}, chr(10) "  # noqa: S608
+                    f"ORDER BY {row_text}), '')) FROM \"{table}\" t"
                 )
             ).one()
             out[table] = [row[0], row[1]]
@@ -213,6 +222,8 @@ def erase(manifest: Path) -> None:
         _ok(c, "DELETE", f"/gear/components/{m['component']}?version={component['version']}", owner)  # fmt: skip
         _ok(c, "DELETE", f"/places/{m['place']}", owner)
         _ok(c, "DELETE", f"/plans/{m['plan']}", owner)
+        # A new invite link revokes the old one; a replay must not bring the old one back.
+        _ok(c, "POST", "/me/profile/invite", owner)
         _ok(c, "PUT", "/me/licence", owner, {"licence": "none"})  # deletes its row
         _ok(
             c, "PUT", "/me/exit-weight", owner, {"value": None, "unit": "lb"}
@@ -237,6 +248,13 @@ def replayed(manifest: Path) -> None:
             assert _call(c, "GET", "/auth/session", m[who]).status_code == 401, who
         assert _scalar("SELECT count(*) FROM skydiver_session WHERE revoked_at IS NULL") == 0  # fmt: skip
         assert _scalar("SELECT count(*) FROM skydiver_account_token") == 0
+        # Provider sign-ins (sealed cookies) are not rows here: every account's cutoff
+        # moves to the replay, so a sign-out everywhere lost with the backup still holds.
+        assert _scalar("SELECT count(*) FROM skydiver_account_state") > 0
+        assert _scalar(
+            "SELECT count(*) FROM skydiver_account_state WHERE sessions_not_before IS NULL "
+            "OR sessions_not_before < now() - interval '1 hour'"
+        ) == 0  # fmt: skip
         # The password replaced after the backup no longer works; the newer one is
         # unknown to the restored copy, so the owner resets it.
         email = _scalar('SELECT email FROM "user" WHERE id = :id', id=m["owner_account"])  # fmt: skip
@@ -260,6 +278,11 @@ def replayed(manifest: Path) -> None:
         # So was the usual exit weight: it stays cleared too.
         assert _scalar("SELECT count(*) FROM skydiver_exit_weight WHERE owner_person_id = :p", p=m["owner_person"]) == 0  # fmt: skip
         assert _scalar("SELECT discoverable FROM skydiver_profile WHERE person_id = :p", p=m["owner_person"]) is False  # fmt: skip
+        # The invite link renewed after the backup: the backup's code is replaced again
+        # (with a fresh one; the ledger never holds the code itself).
+        code = _scalar("SELECT invite_code FROM skydiver_profile WHERE person_id = :p", p=m["owner_person"])  # fmt: skip
+        assert code and code != m["owner_invite"]
+        assert _scalar("SELECT invite_renewed_at IS NOT NULL FROM skydiver_profile WHERE person_id = :p", p=m["owner_person"]) is True  # fmt: skip
         # Moderation after the backup, both ways: set and cleared.
         assert _scalar("SELECT hidden_at IS NULL FROM skydiver_profile WHERE person_id = :p", p=m["stranger_person"]) is True  # fmt: skip
         hidden, restricted = (_scalar(f"SELECT {c} IS NOT NULL FROM skydiver_profile p JOIN skydiver_person s ON s.id = p.person_id WHERE s.account_id = :a", a=m["follower_account"]) for c in ("hidden_at", "publishing_restricted_at"))  # fmt: skip  # noqa: S608

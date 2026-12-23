@@ -181,7 +181,7 @@
 		<p class="form-error" role="alert">{listingMessage(form.error)}</p>
 	{/if}
 	{#if !signedIn}
-		<a class="button secondary" href={signInToSave} data-sign-in>Sign in to save this privately</a>
+		<a class="button secondary" href={signInToSave} data-sveltekit-reload>Sign in to save this privately</a>
 	{:else if isSaved}
 		<p role="status" class="ok">Saved privately — you are not registered.</p>
 		<form method="POST" action={actionHref('unsave')}>
@@ -190,7 +190,7 @@
 	{:else}
 		{#if data.saveIntent}
 			<p role="status">
-				You signed in to save this listing. Its current status is shown above; save it if you
+				You signed in to save this event. Its current status is shown above; save it if you
 				still want to.
 			</p>
 		{/if}
@@ -205,6 +205,13 @@
 		</p>
 	{/if}
 </section>
+
+{#if item.starts_on && item.ends_on}
+	<p class="calendar">
+		<a href="/events/{item.id}/calendar.ics" download>Add to your calendar</a>
+		<span class="hint">(an .ics file for any calendar app; the dates as listed today)</span>
+	</p>
+{/if}
 
 <ListingDetails
 	sourceUrl={item.source_url}

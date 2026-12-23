@@ -3,8 +3,9 @@ import { getRequestEvent } from '$app/server';
 import { isRedirect, redirect } from '@sveltejs/kit';
 import { signInPath } from '#lib/safe-return.ts';
 import { clearSession } from '../session.ts';
+import { openedSignedInAt } from '../neon/session.ts';
 import { viewerCache } from '../viewer-cache.ts';
-import { createApiTransport, type ApiTransport } from './transport.ts';
+import { createApiTransport, type ApiTransport, type RequestOptions } from './transport.ts';
 
 /**
  * Creates a transport for the current request only. Uses the platform `fetch`
@@ -28,11 +29,25 @@ export function createRequestApi(): ApiTransport {
 	});
 	return {
 		async request(operation, options) {
-			const result = await transport.request(operation, options);
+			const result = await transport.request(operation, withSignedInAt(options));
 			if (result.kind === 'response' && result.status === 401 && options?.bearer) endStaleSession();
 			return result;
 		}
 	};
+}
+
+/**
+ * Every call with this request's provider token says when that sign-in happened, from
+ * the sealed cookie: set here, by the server, never taken from the browser.
+ */
+function withSignedInAt(options: RequestOptions | undefined): RequestOptions | undefined {
+	if (!options?.bearer || options.signedInAt !== undefined) return options;
+	try {
+		const signedInAt = openedSignedInAt(getRequestEvent().cookies, options.bearer);
+		return signedInAt === undefined ? options : { ...options, signedInAt };
+	} catch {
+		return options; // outside a request: no session to read
+	}
 }
 
 /**

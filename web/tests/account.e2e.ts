@@ -1,30 +1,23 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { randomBytes } from 'node:crypto';
-import { PASSWORD, createAccount } from './support/accounts.ts';
+import { confirmationCode, finishCodeSignIn, signInByCode, uniqueEmail } from './support/accounts.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Account deletion on the production-cookie preview.
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
-async function signIn(page: Page, email: string, returnTo = '/profile') {
-	await page.goto(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
-	await page.getByLabel('Email', { exact: true }).fill(email);
-	await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-	await page.getByRole('button', { name: 'Sign in' }).click();
-}
-
 test.describe('account deletion', () => {
-	test('needs the box and the password, then removes the account and its posts', async ({
+	test('needs the box and a fresh code, then removes the account and its public profile', async ({
 		page,
 		browser
 	}) => {
 		const tag = randomBytes(4).toString('hex');
-		const email = await createAccount({ label: 'deleting' });
-		await signIn(page, email, '/profile/public');
+		const email = uniqueEmail('deleting');
+		await signInByCode(page, email, '/profile/public');
 		await page.getByLabel('Handle').fill(`x${tag}`);
 		await page.getByLabel('Display name').fill(`Leaving ${tag}`);
-		await page.getByLabel('Let people find my profile').check();
+		await page.getByLabel('Anyone can find me').check();
 		await page.getByRole('button', { name: 'Create profile' }).click();
 		await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
@@ -35,28 +28,26 @@ test.describe('account deletion', () => {
 
 		await page.goto('/profile/account');
 		const section = page.getByRole('region', { name: 'Delete account' });
-		await section.getByLabel('Password').fill(PASSWORD);
 		await section.getByRole('button', { name: 'Delete account' }).click();
 		await expect(page.getByRole('alert')).toContainText('Tick the box');
-
-		await section.getByLabel('Password').fill('not the password');
 		await section.getByLabel('Delete my account and records').check();
 		await section.getByRole('button', { name: 'Delete account' }).click();
-		await expect(page.getByRole('alert')).toContainText('That password is incorrect.');
+		await expect(page.getByRole('alert')).toContainText('Enter the code from the email.');
 
-		await section.getByLabel('Password').fill(PASSWORD);
+		const code = await confirmationCode(page, 'Delete account', email);
+		await section.getByLabel('Code from the email').fill(code);
 		await section.getByLabel('Delete my account and records').check();
 		await section.getByRole('button', { name: 'Delete account' }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/sign-in?notice=account-deleted`);
 		await expect(page.getByText('Account deleted')).toBeVisible();
 
-		// The session is gone, the public profile is gone, and the password no longer works.
+		// The session and the public profile are gone; signing in again starts an empty account.
 		await page.goto('/profile');
-		await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=%2Fprofile`);
+		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
 		expect((await visitor.goto(`/people/x${tag}`))?.status()).toBe(404);
-		await signIn(page, email);
-		await expect(page.getByRole('alert')).toBeVisible();
-		await expect(page).toHaveURL(/\/sign-in/);
+		await finishCodeSignIn(page, email);
+		await page.goto('/profile/public');
+		await expect(page.getByLabel('Handle')).toHaveValue('');
 
 		await visitor.context().close();
 	});
@@ -66,8 +57,8 @@ test.describe('Me and Account and security', () => {
 	test('Me leads with where things are; the settings are summaries; old deep links still land', async ({
 		page
 	}) => {
-		const email = await createAccount({ label: 'mesplit' });
-		await signIn(page, email);
+		const email = uniqueEmail('mesplit');
+		await signInByCode(page, email, '/profile');
 		await expect(page).toHaveURL(`${ORIGIN}/profile`);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Me');
 		await expect(page.getByTestId('account-email')).toHaveText(email);
@@ -80,8 +71,7 @@ test.describe('Me and Account and security', () => {
 			'Edit Public profile',
 			'Account and security',
 			'Import a logbook',
-			'Export or restore',
-			'Printable logbook',
+			'Export, spreadsheet and print',
 			'Private places',
 			'Suggestions and reports',
 			'Send feedback',
@@ -97,9 +87,9 @@ test.describe('Me and Account and security', () => {
 		await expect(rows.getByRole('link', { name: /^Plans and saved events/ })).toBeInViewport();
 		// Not a reviewer: no reviewer tools.
 		await expect(rows.getByRole('link', { name: /reviewer tools/i })).toHaveCount(0);
-		// The password and deletion forms are not on Me.
-		await expect(page.getByRole('button', { name: 'Change password' })).toHaveCount(0);
+		// The deletion form is not on Me, and nothing asks for a password.
 		await expect(page.getByRole('region', { name: 'Delete account' })).toHaveCount(0);
+		await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
 		// The licence and exit weight are edited on Jump preferences, reached from their rows.
 		await rows.getByRole('link', { name: /^Edit Exit weight/ }).click();
@@ -125,9 +115,11 @@ test.describe('Me and Account and security', () => {
 		await rows.getByRole('link', { name: /^Account and security/ }).click();
 		await expect(page).toHaveURL(`${ORIGIN}/profile/account`);
 		await expect(page.getByTestId('account-email')).toHaveText(email);
-		for (const name of ['Change password', 'Sign out everywhere', 'Delete account']) {
+		for (const name of ['Sign out everywhere', 'Delete account']) {
 			await expect(page.getByRole('region', { name })).toBeVisible();
 		}
+		await expect(page.getByRole('region', { name: 'Change password' })).toHaveCount(0);
+		await expect(page.getByLabel('Password')).toHaveCount(0);
 		// Me is still the current tab, on its pages and on Jump preferences.
 		const me = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me' });
 		await expect(me).toHaveAttribute('aria-current', 'page');
@@ -138,17 +130,14 @@ test.describe('Me and Account and security', () => {
 	test('without a destination, signing in lands on the Logbook; a destination is kept', async ({
 		page
 	}) => {
-		const email = await createAccount({ label: 'landing' });
 		await page.goto('/sign-in');
-		await page.getByLabel('Email', { exact: true }).fill(email);
-		await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-		await page.getByRole('button', { name: 'Sign in' }).click();
+		await finishCodeSignIn(page, uniqueEmail('landing'));
 		await expect(page).toHaveURL(`${ORIGIN}/jumps`);
 		// Signed in, /sign-in and /register lead there too, or to the destination they name.
 		await page.goto('/sign-in');
 		await expect(page).toHaveURL(`${ORIGIN}/jumps`);
-		await page.goto('/register?returnTo=%2Fstats');
-		await expect(page).toHaveURL(`${ORIGIN}/stats`);
+		await page.goto('/register?returnTo=%2Fhistory');
+		await expect(page).toHaveURL(`${ORIGIN}/history`);
 		// Explore stays a page of its own for members.
 		await page.goto('/');
 		await expect(page).toHaveURL(`${ORIGIN}/`);

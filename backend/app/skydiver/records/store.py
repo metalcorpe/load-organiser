@@ -187,6 +187,8 @@ class SqlRecordsStore:
                     *stamps,
                 )  # fmt: skip
                 | {"links": list(j.links or []), "component_ids": used.get(j.id, [])}
+                # A role only on a tandem, whatever an earlier release left behind.
+                | {"tandem_role": j.tandem_role if j.jump_type == "tandem" else None}
                 for j in self._rows(J, actor, col(J.jumped_on), col(J.id))
             ],
             "jump_events": [

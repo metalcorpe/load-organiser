@@ -14,15 +14,20 @@ function file(text: string): File {
 }
 
 describe('readRestoreUpload', () => {
-	it('passes the file through byte for byte with the password', async () => {
+	it('takes a logbook at the jump cap (about 15 MiB) and refuses past 40 MiB', () => {
+		expect(RESTORE_MAX_BYTES).toBe(40 * 1024 * 1024);
+	});
+
+	it('passes the file through byte for byte with the code', async () => {
 		const form = new FormData();
 		form.set('archive', file('{ "a" : 1 }'));
-		form.set('password', 'pass phrase');
-		const upload = await readRestoreUpload(await post(form), { needPassword: true });
+		form.set('code', '123456');
+		const upload = await readRestoreUpload(await post(form), { need: 'code' });
 		expect(upload.ok).toBe(true);
 		if (upload.ok) {
-			expect(new TextDecoder().decode(upload.bytes)).toBe('{ "a" : 1 }');
-			expect(upload.password).toBe('pass phrase');
+			expect(upload.bytes).toBeInstanceOf(Blob);
+			expect(await upload.bytes.text()).toBe('{ "a" : 1 }');
+			expect(upload.code).toBe('123456');
 		}
 	});
 
@@ -30,26 +35,34 @@ describe('readRestoreUpload', () => {
 		const form = new FormData();
 		form.set('archive', file('{}'));
 		const upload = await readRestoreUpload(await post(form, String(RESTORE_MAX_BYTES * 2)), {
-			needPassword: false
+			need: 'nothing'
 		});
 		expect(upload).toEqual({ ok: false, error: 'archive_too_large', status: 413 });
 	});
 
-	it('needs a file, and a password to restore', async () => {
+	it('needs a file, and a code to restore', async () => {
 		const empty = new FormData();
-		empty.set('password', 'x');
-		expect(await readRestoreUpload(await post(empty), { needPassword: true })).toMatchObject({
+		empty.set('code', '123456');
+		expect(await readRestoreUpload(await post(empty), { need: 'code' })).toMatchObject({
 			ok: false,
 			error: 'file_required'
 		});
-		const noPassword = new FormData();
-		noPassword.set('archive', file('{}'));
-		expect(await readRestoreUpload(await post(noPassword), { needPassword: true })).toMatchObject({
+		const noCode = new FormData();
+		noCode.set('archive', file('{}'));
+		expect(await readRestoreUpload(await post(noCode), { need: 'code' })).toMatchObject({
 			ok: false,
-			error: 'password_required'
+			error: 'code_required'
 		});
-		expect((await readRestoreUpload(await post(noPassword), { needPassword: false })).ok).toBe(
-			true
-		);
+		expect((await readRestoreUpload(await post(noCode), { need: 'nothing' })).ok).toBe(true);
+	});
+
+	it('removes stray spaces from a code copied out of the email', async () => {
+		const form = new FormData();
+		form.set('archive', file('{}'));
+		form.set('code', ' 123 456 ');
+		expect(await readRestoreUpload(await post(form), { need: 'code' })).toMatchObject({
+			ok: true,
+			code: '123456'
+		});
 	});
 });

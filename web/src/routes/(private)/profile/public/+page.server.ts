@@ -9,7 +9,7 @@ import { call, failStatus } from '#lib/server/maintenance.ts';
 import { echo, version } from '#lib/server/review-forms.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
-import { DISCIPLINES } from '#lib/social.ts';
+import { DISCIPLINES, VISIBILITY } from '#lib/social.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 function secretFor(event: Pick<RequestEvent, 'locals' | 'url' | 'cookies'>): string {
@@ -51,6 +51,9 @@ export const actions: Actions = {
 			.filter((v): v is string => typeof v === 'string')
 			.filter((v) => (DISCIPLINES as readonly string[]).includes(v));
 		const handle = field(data, 'handle', { max: 40, trim: true });
+		const level = field(data, 'visibility', { max: 16 });
+		// An unknown level is left out: a new profile gets the link level, an edit keeps its own.
+		const visibility = VISIBILITY.find((v) => v.value === level)?.value ?? null;
 		const based = version(data);
 		const result = await call<OwnProfileOut>(createRequestApi(), 'saveOwnProfile', {
 			bearer: secret,
@@ -60,7 +63,7 @@ export const actions: Actions = {
 				bio: field(data, 'bio', { max: 2000 }) || null,
 				disciplines,
 				home_venue_id: isUuid(home) ? home : null,
-				discoverable: field(data, 'discoverable', { max: 4 }) === 'on',
+				visibility,
 				version: based
 			}
 		});

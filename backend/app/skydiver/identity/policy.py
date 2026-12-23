@@ -16,6 +16,9 @@ EMAIL_MAX_CHARS = 254
 DISPLAY_NAME_MAX_CHARS = 80
 
 SESSION_LIFETIME = timedelta(days=7)
+# Accounts that sign in only through a provider: never matches any password (the
+# hasher fails closed on it). Goes away with the legacy credential columns.
+NO_PASSWORD = "!provider-only"
 MAX_ACTIVE_SESSIONS = 5
 ACCOUNT_TOKEN_LIFETIME = timedelta(minutes=30)
 
@@ -38,6 +41,37 @@ REGISTER_IP = ThrottleRule("register_ip", 10, timedelta(hours=1))
 REGISTER_IDENTIFIER = ThrottleRule("register_identifier", 3, timedelta(hours=1))
 RESET_CONFIRM_IP = ThrottleRule("reset_confirm_ip", 20, timedelta(hours=1))
 VERIFY_RESEND_ACCOUNT = ThrottleRule("verify_resend", 3, timedelta(hours=1))
+# Emailed codes (design section 6): sends as today's reset limits, checks as login's.
+CODE_SEND_ADDRESS = ThrottleRule("code_send_address", 3, timedelta(hours=1))
+CODE_SEND_IP = ThrottleRule("code_send_ip", 10, timedelta(hours=1))
+CODE_CHECK_PAIR = ThrottleRule("code_check_pair", 10, timedelta(minutes=15))
+CODE_CHECK_IP = ThrottleRule("code_check_ip", 50, timedelta(minutes=15))
+
+# A provider user still to delete is retried at most this often (design 3.4).
+DELETION_RETRY = timedelta(minutes=1)
+
+# How far ahead of our clock a provider's sign-in time may be (its clock may differ).
+SIGN_IN_CLOCK_SKEW = timedelta(seconds=60)
+
+
+def parse_signed_in_at(raw: str | None) -> int | None:
+    """A sign-in time sent by the web server: whole Unix seconds, else None."""
+    if raw is None or not raw.isascii() or not raw.isdigit() or len(raw) > 12:
+        return None
+    return int(raw)
+
+
+def signed_in_in_time(
+    signed_in_at: int | None, cutoff: datetime | None, now: datetime
+) -> bool:
+    """A provider sign-in counts only with a known time, not in the future and after
+    the account's last "sign out everywhere". Times are whole seconds, so a sign-in in
+    the same second as the cutoff does not count (fails closed: sign in again)."""
+    if signed_in_at is None:
+        return False
+    if signed_in_at > (now + SIGN_IN_CLOCK_SKEW).timestamp():
+        return False
+    return cutoff is None or signed_in_at > int(cutoff.timestamp())
 
 
 def password_problem(password: str) -> str | None:

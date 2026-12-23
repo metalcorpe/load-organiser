@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	IMPORT_MESSAGES,
 	describeImport,
+	importFit,
 	describeUndo,
 	importMessage,
 	importWhen,
@@ -56,5 +57,21 @@ describe('import labels', () => {
 		expect(importWhen('2026-11-12T13:05:59.123+00:00')).toBe('12 November 2026, 13:05 UTC');
 		expect(importWhen('2026-11-12T23:30:00-02:00')).toBe('13 November 2026, 01:30 UTC');
 		expect(importWhen('not a date')).toBe('not a date');
+	});
+
+	it('says when a file needs a choice of dates, and never advises deleting jumps', () => {
+		const check = { rows_ok: 2500, room: 18_000, import_max: 2000, limit: 20_000 };
+		expect(importFit(check)).toEqual({ fits: 2000, reason: 'import_max' });
+		expect(importFit({ ...check, rows_ok: 1500, room: 1000 })).toEqual({
+			fits: 1000,
+			reason: 'room'
+		});
+		expect(importFit({ ...check, rows_ok: 1500 })).toEqual({ fits: 2000, reason: null });
+		expect(importFit({ ...check, rows_ok: 3, room: 0 })).toEqual({ fits: 0, reason: 'full' });
+		for (const text of Object.values(IMPORT_MESSAGES)) {
+			expect(text).not.toMatch(/(remove|delete) (jumps|.* from your logbook)/i);
+		}
+		expect(IMPORT_MESSAGES.jump_limit_reached).toContain('20,000');
+		expect(IMPORT_MESSAGES.selection_required).toContain('2,000');
 	});
 });

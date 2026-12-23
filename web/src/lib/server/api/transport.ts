@@ -26,6 +26,11 @@ interface Operation {
 	readonly timeoutMs?: number;
 	/** Return the JSON response as text, unparsed (export files are passed through). */
 	readonly raw?: boolean;
+	/**
+	 * With `raw`: a successful body as a byte stream, never held whole, that errors once it
+	 * passes `maxBodyBytes` (an export of a long logbook is tens of MB).
+	 */
+	readonly stream?: boolean;
 	/** A successful response of this media type instead of JSON (with `raw`); errors stay JSON. */
 	readonly accept?: 'text/csv';
 	/** Media type of a raw body other than JSON (a spreadsheet import sends CSV). */
@@ -48,22 +53,19 @@ const IMPORT_QUERY = [
 	'col_country',
 	'col_unit',
 	'col_deployment',
-	'col_gear'
+	'col_gear',
+	// The rows chosen to import from a long file, by date.
+	'from_on',
+	'until_on'
 ] as const;
 
 export const OPERATIONS = {
 	getHealth: { method: 'GET', path: '/api/skydiver/v1/health' },
-	register: { method: 'POST', path: `${AUTH}/registrations` },
-	createSession: { method: 'POST', path: `${AUTH}/sessions` },
 	getSession: { method: 'GET', path: `${AUTH}/session` },
-	deleteSession: { method: 'DELETE', path: `${AUTH}/session` },
+	linkProviderSession: { method: 'POST', path: `${AUTH}/provider-session` },
 	revokeAllSessions: { method: 'POST', path: `${AUTH}/sessions/revoke-all` },
+	sendConfirmationCode: { method: 'POST', path: `${AUTH}/confirmation-code` },
 	deleteAccount: { method: 'POST', path: `${AUTH}/account/deletion` },
-	changePassword: { method: 'POST', path: `${AUTH}/password` },
-	resendVerification: { method: 'POST', path: `${AUTH}/email-verification` },
-	confirmEmail: { method: 'POST', path: `${AUTH}/email-verification/confirm` },
-	requestPasswordReset: { method: 'POST', path: `${AUTH}/password-reset` },
-	resetPassword: { method: 'POST', path: `${AUTH}/password-reset/confirm` },
 	searchVenues: {
 		method: 'GET',
 		path: `${BETA}/venues`,
@@ -189,8 +191,14 @@ export const OPERATIONS = {
 		query: ['archived'],
 		maxBodyBytes: 1024 * 1024
 	},
-	// At most 50 components, each with a few dates: one call for all of them.
-	listGearDue: { method: 'GET', path: `${BETA}/gear/due`, maxBodyBytes: 1024 * 1024 },
+	// At most 50 components, each with a few dates: one call for all of them. `unknown`: also
+	// reserves with no repack recorded.
+	listGearDue: {
+		method: 'GET',
+		path: `${BETA}/gear/due`,
+		query: ['unknown'],
+		maxBodyBytes: 1024 * 1024
+	},
 	createComponent: { method: 'POST', path: `${BETA}/gear/components` },
 	getComponent: {
 		method: 'GET',
@@ -289,11 +297,14 @@ export const OPERATIONS = {
 		method: 'GET',
 		path: `${BETA}/records/export`,
 		raw: true,
-		maxBodyBytes: 9 * 1024 * 1024,
+		stream: true,
+		// The API's restore limit: a logbook at the 20,000-jump cap exports at about 15 MiB.
+		maxBodyBytes: 40 * 1024 * 1024,
 		timeoutMs: 30_000
 	},
 	checkRestore: { method: 'POST', path: `${BETA}/records/restore/check`, timeoutMs: 30_000 },
-	restoreRecords: { method: 'POST', path: `${BETA}/records/restore`, timeoutMs: 60_000 },
+	// A logbook at the jump cap restores in seconds on an idle API, longer under load.
+	restoreRecords: { method: 'POST', path: `${BETA}/records/restore`, timeoutMs: 120_000 },
 	// Logbook import from a spreadsheet: up to 50 problems and 10 sample rows.
 	checkJumpImport: {
 		method: 'POST',
@@ -311,7 +322,7 @@ export const OPERATIONS = {
 		timeoutMs: 60_000
 	},
 	listJumpImports: { method: 'GET', path: `${BETA}/jumps/imports` },
-	// The logbook as CSV in one call (2,000 jumps at most; notes make it a few MB).
+	// The logbook as CSV in one call (20,000 jumps at most: about 2 MiB, more with long notes).
 	exportSpreadsheet: {
 		method: 'GET',
 		path: `${BETA}/records/spreadsheet`,
@@ -324,6 +335,7 @@ export const OPERATIONS = {
 	undoJumpImport: { method: 'POST', path: `${BETA}/jumps/imports/{id}/undo`, timeoutMs: 30_000 },
 	getOwnProfile: { method: 'GET', path: `${BETA}/me/profile` },
 	saveOwnProfile: { method: 'PUT', path: `${BETA}/me/profile` },
+	renewInviteLink: { method: 'POST', path: `${BETA}/me/profile/invite` },
 	listFollowRequests: { method: 'GET', path: `${BETA}/me/people/requests`, maxBodyBytes: 512 * 1024 },
 	listFollowers: { method: 'GET', path: `${BETA}/me/people/followers`, maxBodyBytes: 512 * 1024 },
 	listFollowing: { method: 'GET', path: `${BETA}/me/people/following`, maxBodyBytes: 512 * 1024 },
@@ -331,19 +343,20 @@ export const OPERATIONS = {
 	listRequested: { method: 'GET', path: `${BETA}/me/people/requested`, maxBodyBytes: 512 * 1024 },
 	listBlocked: { method: 'GET', path: `${BETA}/me/people/blocked`, maxBodyBytes: 512 * 1024 },
 	searchPeople: { method: 'GET', path: `${BETA}/people`, query: ['q'] },
-	getPerson: { method: 'GET', path: `${BETA}/people/{handle}` },
-	followPerson: { method: 'PUT', path: `${BETA}/people/{handle}/follow` },
+	// `invite`: the code of an invite link, for a profile open to people with the link.
+	getPerson: { method: 'GET', path: `${BETA}/people/{handle}`, query: ['invite'] },
+	followPerson: { method: 'PUT', path: `${BETA}/people/{handle}/follow`, query: ['invite'] },
 	unfollowPerson: { method: 'DELETE', path: `${BETA}/people/{handle}/follow` },
 	approveFollower: { method: 'POST', path: `${BETA}/me/people/requests/{handle}/approve` },
 	rejectFollower: { method: 'DELETE', path: `${BETA}/me/people/requests/{handle}` },
 	removeFollower: { method: 'DELETE', path: `${BETA}/me/people/followers/{handle}` },
-	blockPerson: { method: 'PUT', path: `${BETA}/people/{handle}/block` },
+	blockPerson: { method: 'PUT', path: `${BETA}/people/{handle}/block`, query: ['invite'] },
 	unblockPerson: { method: 'DELETE', path: `${BETA}/people/{handle}/block` },
-	reportPerson: { method: 'POST', path: `${BETA}/people/{handle}/reports` },
+	reportPerson: { method: 'POST', path: `${BETA}/people/{handle}/reports`, query: ['invite'] },
 	listSocialReports: {
 		method: 'GET',
 		path: `${BETA}/social/reports`,
-		query: ['status'],
+		query: ['status', 'cursor', 'limit'],
 		maxBodyBytes: 1024 * 1024
 	},
 	decideSocialReport: { method: 'POST', path: `${BETA}/social/reports/{id}/decision` },
@@ -358,7 +371,7 @@ export const OPERATIONS = {
 	listPersonPosts: {
 		method: 'GET',
 		path: `${BETA}/people/{handle}/posts`,
-		query: ['before'],
+		query: ['before', 'invite'],
 		maxBodyBytes: 512 * 1024
 	},
 	reportPost: { method: 'POST', path: `${BETA}/posts/{id}/reports` },
@@ -389,10 +402,19 @@ export function isUuid(value: unknown): value is string {
 export interface RequestOptions {
 	/** JSON body for POST operations. */
 	body?: unknown;
-	/** Exact bytes to send instead of `body` (a restore or import file, fingerprinted upstream). */
-	rawBody?: Uint8Array<ArrayBuffer>;
-	/** Fresh password for an operation that requires it; sent only to the API. */
-	confirmPassword?: string;
+	/**
+	 * Exact bytes to send instead of `body` (a restore or import file, fingerprinted
+	 * upstream). An uploaded file is sent as it is, without another copy in memory.
+	 */
+	rawBody?: Uint8Array<ArrayBuffer> | Blob;
+	/** Fresh emailed code for an operation that requires it (provider sign-ins). */
+	confirmCode?: string;
+	/**
+	 * When the provider sign-in behind `bearer` happened (Unix seconds, from the sealed
+	 * cookie). The API refuses a provider token without it, or from before the account's
+	 * last sign out everywhere; `createRequestApi` fills it in for this request's token.
+	 */
+	signedInAt?: number;
 	/** Opaque session secret from the HttpOnly cookie. */
 	bearer?: string;
 	/** Client address from the platform (`getClientAddress`), for API throttling. */
@@ -460,8 +482,13 @@ export function createApiTransport(options: TransportOptions): ApiTransport {
 				accept: spec.accept ? `${spec.accept}, application/json` : 'application/json'
 			};
 			if (payload !== undefined) headers['content-type'] = spec.contentType ?? 'application/json';
-			if (call.confirmPassword) headers['x-organiser-confirm-password'] = call.confirmPassword;
-			if (call.bearer) headers.authorization = `Bearer ${call.bearer}`;
+			if (call.confirmCode) headers['x-organiser-confirm-code'] = call.confirmCode;
+			if (call.bearer) {
+				headers.authorization = `Bearer ${call.bearer}`;
+				if (call.signedInAt !== undefined && Number.isSafeInteger(call.signedInAt) && call.signedInAt > 0) {
+					headers['x-organiser-signed-in-at'] = String(call.signedInAt);
+				}
+			}
 			// Every call carries the key when one is configured: a hosted API can then
 			// refuse anything that did not come through this server (#161). The client
 			// address is forwarded only alongside it, so the API never trusts it alone.
@@ -505,6 +532,13 @@ export function createApiTransport(options: TransportOptions): ApiTransport {
 				return response.ok
 					? { kind: 'invalid_response' }
 					: { kind: 'upstream_error', status: response.status };
+			}
+
+			if (spec.raw && spec.stream && response.ok) {
+				const body = streamBounded(response, bodyLimit);
+				return body === null
+					? { kind: 'invalid_response' }
+					: { kind: 'response', status: response.status, body };
 			}
 
 			try {
@@ -558,6 +592,29 @@ function buildPath(operation: Operation, call: RequestOptions): string | null {
 function parseRetryAfter(raw: string | null): number | undefined {
 	if (!raw || !/^\d{1,6}$/.test(raw)) return undefined;
 	return Number(raw);
+}
+
+/**
+ * The body as a stream that errors (and cancels upstream) once it passes `maxBytes`;
+ * `null` when it declares more.
+ */
+function streamBounded(response: Response, maxBytes: number): ReadableStream<Uint8Array> | null {
+	const declared = Number(response.headers.get('content-length'));
+	if (Number.isFinite(declared) && declared > maxBytes) {
+		void response.body?.cancel();
+		return null;
+	}
+	if (!response.body) return new Response('').body;
+	let total = 0;
+	return response.body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				total += chunk.byteLength;
+				if (total > maxBytes) controller.error(new Error('response_too_large'));
+				else controller.enqueue(chunk);
+			}
+		})
+	);
 }
 
 /** Reads at most `maxBytes` of the body; returns `null` (and cancels) when it is larger. */

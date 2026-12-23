@@ -4,6 +4,7 @@ import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { getVenue, listPlaces } from '#lib/server/directory.ts';
 import { field } from '#lib/server/forms.ts';
+import { echo } from '#lib/server/review-forms.ts';
 import {
 	createPlan,
 	deletePlan,
@@ -96,8 +97,10 @@ export const actions: Actions = {
 	create: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
+		// A refusal re-shows what was typed (echo), so nothing has to be entered again.
+		const values = echo(data);
 		const fields = planFields(data);
-		if (!fields) return fail(400, { form: 'create', error: 'missing' });
+		if (!fields) return fail(400, { form: 'create', error: 'missing', values });
 		const link: Record<string, string> = {};
 		for (const name of ['opportunity_id', 'venue_id', 'place_id'] as const) {
 			const value = field(data, name, { max: 64 });
@@ -110,7 +113,8 @@ export const actions: Actions = {
 		if (!outcome.ok) {
 			return fail(listingStatus(outcome.reason), {
 				form: 'create',
-				error: outcome.reason
+				error: outcome.reason,
+				values
 			});
 		}
 		// Back to the event or dropzone the plan was started from.
@@ -127,14 +131,16 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const id = field(data, 'id', { max: 64 });
 		if (!isUuid(id)) return fail(404, { form: 'update', error: 'not_found' });
+		const values = echo(data);
 		const fields = planFields(data);
-		if (!fields) return fail(400, { form: 'update', id, error: 'missing' });
+		if (!fields) return fail(400, { form: 'update', id, error: 'missing', values });
 		const outcome = await updatePlan(createRequestApi(), secret, id, fields);
 		if (!outcome.ok) {
 			return fail(listingStatus(outcome.reason), {
 				form: 'update',
 				id,
-				error: outcome.reason
+				error: outcome.reason,
+				values
 			});
 		}
 		return { form: 'update', id, done: true };

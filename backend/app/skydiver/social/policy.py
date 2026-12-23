@@ -5,7 +5,11 @@
   private account (email, registration name), logbook, gear or totals.
 - Who sees a profile: its owner always. Anyone else only while a reviewer has not
   hidden it and, for a signed-in viewer, no block exists in either direction; then
-  if it is discoverable (also anonymously) or the viewer is an approved follower.
+  by its visibility: `public` (in search, also anonymously), `link` (a signed-in
+  person holding the owner's current invite link; not in search, never anonymous)
+  or `private`; an approved follower sees it at every level.
+- Stored as two columns so a release that knows only `discoverable` keeps its
+  meaning: discoverable is public; otherwise `link_access` is the link level.
 - Follows always need the followed person's approval. A follow is never access to
   private records; it only admits the follower to follower-shared content (#157).
 - A block in either direction removes both follows and denies the other person's
@@ -43,6 +47,15 @@ REPORT_NOTE_MAX = 1000
 MODERATION_REASON_MAX = 280
 SEARCH_MIN = 2
 SEARCH_MAX = 40
+
+
+class Visibility(StrEnum):
+    PRIVATE = "private"  # approved followers only
+    LINK = "link"  # signed-in people with the invite link can open it and ask
+    PUBLIC = "public"  # in search and on the public web
+
+
+DEFAULT_VISIBILITY = Visibility.LINK  # for new profiles (owner decision 2026-11-26)
 
 
 class FollowState(StrEnum):
@@ -118,16 +131,56 @@ class Facts:
     signed_in: bool = False
     approved_follower: bool = False  # the viewer follows the owner, approved
     blocked_either_way: bool = False
+    holds_link: bool = False  # the viewer presented the owner's current invite code
 
 
-def profile_visible(*, discoverable: bool, hidden: bool, facts: Facts) -> bool:
+def visibility(*, discoverable: bool, link_access: bool) -> Visibility:
+    if discoverable:
+        return Visibility.PUBLIC
+    return Visibility.LINK if link_access else Visibility.PRIVATE
+
+
+def stored(value: Visibility) -> dict[str, bool]:
+    """The columns for a visibility. Public clears `link_access`, so an older
+    release switching discoverable off lands on private, never on the link level."""
+    return {
+        "discoverable": value is Visibility.PUBLIC,
+        "link_access": value is Visibility.LINK,
+    }
+
+
+def chosen_visibility(
+    value: str | None, *, discoverable: bool | None, current: Visibility | None
+) -> Visibility:
+    """The visibility a profile save asks for. `discoverable` is the older switch."""
+    if value is not None:
+        try:
+            return Visibility(value)
+        except ValueError:
+            raise RuleError("visibility_invalid") from None
+    if discoverable is not None:
+        return Visibility.PUBLIC if discoverable else Visibility.PRIVATE
+    return current or DEFAULT_VISIBILITY
+
+
+def searchable(value: Visibility) -> bool:
+    return value is Visibility.PUBLIC
+
+
+def profile_visible(*, visibility: Visibility, hidden: bool, facts: Facts) -> bool:
     if facts.is_owner:
         return True
     if hidden:
         return False
     if facts.signed_in and facts.blocked_either_way:
         return False
-    return discoverable or (facts.signed_in and facts.approved_follower)
+    if visibility is Visibility.PUBLIC:
+        return True
+    if not facts.signed_in:
+        return False
+    if facts.approved_follower:
+        return True
+    return visibility is Visibility.LINK and facts.holds_link
 
 
 def may_request_follow(
