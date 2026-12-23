@@ -2,7 +2,7 @@
 	import Disclosure from '#lib/components/Disclosure.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import TextArea from '#lib/components/TextArea.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fieldsFor } from '#lib/field-errors.ts';
 	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/gear.ts';
 	import {
@@ -109,7 +109,7 @@
 		const storage = deviceStorage();
 		const kept = storage ? unsavedDraft(storage, draft.owner, savedKey(document.cookie)) : null;
 		if (draft.restore && kept) {
-			restore(kept);
+			void restore(kept);
 			restoredAt = kept.savedAt;
 		} else if (!draft.restore) {
 			keep();
@@ -131,11 +131,15 @@
 	}
 
 	/** Put a kept draft back into the form; the place stays the one this form is for. */
-	function restore(kept: JumpDraft) {
+	async function restore(kept: JumpDraft) {
 		if (!formElement) return;
 		restoring = true;
 		const byName = new Map<string, string[]>();
 		for (const [name, value] of kept.fields) byName.set(name, [...(byName.get(name) ?? []), value]);
+		// Fields shown only for a type (the tandem role) must exist before they can be filled.
+		typeChosen = byName.get('jump_type')?.[0] ?? null;
+		carried = (byName.get('component_ids') ?? []).filter((id) => !listed(id));
+		await tick();
 		for (const field of Array.from(formElement.elements)) {
 			if (
 				!(field instanceof HTMLInputElement) &&
@@ -144,6 +148,8 @@
 			) {
 				continue;
 			}
+			// Carried gear already holds its ids (one hidden field each).
+			if (field instanceof HTMLInputElement && field.type === 'hidden' && field.name === 'component_ids') continue;
 			const saved = byName.get(field.name);
 			if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
 				field.checked = saved?.includes(field.value) ?? false;
@@ -185,6 +191,12 @@
 	let typeChosen = $state<string | null>(null);
 	const tandem = $derived((typeChosen ?? v('jump_type')) === 'tandem');
 	const chosen = $derived(new Set(selected));
+	// Gear ticked before (a refused save's echo, or a kept draft) that the list does not show
+	// now because it was slow to load: carried along unseen, so saving or keeping the draft
+	// does not drop it.
+	const listed = (id: string) => gear.some((item) => item.id === id);
+	// svelte-ignore state_referenced_locally
+	let carried = $state<string[]>(selected.filter((id) => !listed(id)));
 	// A refused form keeps the unit its number was typed in.
 	const unit = $derived<WeightUnit>(
 		v('exit_weight_unit') === 'lb' || v('exit_weight_unit') === 'kg'
@@ -434,6 +446,13 @@
 						Tick only what you actually jumped. Leave everything empty if you don't know.
 					{/if}
 				</p>
+				{#if carried.length}
+					<p class="hint">
+						{carried.length === 1 ? 'One item' : `${carried.length} items`} you ticked earlier
+						{carried.length === 1 ? 'stays' : 'stay'} with this jump, though your gear list could not be shown.
+					</p>
+					{#each carried as id (id)}<input type="hidden" name="component_ids" value={id} />{/each}
+				{/if}
 				{#each gear as item (item.id)}
 					<label class="choice">
 						<input type="checkbox" name="component_ids" value={item.id} checked={chosen.has(item.id)} />

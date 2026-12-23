@@ -107,6 +107,12 @@
 			You can sign out everywhere from <a href="/profile/account">Account and security</a>; that ends
 			every sign-in to your account, on every device.
 		</li>
+		<li>
+			A jump you start entering and do not save stays in this browser, so you can finish it after a
+			reload or a lost connection. It is kept as plain text in the browser's own storage on this device,
+			notes included, until it is saved, you discard it, 14 days pass or you sign out here. A sign-in
+			that ends by itself, or signing out everywhere from another device, leaves it in place.
+		</li>
 		<li>No advertising or analytics scripts run on these pages.</li>
 	</ul>
 </section>

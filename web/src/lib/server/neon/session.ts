@@ -15,6 +15,8 @@ import { cookieExpiry, seal, unseal, type SessionTokens } from './sealed.ts';
 export const REFRESH_MARGIN = 300;
 
 const opened = new WeakMap<Cookies, SessionTokens | null>();
+/** Requests whose access token expired and could not be refreshed (provider unavailable). */
+const stale = new WeakSet<Cookies>();
 
 export function sessionCookieName(): string {
 	return cookieSecure() ? '__Host-lo_auth' : 'lo_auth';
@@ -94,6 +96,14 @@ export async function openSession(cookies: Cookies, config: NeonAuthConfig | und
 	}
 	if (tokens.accessExpiresAt > now()) return; // lost a race, or the provider is busy: still valid
 	if (refreshed.reason === 'refused') clearTokens(cookies);
+	// Expired, and the provider did not answer: keep the cookie for the next request, but do
+	// not send the expired token (the API would refuse it and the session would be dropped).
+	else stale.add(cookies);
+}
+
+/** This request's session could not be refreshed in time: neither valid nor refused. */
+export function openedSessionStale(cookies: Cookies): boolean {
+	return stale.has(cookies);
 }
 
 /** Sign-out on this device: revoke at the provider (best effort) and clear the cookie. */

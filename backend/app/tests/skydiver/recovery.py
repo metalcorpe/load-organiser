@@ -119,7 +119,8 @@ def _account(accounts: Accounts, secret: str) -> str:
 
 
 def snapshot() -> dict[str, list[Any]]:
-    """Row count and an order-independent digest of every table's full content.
+    """Row count and an order-independent digest of every table's full content
+    (the account state without its sign-in cutoff, which each replay sets).
 
     The drill seeds no submissions. If it ever seeds one from the leaver, replaying
     the deletion stamps `skydiver_submission.author_removed_at` with the replay time,
@@ -135,10 +136,17 @@ def snapshot() -> dict[str, list[Any]]:
             )
         ).scalars()
         for table in list(tables):
+            # Each ledger replay moves the sign-in cutoff to its own time (ledger.apply):
+            # compare everything else in that table.
+            row_text = (
+                "(to_jsonb(t) - 'sessions_not_before')::text"
+                if table == "skydiver_account_state"
+                else "t::text"
+            )
             row = conn.execute(
                 text(
-                    f"SELECT count(*), md5(coalesce(string_agg(t::text, chr(10) "  # noqa: S608
-                    f"ORDER BY t::text), '')) FROM \"{table}\" t"
+                    f"SELECT count(*), md5(coalesce(string_agg({row_text}, chr(10) "  # noqa: S608
+                    f"ORDER BY {row_text}), '')) FROM \"{table}\" t"
                 )
             ).one()
             out[table] = [row[0], row[1]]
@@ -240,6 +248,13 @@ def replayed(manifest: Path) -> None:
             assert _call(c, "GET", "/auth/session", m[who]).status_code == 401, who
         assert _scalar("SELECT count(*) FROM skydiver_session WHERE revoked_at IS NULL") == 0  # fmt: skip
         assert _scalar("SELECT count(*) FROM skydiver_account_token") == 0
+        # Provider sign-ins (sealed cookies) are not rows here: every account's cutoff
+        # moves to the replay, so a sign-out everywhere lost with the backup still holds.
+        assert _scalar("SELECT count(*) FROM skydiver_account_state") > 0
+        assert _scalar(
+            "SELECT count(*) FROM skydiver_account_state WHERE sessions_not_before IS NULL "
+            "OR sessions_not_before < now() - interval '1 hour'"
+        ) == 0  # fmt: skip
         # The password replaced after the backup no longer works; the newer one is
         # unknown to the restored copy, so the owner resets it.
         email = _scalar('SELECT email FROM "user" WHERE id = :id', id=m["owner_account"])  # fmt: skip

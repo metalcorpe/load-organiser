@@ -72,6 +72,25 @@ test.describe('a jump entry kept on the device', () => {
 		expect(await jumpCount(secret)).toBe(1);
 	});
 
+	test('a kept tandem brings back its role after a reload', async ({ page }) => {
+		const email = await createAccount({ label: 'draft-tandem' });
+		const secret = await apiSession(email);
+		const strip = await place(secret, 'Tandem kept strip');
+		await signIn(page, email, `/jumps/new?place=${strip}`);
+		await guardReady(page);
+		await page.getByLabel('Type', { exact: true }).selectOption('tandem');
+		await page.getByRole('radio', { name: 'Passenger' }).check();
+
+		await page.reload();
+		await guardReady(page);
+		await expect(page.getByRole('heading', { name: 'Not saved yet' })).toBeVisible();
+		await expect(page.getByLabel('Type', { exact: true })).toHaveValue('tandem');
+		await expect(page.getByRole('radio', { name: 'Passenger' })).toBeChecked();
+		await page.getByRole('button', { name: 'Save private jump' }).first().click();
+		await expect(page.getByText('Saved privately.')).toBeVisible();
+		await expect(page.getByText(/^Tandem \(passenger\) · /)).toBeVisible();
+	});
+
 	test('a resend after a lost answer returns the jump already saved, not a second one', async ({
 		page,
 		context

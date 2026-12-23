@@ -61,5 +61,6 @@
 	<a class="button" href={data.start} data-sveltekit-reload>Sign in with Google or an email code</a>
 </p>
 <p class="hint">
-	The first sign-in creates your account. Sessions last seven days, then you sign in again.
+	The first sign-in creates your account. A sign-in ends after 30 days without use, and at most
+	90 days after you signed in.
 </p>

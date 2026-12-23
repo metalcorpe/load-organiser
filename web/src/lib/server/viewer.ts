@@ -2,6 +2,7 @@ import { redirect, type RequestEvent } from '@sveltejs/kit';
 import { signInPath } from '#lib/safe-return.ts';
 import { createRequestApi } from './api/client.ts';
 import { getViewer, type Viewer } from './identity.ts';
+import { openedSessionStale } from './neon/session.ts';
 import { clearSession, readSessionSecret } from './session.ts';
 import { cacheable, sessionKey, viewerCache } from './viewer-cache.ts';
 
@@ -29,6 +30,8 @@ export async function resolveViewer(
 ): Promise<ViewerResolution> {
 	const secret = readSessionSecret(event.cookies);
 	if (!secret) return { viewer: null, unconfirmed: false };
+	// An expired token the provider could not refresh: unconfirmed, the cookie is kept.
+	if (openedSessionStale(event.cookies)) return { viewer: null, unconfirmed: true };
 
 	const key = await sessionKey(secret);
 	const reuse = cacheable(event.request.method, event.url.pathname);

@@ -246,6 +246,7 @@ class Outcome:
     restored_entries: int = 0
     sessions_revoked: int = 0
     tokens_deleted: int = 0
+    sign_in_cutoffs: int = 0
 
     def as_json(self) -> dict[str, Any]:
         return self.__dict__.copy()
@@ -394,6 +395,15 @@ def apply(
         )
         outcome.tokens_deleted = int(
             conn.execute(text("DELETE FROM skydiver_account_token")).rowcount
+        )
+        # Provider sign-ins live in sealed cookies, not here: move every account's
+        # cutoff to now, so they end too. A sign out everywhere made after the
+        # backup is not in the ledger and would otherwise be undone by the restore.
+        outcome.sign_in_cutoffs = int(
+            conn.execute(
+                text("UPDATE skydiver_account_state SET sessions_not_before = :now"),
+                {"now": stamp},
+            ).rowcount
         )
     return outcome
 
