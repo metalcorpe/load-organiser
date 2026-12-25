@@ -95,6 +95,18 @@
 		enhance?: Action<HTMLFormElement>;
 	} = $props();
 
+	// While the page first becomes interactive (the root layout marks <html> once it has), a
+	// choice made in a select before then wins over the store, as typed text and radios do
+	// (Svelte keeps those itself; a bound select would be reset to the store's value).
+	if (typeof document !== 'undefined' && document.documentElement.dataset.hydrated !== 'ready') {
+		for (const name of ['jump_type', 'altitude_datum', 'new_component_kind'] as const) {
+			const select = document.querySelector(`form select[name="${name}"]`);
+			if (select instanceof HTMLSelectElement && select.value && select.value !== fields[name]) {
+				fields[name] = select.value;
+			}
+		}
+	}
+
 	const pad = (n: number) => String(n).padStart(2, '0');
 
 	onMount(() => {
