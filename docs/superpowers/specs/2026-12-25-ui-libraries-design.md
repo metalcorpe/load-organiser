@@ -174,7 +174,7 @@ without JavaScript, Add jump saving included (no-JavaScript fallbacks dropped, o
 
 ### Measured limit change (2026-12-25)
 
-With the place Combobox loaded eagerly on Add jump, `/jumps/new` measures 123,133 bytes of
+With the place Combobox loaded eagerly on Add jump, `/jumps/new` measures 123,166 bytes of
 first-load JavaScript (gzip). Its limit in `web/budget.json` moved from 93,669 to **126,976**
 (measured, rounded up to the next 1 KB = 121 KB, plus 3 KB headroom). This is larger than the
 +25 KB allowed in item 3 above and is the owner-accepted cost of eager loading. The other limits

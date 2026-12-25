@@ -79,7 +79,7 @@ The app has no no-JavaScript fallbacks (owner decision 2026-12-25): pages are st
 and saves are SvelteKit form actions, but nothing is designed, supported or tested with JavaScript
 off, and Add jump does not save without it. Skeleton widgets load eagerly with the page that uses
 them. `npm run budget` (after `npm run build`) enforces the per-route first-load JavaScript limits in
-`budget.json`; `/jumps/new` is limited to 126,976 bytes gzip (was 93,669; measured 123,133 with the
+`budget.json`; `/jumps/new` is limited to 126,976 bytes gzip (was 93,669; measured 123,166 with the
 place Combobox). Design: [UI libraries](../docs/superpowers/specs/2026-12-25-ui-libraries-design.md).
 
 | Variable (private) | Purpose |
