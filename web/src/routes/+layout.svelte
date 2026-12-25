@@ -11,8 +11,8 @@
 	import '#lib/design/tokens-light.css';
 	import '#lib/design/tokens-dark.css';
 	// A theme chosen in Preferences (data-theme on <html>) outranks the system one.
-	import '#lib/design/tokens-light-forced.css';
 	import '#lib/design/tokens-dark-forced.css';
+	import '#lib/design/layout.css';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import AppNav from '#lib/ui/AppNav.svelte';
@@ -152,7 +152,7 @@
 		text-align: center;
 	}
 
-	/* The layout rule (navigation.ts, pageLayout; widths in app.css). The header spans the
+	/* The layout rule (navigation.ts, pageLayout; widths in lib/design/layout.css). The header spans the
 	   frame on every page. The primary pages fill the same frame, so their headings start at
 	   the header's edge; every other page is one narrow column, centred. With very large text,
 	   what does not fit beside the name of the app moves to a second row, not off the screen. */

@@ -13,15 +13,7 @@
 					"destination": "tokens-light.css",
 					"format": "css/variables",
 					"options": {
-						"selector": ":root",
-						"showFileHeader": false
-					}
-				},
-				{
-					"destination": "tokens-light-forced.css",
-					"format": "css/variables",
-					"options": {
-						"selector": ":root[data-theme=\"light\"]",
+						"selector": ":root,\n:root[data-theme=\"light\"]",
 						"showFileHeader": false
 					}
 				}

@@ -1,0 +1,9 @@
+/* Layout widths (navigation.ts, pageLayout): the frame the header and the primary pages share,
+   the narrow column of every other page, and the longest line for paragraphs and forms in either.
+   Imported by the root layout and Storybook, outside app.css: app.css drops custom properties it
+   does not read itself (vite.config.ts, postcss-prune-var), and component styles read these. */
+:root {
+	--frame: 70rem;
+	--narrow: 40rem;
+	--measure: 40rem;
+}

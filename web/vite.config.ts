@@ -2,8 +2,20 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import pruneVar from 'postcss-prune-var';
 
 export default defineConfig({
+	css: {
+		postcss: {
+			// Drops custom properties that app.css declares and never reads: most of the Skeleton
+			// theme's shade ramps and typography settings. Only app.css (with what it imports) is
+			// pruned. Component styles, the token files and node_modules are skipped, because a
+			// variable defined there may be read from another stylesheet. A variable that only a
+			// component <style>, an inline style or a script reads must be defined outside app.css
+			// (see src/lib/design/README.md).
+			plugins: [pruneVar({ skip: ['**/*.svelte*', 'src/lib/design/**', 'node_modules/**', '.storybook/**'] })]
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

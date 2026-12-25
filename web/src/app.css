@@ -75,8 +75,11 @@
 @source inline("btn btn-sm preset-filled-primary-500 preset-tonal preset-filled-error-500");
 /* Skeleton's utilities for these names are never generated: the app has its own .badge, .chip
    and table rules. A plain word in a comment would otherwise emit them. (Not `input`, `select`
-   and `textarea`: `.field` applies those with `@apply`, which an exclusion forbids.) */
+   and `textarea`: `.field` applies those with `@apply`, which an exclusion forbids.) The second
+   list is words the scanned files use as plain words (a hidden input, `.filter()`, the
+   "container" gear kind, "fixed" in a comment) and never as classes. */
 @source not inline("badge chip table label");
+@source not inline("container !container blur backdrop-filter filter transform outline visible static fixed hidden rounded lowercase ease-in-out");
 @source "./lib/ui";
 @source "./routes/(private)/gear";
 @source "./lib/features/gear";
@@ -106,12 +109,6 @@
    which the root layout imports before this file. Do not set token values here. */
 :root {
 	color-scheme: light dark;
-	/* Layout widths (navigation.ts, pageLayout): the frame the header and the primary pages
-	   share, the narrow column of every other page, and the longest line for paragraphs and
-	   forms in either. Here rather than in the layout, so Storybook has them too. */
-	--frame: 70rem;
-	--narrow: 40rem;
-	--measure: 40rem;
 }
 
 *,

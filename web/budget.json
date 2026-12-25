@@ -1,6 +1,5 @@
 {
 	"css": 20480,
-	"cssMigration": 35840,
 	"routes": {
 		"/": 63689,
 		"/jumps": 74108,

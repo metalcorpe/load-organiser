@@ -10,7 +10,7 @@ import '../src/lib/design/tokens-light.css';
 import '../src/lib/design/tokens-dark.css';
 // Storybook's theme switch sets data-theme; these win over the system setting.
 import '../src/lib/design/tokens-dark-forced.css';
-import '../src/lib/design/tokens-light-forced.css';
+import '../src/lib/design/layout.css';
 import '../src/app.css';
 import { withThemeByDataAttribute } from '@storybook/addon-themes';
 import type { Preview } from '@storybook/sveltekit';

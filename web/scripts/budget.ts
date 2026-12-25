@@ -1,7 +1,6 @@
 /**
  * Weight budget: first-load JavaScript per page, and all CSS, gzip level 9, against budget.json.
  * Run after `npm run build`: `npm run budget`. Exits 1 when a limit is exceeded.
- * `--migration` checks CSS against the temporary `cssMigration` limit instead of `css`.
  */
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -11,7 +10,7 @@ const APP = '.svelte-kit/generated/build/client-optimized/app.js';
 
 type Chunk = { file: string; imports?: string[]; css?: string[]; isEntry?: boolean };
 const manifest: Record<string, Chunk> = JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8'));
-const budget: { css: number; cssMigration: number; routes: Record<string, number> } = JSON.parse(
+const budget: { css: number; routes: Record<string, number> } = JSON.parse(
 	readFileSync('budget.json', 'utf8')
 );
 
@@ -71,7 +70,7 @@ const allCss = [...new Set(Object.values(manifest).flatMap((chunk) => chunk.css 
 const totalCss = gzipSync(Buffer.concat(allCss.map((file) => readFileSync(`${CLIENT}/${file}`))), {
 	level: 9
 }).length;
-const cssLimit = process.argv.includes('--migration') ? budget.cssMigration : budget.css;
+const cssLimit = budget.css;
 
 const bytes = (n: number | undefined) => (n === undefined ? '-' : String(n)).padStart(8);
 let failed = false;
