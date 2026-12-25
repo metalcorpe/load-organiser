@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { count } from '#lib/features/records/history.ts';
 	import { formatDay } from '#lib/features/explore/listings.ts';
@@ -89,7 +90,7 @@
 	</div>
 
 	{#if !r.ok}
-		<p class="form-error" role="alert">{printMessage(r.reason)}</p>
+		<FormError id="form-error-1" message={printMessage(r.reason)} />
 	{:else if pages.length === 0}
 		<p class="hint">No jumps recorded {o.from || o.until ? 'in these dates' : 'yet'}.</p>
 	{:else}
@@ -100,11 +101,7 @@
 				records; a signature is the signer's own confirmation.
 			</p>
 			{#if r.incomplete}
-				<p class="form-error" role="alert">
-					Only the first {count(r.jumps.length)} are shown: one printout holds at most
-					{count(MAX_PRINT_JUMPS)}. Choose a shorter date range, such as a year at a time, to print
-					the rest. Totals brought forward carry on from the earlier jumps.
-				</p>
+				<FormError id="form-error-2" message={`Only the first ${count(r.jumps.length)} are shown: one printout holds at most ${count(MAX_PRINT_JUMPS)}. Choose a shorter date range, such as a year at a time, to print the rest. Totals brought forward carry on from the earlier jumps.`} />
 			{/if}
 			{#if last}
 				<p class="sheet-meta" role="status">

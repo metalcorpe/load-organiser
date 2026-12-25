@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
 	import BarTable from '#lib/ui/BarTable.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
@@ -65,7 +66,7 @@
 {/if}
 
 {#if !h.ok}
-	<p class="form-error" role="alert">{historyMessage(h.reason)}</p>
+	<FormError id="form-error-1" message={historyMessage(h.reason)} />
 {:else}
 	{@const t = h.totals}
 	<section class="hero" aria-labelledby="totals-heading">
@@ -169,9 +170,7 @@
 		</form>
 
 		{#if !s.ok}
-			<p class="form-error" role="alert">
-				{s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)}
-			</p>
+			<FormError id="form-error-2" message={s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)} />
 		{:else}
 			<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="total-heading">
 				<h2 id="total-heading">Jumps</h2>
@@ -312,7 +311,7 @@
 		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="milestones-heading">
 			<h2 id="milestones-heading">Milestones</h2>
 			{#if !ms.ok}
-				<p class="form-error" role="alert">{historyMessage(ms.reason)}</p>
+				<FormError id="form-error-3" message={historyMessage(ms.reason)} />
 			{:else if ms.items.length === 0}
 				<p class="hint">Milestones appear here as you log jumps.</p>
 			{:else}

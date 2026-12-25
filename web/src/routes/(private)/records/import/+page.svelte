@@ -1,6 +1,8 @@
 <script lang="ts">
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import ImportUndo from './ImportUndo.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import {
 		DATE_ORDER_LABEL,
@@ -120,7 +122,7 @@
 	</p>
 	<form method="POST" action="?/check" class="form" enctype="multipart/form-data" novalidate>
 		{#if errorFor('check')}
-			<p class="form-error" role="alert">{errorFor('check')}</p>
+			<FormError id="check-error" message={errorFor('check')} />
 			{#if names.length > 0}
 				<p class="hint">Not in the directory: {names.join('; ')}.</p>
 			{/if}
@@ -292,7 +294,7 @@
 
 		<form method="POST" action="?/import" class="form" enctype="multipart/form-data" novalidate>
 			{#if errorFor('import')}
-				<p class="form-error" role="alert">{errorFor('import')}</p>
+				<FormError id="import-error" message={errorFor('import')} />
 				{#if names.length > 0}
 					<p class="hint">Not in the directory: {names.join('; ')}.</p>
 				{/if}
@@ -388,7 +390,7 @@
 		</Notice>
 	{/if}
 	{#if !data.imports.ok}
-		<p class="form-error" role="alert">{importMessage(data.imports.reason)}</p>
+		<FormError id="imports-error" message={importMessage(data.imports.reason)} />
 	{:else if data.imports.items.length === 0}
 		<p class="hint">No imports yet.</p>
 	{:else}
@@ -402,27 +404,13 @@
 							>Undone on {importWhen(item.undone_at)}. {describeUndo(item.counts)}.</span
 						>
 					{:else}
-						<form method="POST" action="?/undo" class="form undo">
-							{#if errorFor('undo', item.id)}
-								<p class="form-error" role="alert">{errorFor('undo', item.id)}</p>
-							{/if}
-							<input type="hidden" name="id" value={item.id} />
-							<label class="choice"
-								><input type="checkbox" name="confirm" aria-describedby="undo_hint_{item.id}" />
-								Delete the {jumps(item.counts.jumps ?? 0)} from the import of {importWhen(
-									item.created_at
-								)}</label
-							>
-							<p class="hint" id="undo_hint_{item.id}">
-								Every jump this import added is deleted, even if you edited it since, with the new
-								private places nothing else uses. This cannot be reversed.
-							</p>
-							<div class="form-actions">
-								<button class="btn preset-filled-error-500" type="submit" disabled={!data.emailVerified}
-									>Undo the import of {importWhen(item.created_at)}</button
-								>
-							</div>
-						</form>
+						<ImportUndo
+							importId={item.id}
+							initial={data.undoForms[item.id]}
+							deleting={jumps(item.counts.jumps ?? 0)}
+							when={importWhen(item.created_at)}
+							verified={data.emailVerified}
+						/>
 					{/if}
 				</li>
 			{/each}
@@ -447,8 +435,4 @@
 		overflow-wrap: anywhere;
 	}
 
-	.undo {
-		margin: 0.5rem 0 0;
-		gap: 0.5rem;
-	}
 </style>

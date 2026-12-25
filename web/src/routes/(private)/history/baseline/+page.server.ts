@@ -1,8 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { removeBaselineForm } from '#lib/features/records/record-forms.ts';
 import type { BaselinePreviewOut, HistoryOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { baselineInput } from '#lib/server/baseline-form.ts';
-import { field } from '#lib/server/forms.ts';
 import { isHistory, isPreview } from '#lib/server/history.ts';
 import { call, failStatus } from '#lib/server/maintenance.ts';
 import { version } from '#lib/server/review-forms.ts';
@@ -46,6 +48,7 @@ export const load: PageServerLoad = async (event) => {
 			: { ok: false, error: result.reason };
 	}
 	return {
+		removeForm: await superValidate(valibot(removeBaselineForm), { id: 'remove' }),
 		emailVerified: viewer.emailVerified,
 		history: history.ok
 			? { ok: true as const, ...history.value }
@@ -78,16 +81,15 @@ export const actions: Actions = {
 	remove: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
-		if (field(data, 'confirm', { max: 4 }) !== 'on') {
-			return fail(400, { form: 'remove', error: 'confirm_remove' });
-		}
+		const form = await superValidate(data, valibot(removeBaselineForm), { id: 'remove' });
+		if (!form.valid) return fail(400, { removeForm: form });
 		const v = version(data);
-		if (!v) return fail(400, { form: 'remove', error: 'edit_conflict' });
+		if (!v) return message(form, 'edit_conflict', { status: 400 });
 		const result = await call<null>(createRequestApi(), 'removeBaseline', {
 			bearer: secret,
 			query: { version: String(v) }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'remove', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, '/history?removed=1');
 	}
 };

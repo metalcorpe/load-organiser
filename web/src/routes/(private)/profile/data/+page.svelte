@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
@@ -32,7 +33,7 @@
 </p>
 
 {#if !data.records.ok}
-	<p class="form-error" role="alert">{recordsMessage(data.records.reason)}</p>
+	<FormError id="form-error-1" message={recordsMessage(data.records.reason)} />
 {:else}
 	<p role="status">You hold: {describeCounts(data.records.counts)}.</p>
 	{#if data.records.last_restore}
@@ -61,7 +62,7 @@
 		</p>
 	</details>
 	{#if data.exportRefused}
-		<p class="form-error" role="alert">{recordsMessage(data.exportRefused)}</p>
+		<FormError id="form-error-2" message={recordsMessage(data.exportRefused)} />
 	{/if}
 	<form method="POST" action="/profile/data/export" class="form">
 		<div class="form-actions">
@@ -91,7 +92,7 @@
 		</p>
 		<p>If a download fails, you can try again straight away.</p>
 	</details>
-	{#if sheetError}<p class="form-error" role="alert" id="sheet-error">{sheetError}</p>{/if}
+	{#if sheetError}<FormError id="sheet-error" message={sheetError} />{/if}
 	<!-- novalidate: the server checks the dates and explains. -->
 	<form method="POST" action="/records/spreadsheet" class="form sheet-form" novalidate>
 		<div class="field">
@@ -188,7 +189,7 @@
 
 	<form method="POST" action="?/check" class="form" enctype="multipart/form-data" novalidate>
 		{#if errorFor('check')}
-			<p class="form-error" role="alert">{errorFor('check')}</p>
+			<FormError id="form-error-4" message={errorFor('check')} />
 			{#if problem}<p class="hint">Problem found at: <code>{problem}</code></p>{/if}
 		{/if}
 		<div class="field">
@@ -203,7 +204,7 @@
 	<CodeRequestForm id="restore" form="restore" />
 	<form method="POST" action="?/restore" class="form" enctype="multipart/form-data" novalidate>
 		{#if errorFor('restore')}
-			<p class="form-error" role="alert">{errorFor('restore')}</p>
+			<FormError id="form-error-5" message={errorFor('restore')} />
 			{#if problem}<p class="hint">Problem found at: <code>{problem}</code></p>{/if}
 		{/if}
 		{#if !data.emailVerified}

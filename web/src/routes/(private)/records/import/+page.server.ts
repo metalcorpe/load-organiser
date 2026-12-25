@@ -1,4 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { undoImportForm } from '#lib/features/records/record-forms.ts';
 import type {
 	ImportCheckOut,
 	ImportOut,
@@ -46,7 +49,17 @@ export const load: PageServerLoad = async (event) => {
 			(body) => isPage(body) && typeof (body as JumpPageOut).recorded_total === 'number'
 		)
 	]);
+	// Each import's undo box is a form of its own (known good, so no errors on load).
+	const undoForms = Object.fromEntries(
+		await Promise.all(
+			(imports.ok ? imports.value : []).map(async (item) => [
+				item.id,
+				await superValidate(valibot(undoImportForm), { id: `undo-${item.id}` })
+			])
+		)
+	);
 	return {
+		undoForms,
 		emailVerified: viewer.emailVerified,
 		recorded: logbook.ok ? logbook.value.recorded_total : null,
 		imports: imports.ok
@@ -116,18 +129,14 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const id = field(data, 'id', { max: 64 });
 		if (!isUuid(id)) return fail(400, { form: 'undo', id, error: 'not_found' });
-		if (data.get('confirm') !== 'on') return fail(400, { form: 'undo', id, error: 'confirm_undo' });
+		const form = await superValidate(data, valibot(undoImportForm), { id: `undo-${id}` });
+		if (!form.valid) return fail(400, { undoForm: form });
 		const result = await call<ImportOut>(createRequestApi(), 'undoJumpImport', {
 			bearer: secret,
 			id,
 			body: { confirm: true }
 		});
-		if (!result.ok)
-			return fail(failStatus(result), {
-				form: 'undo',
-				id,
-				error: result.reason
-			});
-		return { form: 'undo', id, undone: result.value };
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
+		return { form: 'undo', id, undone: result.value, undoForm: form };
 	}
 };

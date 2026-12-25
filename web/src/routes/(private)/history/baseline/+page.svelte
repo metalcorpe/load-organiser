@@ -1,5 +1,9 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
 	import { page } from '$app/state';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import { removeBaselineForm } from '#lib/features/records/record-forms.ts';
 	import type { TotalsOut } from '#lib/contracts/index.ts';
 	import { count, historyMessage } from '#lib/features/records/history.ts';
 	import { formatDay } from '#lib/features/explore/listings.ts';
@@ -17,6 +21,13 @@
 			.map(([k, val]) => `${k}=${encodeURIComponent(val)}`)
 			.join('&')
 	);
+	// Remove: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const remove = superForm(data.removeForm, { validators: valibotClient(removeBaselineForm) });
+	const { form: removeData, errors: removeErrors, message: removeMessage, enhance: removeEnhance } = remove;
+	const removeError = $derived(historyMessage($removeMessage ?? $removeErrors.confirm?.[0]));
+	// Saving is a plain post: its fields are the preview's hidden values, nothing to validate.
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? historyMessage(form.error) : undefined;
 
@@ -47,7 +58,7 @@
 </p>
 
 {#if !data.history.ok}
-	<p class="form-error" role="alert">{historyMessage(data.history.reason)}</p>
+	<FormError id="form-error-1" message={historyMessage(data.history.reason)} />
 {:else}
 	{#if current}
 		<p role="status">
@@ -93,7 +104,7 @@
 	</form>
 
 	{#if data.preview && !data.preview.ok}
-		<p class="form-error" role="alert">{historyMessage(data.preview.error)}</p>
+		<FormError id="form-error-2" message={historyMessage(data.preview.error)} />
 	{:else if data.preview?.ok}
 		{@const p = data.preview.value}
 		<table class="compare">
@@ -127,7 +138,7 @@
 			</p>
 		{/if}
 		<form method="POST" action="?{query}&/save" class="form">
-			{#if errorFor('save')}<p class="form-error" role="alert">{errorFor('save')}</p>{/if}
+			{#if errorFor('save')}<FormError id="form-error-3" message={errorFor('save')} />{/if}
 			<input type="hidden" name="prior_jumps" value={data.preview.prior_jumps} />
 			<input type="hidden" name="before_on" value={data.preview.before_on} />
 			{#if based}<input type="hidden" name="version" value={based} />{/if}
@@ -139,10 +150,10 @@
 
 	{#if current}
 		<h2>Remove</h2>
-		<form method="POST" action="?/remove" class="form">
-			{#if errorFor('remove')}<p class="form-error" role="alert">{errorFor('remove')}</p>{/if}
+		<form method="POST" action="?/remove" class="form" novalidate use:removeEnhance>
+			<FormError id="remove-error" message={removeError} />
 			<input type="hidden" name="version" value={current.version} />
-			<label class="choice"><input type="checkbox" name="confirm" /> Remove my prior jump count</label>
+			<label class="choice"><input type="checkbox" name="confirm" bind:checked={$removeData.confirm} aria-describedby={removeError ? 'remove-error' : undefined} /> Remove my prior jump count</label>
 			<p class="hint">Your recorded jumps are kept. Totals then show recorded entries only.</p>
 			<div class="form-actions">
 				<button class="btn preset-filled-error-500" type="submit" disabled={!data.emailVerified}>Remove</button>
