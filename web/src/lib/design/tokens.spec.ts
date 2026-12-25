@@ -183,3 +183,20 @@ describe('skeleton theme', () => {
 		expect(variable(blocks.light, 'radius-base')).toBe(`${radius.value}${radius.unit}`);
 	});
 });
+
+// A secondary (preset-tonal) button's fill is too faint to mark it, so it draws a 1px edge in a
+// token (app.css); that edge needs 3:1 against the page, in both themes (WCAG 1.4.11).
+describe('tonal button edge', () => {
+	const css = readFileSync('src/app.css', 'utf8');
+	const rule = /\.btn\.preset-tonal\s*\{[^}]*border-color:\s*var\(--([a-z-]+)\)/.exec(css);
+	it('app.css gives .btn.preset-tonal an edge in a token', () => {
+		expect(rule, '.btn.preset-tonal border-color').not.toBeNull();
+	});
+	for (const theme of ['light', 'dark']) {
+		it(`${theme}: the tonal edge against bg ≥ 3`, () => {
+			const tokens = load(theme);
+			const edge = new Color(value(tokens, rule?.[1] ?? 'missing'));
+			expect(edge.contrast(new Color(value(tokens, 'bg')), 'WCAG21')).toBeGreaterThanOrEqual(3);
+		});
+	}
+});

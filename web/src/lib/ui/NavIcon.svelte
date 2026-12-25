@@ -13,4 +13,4 @@
 	);
 </script>
 
-<Icon {size} strokeWidth={1.8} aria-hidden="true" focusable="false" />
+<Icon {size} strokeWidth={1.8} aria-hidden="true" focusable="false" style="flex: none" />

@@ -98,6 +98,7 @@ body {
 }
 
 /* In the base layer, so the text colour of a Skeleton preset on a link (a .btn) wins over it. */
+/* Unlayered `a` colour rules would override .btn presets — keep link colour here. */
 @layer base {
 	a {
 		color: var(--accent);
@@ -695,6 +696,12 @@ legend {
 		line-height: 1.25;
 	}
 
+	/* A secondary action: the tonal fill alone is too faint on the page, so it keeps the field
+	   edge (3:1 against the page in both themes: tokens.spec.ts). */
+	.btn.preset-tonal {
+		border-color: var(--field-border);
+	}
+
 	/* Not available yet (for example, before the email is confirmed): flat and muted, with
 	   readable text (muted on surface-soft, 4.5:1) and no hover change. */
 	.btn:disabled,
@@ -707,9 +714,11 @@ legend {
 	}
 }
 
-/* Fields in a .field take Skeleton's input, select and textarea styles. The ring keeps the
-   field edge token (3:1 against the field and its surroundings, WCAG 1.4.11) and the field
-   background; an invalid field rings in the error colour. */
+/* Fields in a .field take Skeleton's input, select and textarea styles, edged with a border in
+   the field edge token (3:1 against the field and its surroundings, WCAG 1.4.11) on the field
+   background; an invalid field is edged in the error colour. A border, not Skeleton's ring: the
+   ring's width (--default-ring-width) is a self-reference in Skeleton's theme, so its box-shadow
+   is invalid and draws nothing, and forced colours would drop it anyway. */
 @layer components {
 	.field input:not([type='checkbox'], [type='radio']) {
 		@apply input;
@@ -730,16 +739,16 @@ legend {
 		min-width: 0;
 		max-width: 100%;
 		min-height: 44px;
-		border: 1px solid transparent;
+		border: 1px solid var(--field-border);
+		box-shadow: none;
 		background-color: var(--field);
 		font-family: inherit;
 		line-height: 1.5;
-		--tw-ring-color: var(--field-border);
 	}
 
 	.field input[aria-invalid='true']:not([type='checkbox'], [type='radio']),
 	.field select[aria-invalid='true'],
 	.field textarea[aria-invalid='true'] {
-		--tw-ring-color: var(--color-error-500);
+		border-color: var(--bad-fg);
 	}
 }
