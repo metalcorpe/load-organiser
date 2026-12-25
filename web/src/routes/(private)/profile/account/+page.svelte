@@ -16,6 +16,7 @@
 	const codeSentFor = (name: string) =>
 		Boolean(form && form.form === name && 'codeSent' in form && form.codeSent);
 	// Delete account: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
 	const del = superForm(data.deleteForm, { validators: valibotClient(deleteAccountForm) });
 	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
@@ -104,9 +105,16 @@
 			codeSent={codeSentFor('deleteAccount') || Boolean($deleteMessage)}
 			focusCode={codeSentFor('deleteAccount') && !deleteError}
 			email={account.email}
+			bind:code={$deleteData.code}
+			describedBy={deleteError ? 'delete-error' : undefined}
 		/>
 		<label class="choice"
-			><input type="checkbox" name="confirm" bind:checked={$deleteData.confirm} /> Delete my account and records</label
+			><input
+				type="checkbox"
+				name="confirm"
+				bind:checked={$deleteData.confirm}
+				aria-describedby={deleteError ? 'delete-error' : undefined}
+			/> Delete my account and records</label
 		>
 		<div class="form-actions">
 			<button class="btn preset-filled-error-500" type="submit">Delete account</button>

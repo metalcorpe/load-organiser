@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { vDeleteAccountBody } from '#lib/contracts/generated/valibot.gen.ts';
+import { contractRule } from '#lib/forms/contract-rule.ts';
 
 /**
  * The delete-account form, shared by the action and the page. `code` is the contract's own rule
@@ -10,10 +11,10 @@ export const deleteAccountForm = v.object({
 	confirm: v.pipe(v.optional(v.boolean(), false), v.value(true, 'confirm_delete')),
 	code: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(64, 'code_required'),
 		v.transform((code) => code.replace(/\s+/g, '').slice(0, 16)),
 		v.nonEmpty('code_required'),
-		// The contract's string rule inside its `nullish` (the form always posts a string).
-		vDeleteAccountBody.entries.code.wrapped
+		contractRule(vDeleteAccountBody, 'code')
 	)
 });
 

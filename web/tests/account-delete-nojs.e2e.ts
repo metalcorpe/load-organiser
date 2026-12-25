@@ -38,3 +38,19 @@ test('delete account works with JavaScript off', async ({ page, browser }) => {
 	await expect(plain).toHaveURL(`${ORIGIN}/sign-in?notice=account-deleted`);
 	await nojs.close();
 });
+
+test('with JavaScript on, the typed code reaches the server', async ({ page }) => {
+	const email = uniqueEmail('jsdelete');
+	await signInByCode(page, email, '/profile/account');
+	const section = page.getByRole('region', { name: 'Delete account' });
+	const code = await confirmationCode(page, 'Delete account', email);
+	await section.getByLabel('Code from the email').fill(` ${code} `);
+	await section.getByLabel('Delete my account and records').check();
+	const posted = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('?/deleteAccount'));
+	await section.getByRole('button', { name: 'Delete account' }).click();
+	// Superforms' enhanced post (a fetch, not a navigation) carries the field as typed.
+	const request = await posted;
+	expect(request.resourceType()).toBe('fetch');
+	expect(new URLSearchParams(request.postData() ?? '').get('code')?.trim()).toBe(code);
+	await expect(page).toHaveURL(`${ORIGIN}/sign-in?notice=account-deleted`);
+});

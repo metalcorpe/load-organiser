@@ -9,7 +9,9 @@
 		id,
 		codeSent,
 		email,
-		focusCode = false
+		focusCode = false,
+		code = $bindable(),
+		describedBy
 	}: {
 		/** Prefix for element ids, unique on the page. */
 		id: string;
@@ -17,6 +19,10 @@
 		email: string;
 		/** Just sent, with nothing else to report: move focus to the code field. */
 		focusCode?: boolean;
+		/** The code field's value, for a parent that keeps form state (Superforms: bind to `$form.code`). */
+		code?: string;
+		/** More ids describing the code field, such as the form's FormError. */
+		describedBy?: string;
 	} = $props();
 
 	/** After "Email me a code", the next thing to do is type the code. */
@@ -47,7 +53,8 @@
 		inputmode="numeric"
 		autocomplete="one-time-code"
 		maxlength="16"
-		aria-describedby="{id}-code-hint"
+		aria-describedby={describedBy ? `${id}-code-hint ${describedBy}` : `${id}-code-hint`}
+		bind:value={code}
 		{@attach focusCode ? focusNow : undefined}
 	/>
 </div>
