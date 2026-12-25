@@ -69,9 +69,12 @@
 	<FormError id="form-error-1" message={historyMessage(h.reason)} />
 {:else}
 	{@const t = h.totals}
-	<section class="hero" aria-labelledby="totals-heading">
+	<section
+		class="hero @container mb-4 mt-2 rounded-[22px] bg-brand p-[1.1rem] text-brand-fg [&_.hint]:text-brand-muted [&_.meta]:text-brand-muted [&_a]:text-brand-fg [&_dt]:text-brand-muted"
+		aria-labelledby="totals-heading"
+	>
 	<h2 id="totals-heading" class="visually-hidden">Totals</h2>
-	<p class="big" aria-hidden="true">{count(h.baseline && !t.inconsistent ? (t.lifetime ?? 0) : t.recorded).replace(/ jumps?$/, '')}</p>
+	<p class="mb-[0.35rem] mt-0 font-heading text-[length:min(3.4rem,26cqi)] font-bold leading-[0.95] text-highlight tabular-nums" aria-hidden="true">{count(h.baseline && !t.inconsistent ? (t.lifetime ?? 0) : t.recorded).replace(/ jumps?$/, '')}</p>
 	{#if !h.baseline}
 		<p role="status"><strong>{count(t.recorded)}</strong> recorded here.</p>
 		<p class="hint">
@@ -149,9 +152,9 @@
 		<p><a href="/records/print">Print your logbook</a> (paper or PDF, with a signature column)</p>
 		</section>
 
-		<h2 id="statistics" class="section-heading">Statistics</h2>
+		<h2 id="statistics" class="mb-2 mt-6">Statistics</h2>
 		<!-- novalidate: the server checks the year and explains. -->
-		<form method="GET" action="/history#statistics" class="year-filter" novalidate>
+		<form method="GET" action="/history#statistics" class="mb-4 mt-0 flex flex-wrap items-end gap-3 [&_.field]:m-0" novalidate>
 			<div class="field">
 				<label for="year">Year</label>
 				<select id="year" name="year">
@@ -230,7 +233,7 @@
 
 					{#if s.altitudes.length > 0}
 						<div class="table-scroll" {@attach scrollRegion}>
-							<table class="plain">
+							<table class="my-2 border-collapse [&_.num]:text-end [&_.num]:tabular-nums [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:py-1 [&_:is(th,td)]:pl-0 [&_:is(th,td)]:pr-4 [&_:is(th,td)]:text-start [&_caption]:pb-1 [&_caption]:text-start [&_caption]:font-semibold">
 								<caption>Exit altitude</caption>
 								<thead>
 									<tr>
@@ -315,10 +318,10 @@
 			{:else if ms.items.length === 0}
 				<p class="hint">Milestones appear here as you log jumps.</p>
 			{:else}
-				<ul class="milestones" aria-label="Milestones">
+				<ul class="mb-2 mt-1 grid list-none gap-[0.3rem] p-0" aria-label="Milestones">
 					{#each ms.items as m, i (i)}
-						<li>
-							<span class="when">{m.on ? formatDay(m.on) : 'No date'}</span>
+						<li class="flex flex-wrap gap-x-3">
+							<span class="min-w-[min(11rem,100%)] text-muted tabular-nums">{m.on ? formatDay(m.on) : 'No date'}</span>
 							<span>{milestoneText(m)}{m.on ? '' : ', before you kept this logbook'}</span>
 						</li>
 					{/each}
@@ -363,97 +366,3 @@
 		</section>
 	{/if}
 {/if}
-
-<style>
-	/* Totals: the screen's one brand card. Its width sizes the total (below). */
-	.hero {
-		container-type: inline-size;
-		margin: 0.5rem 0 1rem;
-		padding: 1.1rem;
-		border-radius: 22px;
-		background: var(--brand);
-		color: var(--brand-fg);
-	}
-
-	.hero :global(a) {
-		color: var(--brand-fg);
-	}
-
-	.hero :global(.hint),
-	.hero :global(.meta),
-	.hero :global(dt) {
-		color: var(--brand-muted);
-	}
-
-	/* At most about a quarter of the card's width, so six characters (12,345) still fit inside
-	   it with large text on a small phone; at ordinary sizes that limit is never reached. */
-	.big {
-		margin: 0 0 0.35rem;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: min(3.4rem, 26cqi);
-		line-height: 0.95;
-		color: var(--highlight);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.section-heading {
-		margin: 1.5rem 0 0.5rem;
-	}
-
-	.year-filter {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: 0.75rem;
-		margin: 0 0 1rem;
-	}
-
-	.year-filter .field {
-		margin: 0;
-	}
-
-	.plain {
-		border-collapse: collapse;
-		margin-block: 0.5rem;
-	}
-
-	.plain caption {
-		text-align: start;
-		font-weight: 600;
-		padding-block-end: 0.25rem;
-	}
-
-	.plain th,
-	.plain td {
-		padding: 0.25rem 1rem 0.25rem 0;
-		text-align: start;
-		border-block-end: 1px solid var(--border);
-	}
-
-	.plain .num {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.milestones {
-		list-style: none;
-		margin: 0.25rem 0 0.5rem;
-		padding: 0;
-		display: grid;
-		gap: 0.3rem;
-	}
-
-	.milestones li {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 0.75rem;
-	}
-
-	/* The dates line up in a column; with large text the column is no wider than the list. */
-	.milestones .when {
-		min-width: min(11rem, 100%);
-		color: var(--muted);
-		font-variant-numeric: tabular-nums;
-	}
-</style>
