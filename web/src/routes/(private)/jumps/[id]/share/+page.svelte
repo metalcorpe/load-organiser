@@ -115,7 +115,7 @@
 					<input type="radio" name="audience" {value} bind:group={$audienceData.audience} aria-describedby={audienceError ? `audience-error audience-${value}` : `audience-${value}`} />
 					{label}
 				</label>
-				<p class="hint level" id="audience-{value}">{AUDIENCE_HINT[value]}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="audience-{value}">{AUDIENCE_HINT[value]}</p>
 			{/each}
 		</fieldset>
 		<div class="form-actions">
@@ -190,7 +190,7 @@
 		</form>
 	{/if}
 
-	<details class="change" open={Boolean(refused)}>
+	<details class="mt-6" open={Boolean(refused)}>
 		<summary>Change what is shared</summary>
 		<form method="POST" action="?/preview" class="form">
 			<input type="hidden" name="version" value={based} />
@@ -231,7 +231,7 @@
 					<input type="radio" name="audience" value="followers" checked={chosen.audience !== 'public'} aria-describedby="share-followers" />
 					{AUDIENCE_LABEL.followers}
 				</label>
-				<p class="hint level" id="share-followers">{AUDIENCE_HINT.followers}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="share-followers">{AUDIENCE_HINT.followers}</p>
 				<label class="choice">
 					<input
 						type="radio"
@@ -243,7 +243,7 @@
 					/>
 					{AUDIENCE_LABEL.public}{profile?.discoverable ? '' : ' (needs a public profile)'}
 				</label>
-				<p class="hint level" id="share-public">{AUDIENCE_HINT.public}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="share-public">{AUDIENCE_HINT.public}</p>
 			</fieldset>
 			<div class="form-actions">
 				<button class="btn preset-tonal" type="submit">Update preview</button>
@@ -251,13 +251,3 @@
 		</form>
 	</details>
 {/if}
-
-<style>
-	.level {
-		margin: -0.25rem 0 0.5rem 1.65rem;
-	}
-
-	.change {
-		margin-block-start: 1.5rem;
-	}
-</style>

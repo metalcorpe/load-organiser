@@ -151,7 +151,7 @@
 			{/each}
 		</ul>
 	{/if}
-	<form method="POST" action="?/rig" class="form inline" novalidate use:rigEnhance>
+	<form method="POST" action="?/rig" class="form" novalidate use:rigEnhance>
 		<FormError id="rig-error" message={rigError} />
 		{#if page.url.searchParams.get('rig')}<p role="status">Rig added.</p>{/if}
 		<input type="hidden" name="client_key" bind:value={$rigData.client_key} />

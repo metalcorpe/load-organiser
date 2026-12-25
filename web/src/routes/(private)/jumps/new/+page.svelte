@@ -18,6 +18,7 @@
 	import { JUMP_MESSAGES, jumpMessage } from '#lib/features/logbook/jumps.ts';
 	import { jumpFormError } from '#lib/features/logbook/jump-form-error.ts';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data, form }: PageProps = $props();
 	// The form starts from the load (the last jump for "Log the next jump", or a proposed
@@ -118,10 +119,10 @@
 				You were entering a jump{kept.where ? ` at ${kept.where.name}` : ''}; it is kept on this device
 				and is not in your logbook. Choose a place below to carry it there, or:
 			</p>
-			<p class="draft-actions">
+			<Actions>
 				{#if continueHref(kept)}<a class="btn preset-filled-primary-500" href={continueHref(kept)}>Continue it</a>{/if}
 				<button class="btn preset-tonal" type="button" onclick={discardKept}>Discard it</button>
-			</p>
+			</Actions>
 		</Notice>
 	{/if}
 	<LocationPicker
@@ -133,12 +134,3 @@
 		error={form && form.form === 'place' && 'error' in form ? directoryMessage(form.error) : undefined}
 	/>
 {/if}
-
-<style>
-	.draft-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		align-items: center;
-	}
-</style>

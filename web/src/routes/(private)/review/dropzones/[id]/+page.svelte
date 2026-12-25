@@ -155,7 +155,7 @@
 				{#each venue.aliases as alias (alias.kind + alias.name)}<li>{alias.name} <span class="hint">({alias.kind})</span></li>{/each}
 			</ul>
 		{/if}
-		<form method="POST" action="?/alias" class="form inline" novalidate use:aliasEnhance>
+		<form method="POST" action="?/alias" class="form" novalidate use:aliasEnhance>
 			<FormError id="alias-error" message={aliasError} />
 			{#if $aliasMessage === 'added'}<p role="status">Name added.</p>{/if}
 			<input type="hidden" name="version" value={venue.version} />
@@ -177,7 +177,7 @@
 		<p class="hint">A listed dropzone cannot return to draft; close it instead so records keep working.</p>
 
 		<h2>Merge a duplicate</h2>
-		<form method="GET" class="form inline">
+		<form method="GET" class="form">
 			<div class="field">
 				<label for="merge_q">Find the dropzone to keep</label>
 				<input id="merge_q" name="merge_q" type="search" maxlength="80" defaultValue={data.mergeQ} />

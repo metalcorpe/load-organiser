@@ -91,7 +91,7 @@
 	<!-- The moment to share: offered on the confirmation, private until a preview is published. -->
 	<p role="status" class="ok saved">
 		<span>Saved privately.</span>{#if !data.post}
-			<a class="share" href="{base}/share">Share</a>{/if}
+			<a class="share ms-2 inline-flex min-h-[44px] items-center font-semibold" href="{base}/share">Share</a>{/if}
 	</p>
 {/if}
 {#if data.detail.same_number.length > 0}
@@ -102,15 +102,18 @@
 	</p>
 {/if}
 
-<section class="hero" aria-labelledby="jump-title">
-<h1 id="jump-title">Jump on {formatDay(jump.jumped_on)}</h1>
+<section
+	class="hero relative mb-4 mt-2 rounded-[22px] bg-brand p-[1.1rem] text-brand-fg [&_a:not(.btn)]:text-brand-fg [&_dt]:text-brand-muted"
+	aria-labelledby="jump-title"
+>
+<h1 id="jump-title" class="mb-[0.35rem] mr-[4.5rem] mt-0">Jump on {formatDay(jump.jumped_on)}</h1>
 <PrivacyLabel
 	text={data.post
 		? `Private entry — a summary is shared with ${data.post.audience === 'public' ? 'anyone (public)' : 'approved followers'}`
 		: 'Private entry — only you can see it'}
 />
-{#if jump.jump_number}<p class="number" aria-hidden="true">#{jump.jump_number}</p>{/if}
-<p class="lede">
+{#if jump.jump_number}<p class="absolute right-[1.1rem] top-4 m-0 font-heading text-[2rem] font-bold leading-none text-highlight" aria-hidden="true">#{jump.jump_number}</p>{/if}
+<p class="lede text-brand-muted">
 	<!-- Where a jump came from, when not typed in here: it helps when checking imported rows. -->
 	{jumpTypeText(jump.jump_type, jump.tandem_role)} · {current.name}{jump.source === 'restored'
 		? ' · Restored from your export'
@@ -155,7 +158,7 @@
 	{/if}
 </dl>
 <!-- The next load of the same day: same place, type, gear, aircraft and altitudes, next number. -->
-<a class="btn preset-filled-primary-500 next" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
+<a class="btn preset-filled-primary-500 mt-3 min-h-[52px] w-full rounded-full text-accent-fg no-underline" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
 </section>
 
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="sharing-heading">
@@ -246,7 +249,7 @@
 	</section>
 {/if}
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] danger" aria-labelledby="delete-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] border-bad" aria-labelledby="delete-heading">
 <h2 id="delete-heading">Delete</h2>
 <form method="POST" action="?/delete" class="form">
 	<FormError id="delete-error" message={errorFor('delete')} />
@@ -256,62 +259,3 @@
 	<div class="form-actions"><button class="btn preset-filled-error-500" type="submit">Delete jump</button></div>
 </form>
 </section>
-
-
-<style>
-	.saved .share {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-inline-start: 0.5rem;
-		font-weight: 600;
-	}
-
-	/* The jump itself: the screen's one brand card. */
-	.hero {
-		position: relative;
-		margin: 0.5rem 0 1rem;
-		padding: 1.1rem;
-		border-radius: 22px;
-		background: var(--brand);
-		color: var(--brand-fg);
-	}
-
-	.hero h1 {
-		margin: 0 4.5rem 0.35rem 0;
-	}
-
-	.hero .lede,
-	.hero :global(dt) {
-		color: var(--brand-muted);
-	}
-
-	.hero :global(a) {
-		color: var(--brand-fg);
-	}
-
-	.hero .next {
-		width: 100%;
-		margin-top: 0.75rem;
-		border-radius: 999px;
-		min-height: 52px;
-		color: var(--accent-fg);
-		text-decoration: none;
-	}
-
-	.number {
-		position: absolute;
-		top: 1rem;
-		right: 1.1rem;
-		margin: 0;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 2rem;
-		line-height: 1;
-		color: var(--highlight);
-	}
-
-	.card.danger {
-		border-color: var(--bad-fg);
-	}
-</style>
