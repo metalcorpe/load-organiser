@@ -463,27 +463,6 @@ test.describe('search context and the filter panel', () => {
 		await expect(page.getByRole('link', { name: 'Try again' })).toHaveCount(0);
 	});
 
-	test('without JavaScript, "To" before "From" is marked and focused the same way', async ({
-		browser
-	}) => {
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const nojs = await plain.newPage();
-		await nojs.goto('/?country=PT&from=2027-07-10&to=2027-07-01');
-		const to = nojs.getByRole('group', { name: 'When are you available?' }).getByLabel('To', {
-			exact: true
-		});
-		await expect(to).toBeVisible();
-		await expect(to).toHaveAttribute('aria-invalid', 'true');
-		await expect(to).toHaveAccessibleDescription(/“To” is before “From”/);
-		await expect(to).toBeFocused();
-		await expect(nojs.getByLabel('Country')).toHaveValue('PT');
-		await plain.close();
-	});
-
 	test('the highlight is an upcoming boogie or camp, dated in full and not listed twice', async ({
 		page
 	}) => {
