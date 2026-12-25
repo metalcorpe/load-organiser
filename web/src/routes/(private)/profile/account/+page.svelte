@@ -3,6 +3,8 @@
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import Notice from '#lib/ui/Notice.svelte';
 	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { revokeAllForm } from '#lib/features/account/revoke-all.ts';
 	import { deleteAccountError, deleteAccountForm } from '#lib/features/account/delete-account.ts';
 	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
 	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
@@ -22,6 +24,15 @@
 	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
 	const deleteError = $derived.by(() => {
 		const key = $deleteMessage ?? deleteAccountError($deleteErrors);
+		return key ? authMessage(key) : undefined;
+	});
+	// Sign out everywhere: the same, with only the code. A failed "Email me a code" (a plain post)
+	// reports through this form too, as its error always did.
+	// svelte-ignore state_referenced_locally
+	const revoke = superForm(data.revokeForm, { validators: valibotClient(revokeAllForm), onUpdated: ({ form }) => focusRefused('revoke-error', form) });
+	const { form: revokeData, errors: revokeErrors, message: revokeMessage, enhance: revokeEnhance } = revoke;
+	const revokeError = $derived.by(() => {
+		const key = $revokeMessage ?? $revokeErrors.code?.[0] ?? (form && form.form === 'revokeAll' && 'error' in form ? form.error : undefined);
 		return key ? authMessage(key) : undefined;
 	});
 	const expires = $derived(
@@ -68,15 +79,15 @@
 		Ends every session for this account, including this one. Confirm with a code we email you.
 	</p>
 	<CodeRequestForm id="revoke" form="revokeAll" />
-	<form method="POST" action="?/revokeAll" class="form" novalidate>
-		{#if errorFor('revokeAll')}
-			<p class="form-error" role="alert">{errorFor('revokeAll')}</p>
-		{/if}
+	<form method="POST" action="?/revokeAll" class="form" novalidate use:revokeEnhance>
+		<FormError id="revoke-error" message={revokeError} />
 		<FreshConfirmation
 			id="revoke"
-			codeSent={codeSentFor('revokeAll')}
-			focusCode={codeSentFor('revokeAll') && !errorFor('revokeAll')}
+			codeSent={codeSentFor('revokeAll') || Boolean($revokeMessage)}
+			focusCode={codeSentFor('revokeAll') && !revokeError}
 			email={account.email}
+			bind:code={$revokeData.code}
+			describedBy={revokeError ? 'revoke-error' : undefined}
 		/>
 		<div class="form-actions">
 			<button class="btn preset-tonal" type="submit">Sign out everywhere</button>

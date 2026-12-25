@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms';
 import { valibot } from 'sveltekit-superforms/adapters/valibot';
 import { deleteAccountForm } from '#lib/features/account/delete-account.ts';
+import { revokeAllForm } from '#lib/features/account/revoke-all.ts';
 import { statusFor } from '#lib/auth-messages.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
@@ -33,7 +34,8 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			emailVerified: viewer.emailVerified,
 			sessionExpiresAt: ends ? new Date(ends * 1000).toISOString() : viewer.sessionExpiresAt
 		},
-		deleteForm: await superValidate(valibot(deleteAccountForm))
+		deleteForm: await superValidate(valibot(deleteAccountForm)),
+		revokeForm: await superValidate(valibot(revokeAllForm), { id: 'revokeAll' })
 	};
 };
 
@@ -45,12 +47,6 @@ function secretOrSignIn(locals: App.Locals, url: URL, cookies: Parameters<typeof
 }
 
 const CODE_FORMS = new Set(['revokeAll', 'deleteAccount']);
-
-/** The code the form carries (stray spaces from the email removed), or the error to show. */
-function confirmationFrom(data: FormData): Confirmation | 'code_required' {
-	const code = field(data, 'code', { max: 64 }).replace(/\s+/g, '').slice(0, 16);
-	return code ? { code } : 'code_required';
-}
 
 /** Ends this device's provider session (tokens revoked at the provider) and our cookie. */
 async function signOutHere(cookies: Parameters<typeof clearSession>[0]) {
@@ -73,14 +69,11 @@ export const actions: Actions = {
 
 	revokeAll: async ({ locals, url, cookies, request, getClientAddress }) => {
 		const secret = secretOrSignIn(locals, url, cookies);
-		const data = await request.formData();
-		const confirmation = confirmationFrom(data);
-		if (typeof confirmation === 'string') return fail(400, { form: 'revokeAll', error: confirmation });
-		const outcome = await revokeAllSessions(createRequestApi(), secret, confirmation, getClientAddress());
-		if (!outcome.ok) {
-			// A code was sent for this form (one was typed): keep saying so.
-			return fail(statusFor(outcome.reason), { form: 'revokeAll', error: outcome.reason, codeSent: true });
-		}
+		const revokeForm = await superValidate(request, valibot(revokeAllForm), { id: 'revokeAll' });
+		if (!revokeForm.valid) return fail(400, { revokeForm });
+		const outcome = await revokeAllSessions(createRequestApi(), secret, { code: revokeForm.data.code }, getClientAddress());
+		// A code was typed, so one was sent: the page keeps saying so while it shows the reason.
+		if (!outcome.ok) return message(revokeForm, outcome.reason, { status: statusFor(outcome.reason) });
 		await signOutHere(cookies);
 		locals.clearSiteCache = true;
 		redirect(303, '/sign-in?notice=signed-out-everywhere');
