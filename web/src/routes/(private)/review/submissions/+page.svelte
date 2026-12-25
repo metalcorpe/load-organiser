@@ -4,6 +4,8 @@
 	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageTitle from '#lib/ui/PageTitle.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -38,9 +40,9 @@
 	source, edit the record with these tools, then resolve; the note is shown to the sender.
 </p>
 
-<nav class="tabs" aria-label="Status">
+<nav class="my-4 flex flex-wrap gap-x-4" aria-label="Status">
 	{#each ['open', 'accepted', 'declined'] as status (status)}
-		<a href="?status={status}" aria-current={status === data.status ? 'page' : undefined}>{status}</a>
+		<a class="aria-[current=page]:font-bold" href="?status={status}" aria-current={status === data.status ? 'page' : undefined}>{status}</a>
 	{/each}
 </nav>
 
@@ -54,26 +56,26 @@
 	<ul class="results rows" aria-label="Submissions">
 		{#each data.page.items as item (item.id)}
 			<li>
-				<span class="title">{KIND_LABEL[item.kind]}</span>
-				<span class="meta">Received {formatDay(item.created_at.slice(0, 10))}</span>
+				<PageTitle>{KIND_LABEL[item.kind]}</PageTitle>
+				<Meta>Received {formatDay(item.created_at.slice(0, 10))}</Meta>
 				{#if item.target_kind && item.target_id}
-					<span class="meta">
+					<Meta>
 						About: <a href="{PUBLIC_PATH[item.target_kind]}/{item.target_id}">public page</a> ·
 						<a href="{REVIEW_PATH[item.target_kind]}/{item.target_id}">edit</a>
-					</span>
+					</Meta>
 				{/if}
-				<span class="message">{item.message}</span>
+				<span class="whitespace-pre-line [overflow-wrap:anywhere]">{item.message}</span>
 				{#if item.source_url}
-					<span class="meta"
+					<Meta
 						>Source: <a href={item.source_url} rel="external noopener noreferrer nofollow"
 							>{item.source_url}</a
-						></span
+						></Meta
 					>
 				{/if}
 				{#if item.status === 'open'}
 					<ResolveSubmission id={item.id} version={item.version} />
 				{:else}
-					<span class="meta">{item.status}{item.resolution_note ? `: ${item.resolution_note}` : ''}</span>
+					<Meta>{item.status}{item.resolution_note ? `: ${item.resolution_note}` : ''}</Meta>
 				{/if}
 			</li>
 		{/each}
@@ -82,34 +84,3 @@
 		<p><a href="?status={data.status}&cursor={encodeURIComponent(data.page.nextCursor)}">More</a></p>
 	{/if}
 {/if}
-
-<style>
-	/* With large text the tabs wrap rather than widen the page. */
-	.tabs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 1rem;
-		margin: 1rem 0;
-	}
-
-	.tabs a[aria-current='page'] {
-		font-weight: 700;
-	}
-
-	.title {
-		font-weight: 600;
-	}
-
-	.meta {
-		color: var(--muted);
-		flex-basis: 100%;
-		overflow-wrap: anywhere;
-	}
-
-	.message {
-		flex-basis: 100%;
-		white-space: pre-line;
-		overflow-wrap: anywhere;
-	}
-
-</style>

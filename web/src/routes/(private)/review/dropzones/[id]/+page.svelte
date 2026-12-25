@@ -10,6 +10,7 @@
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import { OPERATOR_ROWS } from '#lib/features/explore/venue-details.ts';
 	import type { PageProps } from './$types';
+	import FieldPair from '#lib/ui/FieldPair.svelte';
 
 	let { data, form }: PageProps = $props();
 	const venue = $derived(data.venue);
@@ -82,7 +83,7 @@
 			<label for="locality">Locality (optional)</label>
 			<input id="locality" name="locality" maxlength="120" bind:value={$saveData.locality} />
 		</div>
-		<div class="coords">
+		<FieldPair min="10rem">
 			<div class="field">
 				<label for="latitude">Latitude (optional)</label>
 				<input id="latitude" name="latitude" inputmode="decimal" bind:value={$saveData.latitude} />
@@ -91,7 +92,7 @@
 				<label for="longitude">Longitude (optional)</label>
 				<input id="longitude" name="longitude" inputmode="decimal" bind:value={$saveData.longitude} />
 			</div>
-		</div>
+		</FieldPair>
 		<div class="field">
 			<label for="source_url">Source link</label>
 			<input id="source_url" name="source_url" type="url" bind:value={$saveData.source_url} />
@@ -110,7 +111,7 @@
 			<legend>Run by, as the source states (optional)</legend>
 			<p class="hint">Up to {OPERATOR_ROWS}. Leave a name empty to remove that row.</p>
 			{#each Array.from({ length: OPERATOR_ROWS }, (_, i) => i) as i (i)}
-				<div class="coords">
+				<FieldPair min="10rem">
 					<div class="field">
 						<label for="operator_name_{i}">Operator {i + 1} name</label>
 						<input
@@ -129,10 +130,10 @@
 							bind:value={$saveData[`operator_url_${i}`]}
 						/>
 					</div>
-				</div>
+				</FieldPair>
 			{/each}
 		</fieldset>
-		<div class="coords">
+		<FieldPair min="10rem">
 			<div class="field">
 				<label for="season">Season (optional)</label>
 				<input id="season" name="season" maxlength="160" bind:value={$saveData.season} />
@@ -141,7 +142,7 @@
 				<label for="aircraft">Aircraft (optional)</label>
 				<input id="aircraft" name="aircraft" maxlength="160" bind:value={$saveData.aircraft} />
 			</div>
-		</div>
+		</FieldPair>
 		{#if !venue}
 			<label class="choice"><input type="checkbox" name="listed" bind:checked={$saveData.listed} /> List publicly now (needs source and check date)</label>
 		{/if}
@@ -205,12 +206,3 @@
 		<ReviewHistory events={venue.events} />
 	{/if}
 {/if}
-
-<style>
-	.coords {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-		gap: 1rem;
-	}
-
-</style>

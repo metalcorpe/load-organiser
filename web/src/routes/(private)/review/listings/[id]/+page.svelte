@@ -23,6 +23,7 @@
 	} from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
+	import FieldPair from '#lib/ui/FieldPair.svelte';
 
 	let { data, form }: PageProps = $props();
 	const l = $derived(data.listing);
@@ -90,7 +91,7 @@
 	<p>Consolidated into <a href="/review/listings/{l.duplicate_of_id}">the kept listing</a>.</p>
 	<ReviewHistory events={l.events} />
 {:else}
-	<form method="GET" class="form lookups" role="search">
+	<form method="GET" class="form grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4" role="search">
 		<div class="field">
 			<label for="org_q">Find organizer</label>
 			<input id="org_q" name="org_q" type="search" maxlength="80" defaultValue={data.orgQ} />
@@ -106,8 +107,8 @@
 		<FormError id="save-error" message={saveError} />
 		<input type="hidden" name="version" bind:value={$saveData.version} />
 
-		<fieldset>
-			<legend>What</legend>
+		<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4">
+			<legend class="px-[0.3rem] font-bold">What</legend>
 			<div class="field">
 				<label for="title">Title</label>
 				<input id="title" name="title" maxlength="160" required bind:value={$saveData.title} />
@@ -139,8 +140,8 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
-			<legend>Where and when</legend>
+		<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4">
+			<legend class="px-[0.3rem] font-bold">Where and when</legend>
 			<div class="field">
 				<label for="venue_id">Dropzone (optional)</label>
 				<select id="venue_id" name="venue_id" bind:value={$saveData.venue_id}>
@@ -164,7 +165,7 @@
 					{/each}
 				</select>
 			</div>
-			<div class="pair">
+			<FieldPair min="10rem">
 				<div class="field">
 					<label for="starts_on">First day</label>
 					<input id="starts_on" name="starts_on" type="date" bind:value={$saveData.starts_on} />
@@ -173,7 +174,7 @@
 					<label for="ends_on">Last day</label>
 					<input id="ends_on" name="ends_on" type="date" bind:value={$saveData.ends_on} />
 				</div>
-			</div>
+			</FieldPair>
 			<div class="field">
 				<label for="time_zone">Time zone of the dates</label>
 				<input id="time_zone" name="time_zone" list="zones" maxlength="64" placeholder="Europe/Madrid" bind:value={$saveData.time_zone} />
@@ -183,14 +184,14 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
-			<legend>Who it is for</legend>
-			<div class="checks" role="group" aria-label="Disciplines">
+		<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4">
+			<legend class="px-[0.3rem] font-bold">Who it is for</legend>
+			<div class="flex flex-wrap gap-x-4" role="group" aria-label="Disciplines">
 				{#each DISCIPLINE_VALUES as value (value)}
 					<label class="choice"><input type="checkbox" name="disciplines" {value} bind:group={$saveData.disciplines} /> {DISCIPLINE_LABEL[value]}</label>
 				{/each}
 			</div>
-			<div class="checks" role="group" aria-label="Intended for">
+			<div class="flex flex-wrap gap-x-4" role="group" aria-label="Intended for">
 				{#each AUDIENCE_VALUES as value (value)}
 					<label class="choice"><input type="checkbox" name="audience" {value} bind:group={$saveData.audience} /> {AUDIENCE_LABEL[value]}</label>
 				{/each}
@@ -205,9 +206,9 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
-			<legend>Price (optional)</legend>
-			<div class="pair">
+		<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4">
+			<legend class="px-[0.3rem] font-bold">Price (optional)</legend>
+			<FieldPair min="10rem">
 				<div class="field">
 					<label for="price_amount">Amount</label>
 					<input id="price_amount" name="price_amount" inputmode="decimal" bind:value={$saveData.price_amount} />
@@ -216,7 +217,7 @@
 					<label for="price_currency">Currency</label>
 					<input id="price_currency" name="price_currency" maxlength="3" placeholder="EUR" bind:value={$saveData.price_currency} />
 				</div>
-			</div>
+			</FieldPair>
 			<div class="field">
 				<label for="price_basis">Basis</label>
 				<select id="price_basis" name="price_basis" bind:value={$saveData.price_basis}>
@@ -226,17 +227,17 @@
 					{/each}
 				</select>
 			</div>
-			<fieldset class="tiers">
-				<legend>Or a price list</legend>
+			<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4 tiers">
+				<legend class="px-[0.3rem] font-bold">Or a price list</legend>
 				<p class="hint">
 					Use instead of the single price when the price changes by date or has separate parts
 					(registration, jump tickets, extras). Dates are inclusive, in the listing's time zone. Leave a
 					row's name and amount empty to remove it.
 				</p>
 				{#each { length: tierRows } as _, i (i)}
-					<fieldset class="tier">
-						<legend>Price {i + 1}</legend>
-						<div class="pair">
+					<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4 tier">
+						<legend class="px-[0.3rem] font-bold">Price {i + 1}</legend>
+						<FieldPair min="10rem">
 							<div class="field">
 								<label for="tier_label_{i}">Pays for</label>
 								<input id="tier_label_{i}" name="tier_label_{i}" maxlength="60" placeholder="Registration" bind:value={$saveData[`tier_label_${i}`]} />
@@ -245,8 +246,8 @@
 								<label for="tier_amount_{i}">Amount</label>
 								<input id="tier_amount_{i}" name="tier_amount_{i}" inputmode="decimal" bind:value={$saveData[`tier_amount_${i}`]} />
 							</div>
-						</div>
-						<div class="pair">
+						</FieldPair>
+						<FieldPair min="10rem">
 							<div class="field">
 								<label for="tier_currency_{i}">Currency</label>
 								<input id="tier_currency_{i}" name="tier_currency_{i}" maxlength="3" placeholder="EUR" bind:value={$saveData[`tier_currency_${i}`]} />
@@ -260,8 +261,8 @@
 									{/each}
 								</select>
 							</div>
-						</div>
-						<div class="pair">
+						</FieldPair>
+						<FieldPair min="10rem">
 							<div class="field">
 								<label for="tier_from_{i}">From (optional)</label>
 								<input id="tier_from_{i}" name="tier_from_{i}" type="date" bind:value={$saveData[`tier_from_${i}`]} />
@@ -270,7 +271,7 @@
 								<label for="tier_until_{i}">Until (optional)</label>
 								<input id="tier_until_{i}" name="tier_until_{i}" type="date" bind:value={$saveData[`tier_until_${i}`]} />
 							</div>
-						</div>
+						</FieldPair>
 						<label class="choice">
 							<input type="checkbox" name="tier_optional_{i}" bind:checked={$saveData[`tier_optional_${i}`]} />
 							An optional extra
@@ -284,8 +285,8 @@
 			</div>
 		</fieldset>
 
-		<fieldset>
-			<legend>Links and source</legend>
+		<fieldset class="grid min-w-0 gap-4 rounded-card border border-line p-4">
+			<legend class="px-[0.3rem] font-bold">Links and source</legend>
 			<div class="field">
 				<label for="registration_url">Registration or contact link</label>
 				<input id="registration_url" name="registration_url" type="url" bind:value={$saveData.registration_url} />
@@ -335,33 +336,3 @@
 		<ReviewHistory events={l.events} />
 	{/if}
 {/if}
-
-<style>
-	fieldset {
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		padding: 1rem;
-		display: grid;
-		gap: 1rem;
-		min-width: 0;
-	}
-
-	legend {
-		font-weight: 700;
-		padding: 0 0.3rem;
-	}
-
-	.pair,
-	.lookups {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-		gap: 1rem;
-	}
-
-	.checks {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 1rem;
-	}
-
-</style>

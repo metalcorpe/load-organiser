@@ -25,7 +25,7 @@
 	const errorId = $derived(`resolve-error-${id}`);
 </script>
 
-<form method="POST" action="?/resolve" class="form resolve" novalidate use:enhance>
+<form method="POST" action="?/resolve" class="form" novalidate use:enhance>
 	<FormError id={errorId} message={error} />
 	<input type="hidden" name="id" value={id} />
 	<input type="hidden" name="version" value={version} />
@@ -38,9 +38,3 @@
 		<button class="btn preset-tonal" type="submit" name="outcome" value="declined">Decline</button>
 	</div>
 </form>
-
-<style>
-	.resolve {
-		flex-basis: 100%;
-	}
-</style>
