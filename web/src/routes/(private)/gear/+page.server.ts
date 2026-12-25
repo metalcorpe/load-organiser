@@ -1,4 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { rigForm } from '#lib/features/gear/gear-forms.ts';
 import type { ComponentSummaryOut, GearDueOut, RigOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
@@ -41,7 +44,8 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		emailVerified: viewer.emailVerified,
 		archived,
-		rigKey: crypto.randomUUID(),
+		// One key per rendered form: resubmitting the same form is not a duplicate.
+		rigForm: await superValidate({ client_key: crypto.randomUUID() }, valibot(rigForm), { errors: false }),
 		components: components.ok
 			? { ok: true as const, items: components.value }
 			: { ok: false as const, reason: components.reason },
@@ -60,15 +64,14 @@ export const load: PageServerLoad = async (event) => {
 export const actions: Actions = {
 	rig: async (event) => {
 		const secret = secretFor(event);
-		const data = await event.request.formData();
-		const label = field(data, 'label', { max: 200, trim: true });
-		const clientKey = field(data, 'client_key', { max: 64 });
-		if (!label || !isUuid(clientKey)) return fail(400, { form: 'rig', error: 'label_required' });
+		const form = await superValidate(event.request, valibot(rigForm));
+		if (!form.valid) return fail(400, { rigForm: form });
+		const { client_key, label } = form.data;
 		const result = await call<RigOut>(createRequestApi(), 'createRig', {
 			bearer: secret,
-			body: { client_key: clientKey, label }
+			body: { client_key, label }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'rig', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, '/gear?rig=1');
 	},
 

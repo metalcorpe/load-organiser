@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import FormError from '#lib/ui/FormError.svelte';
 	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
 	import DueList from '#lib/features/gear/DueList.svelte';
@@ -13,40 +16,59 @@
 		RELATION_LABEL,
 		REPACK_INTERVAL_DEFAULT,
 		SERVICE_LABEL,
-		gearMessage,
-		intervalChoice,
-		type IntervalChoice
+		gearMessage
 	} from '#lib/features/gear/gear.ts';
+	import {
+		COMPONENT_ORDER,
+		SERVICE_ORDER,
+		componentForm,
+		deleteComponentForm,
+		gearFormError,
+		placeForm,
+		serviceForm
+	} from '#lib/features/gear/gear-forms.ts';
 	import { formatDay } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const d = $derived(data.detail);
 	const c = $derived(d?.component ?? null);
-	const echoed = $derived(
-		form && 'values' in form && form.values && form.form === 'save' ? form.values : null
-	);
-	const v = (name: string, current: string | null | undefined) =>
-		echoed ? (echoed[name] ?? '') : (current ?? '');
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? gearMessage(form.error) : undefined;
-	// A refused service entry is shown again as typed.
-	const serviceSent = $derived(
-		form && form.form === 'service' && 'values' in form && form.values ? form.values : null
+	// Each form: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const save = superForm(data.saveForm, { validators: valibotClient(componentForm), resetForm: false });
+	const { form: saveData, errors: saveErrors, message: saveMessage, enhance: saveEnhance } = save;
+	const saveError = $derived(
+		gearMessage($saveMessage && $saveMessage !== 'saved' ? $saveMessage : gearFormError($saveErrors, COMPONENT_ORDER))
 	);
-	// Writable derived: follows the record or the echoed form, and the radios.
-	let relation = $derived(v('relation', c?.relation ?? 'owned') || 'owned');
-	// Only a reserve has a repack interval; the field follows the chosen type.
-	// The saved or echoed type is the server-rendered state (`selected` on each option,
-	// so a choice made before hydration is not overwritten); `chosen` follows changes.
-	const savedKind = $derived(v('kind', c?.kind ?? 'main') || 'main');
-	let chosen = $state<string | null>(null);
-	const kind = $derived(chosen ?? savedKind);
-	// Shown when the record is a reserve (works without JS after a save) or when the
-	// type is changed to reserve in the browser.
-	const showInterval = $derived(savedKind === 'reserve' || kind === 'reserve');
-	// Only a main or reserve canopy has a size, the same way.
-	const showSize = $derived(CANOPY_KINDS.includes(savedKind) || CANOPY_KINDS.includes(kind));
+	// svelte-ignore state_referenced_locally
+	const place = superForm(data.placeForm, { validators: valibotClient(placeForm) });
+	const { form: placeData, errors: placeErrors, message: placeMessage, enhance: placeEnhance } = place;
+	const placeError = $derived(
+		gearMessage($placeMessage && $placeMessage !== 'saved' ? $placeMessage : gearFormError($placeErrors, ['rig_id', 'on']))
+	);
+	// svelte-ignore state_referenced_locally
+	const service = superForm(data.serviceForm, { validators: valibotClient(serviceForm), resetForm: false });
+	const { form: serviceData, errors: serviceErrors, message: serviceMessage, enhance: serviceEnhance } = service;
+	const serviceError = $derived(
+		gearMessage($serviceMessage ?? gearFormError($serviceErrors, SERVICE_ORDER))
+	);
+	// A saved entry reloads the page with a new key, so adding another is not a repeat.
+	$effect(() => {
+		$serviceData.client_key = data.serviceForm.data.client_key;
+	});
+	// svelte-ignore state_referenced_locally
+	const del = superForm(data.deleteForm, { validators: valibotClient(deleteComponentForm) });
+	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
+	const deleteError = $derived(
+		gearMessage($deleteMessage ?? gearFormError($deleteErrors, ['confirm']))
+	);
+	// Only a reserve has a repack interval, and only a main or reserve canopy a size: the fields
+	// follow the chosen type (the form holds the saved type until it is changed).
+	const showInterval = $derived($saveData.kind === 'reserve');
+	const showSize = $derived(CANOPY_KINDS.includes($saveData.kind));
 	// The server's UTC day until the browser gives the jumper's own calendar day.
 	// svelte-ignore state_referenced_locally
 	let today = $state(data.today);
@@ -54,12 +76,6 @@
 		today = localToday();
 	});
 	const PRECISION: Record<number, string> = { 4: 'year only', 7: 'month only', 10: 'exact day' };
-	// The interval is a choice the owner makes, never a silent default (#2.1). The echoed
-	// choice after a refused save, else the stored interval read back as its choice.
-	const savedChoice = $derived(
-		(echoed?.repack_interval as IntervalChoice | undefined) ||
-			intervalChoice(c?.repack_interval_days)
-	);
 	const repackUnknown = $derived(data.due.some((item) => item.kind === 'reserve_repack_unknown'));
 	const intervalAssumed = $derived(
 		data.due.some((item) => item.kind === 'reserve_repack' && item.interval_source)
@@ -80,7 +96,7 @@
 		]}{c.archived ? ' · archived' : ''}
 	</p>
 {/if}
-{#if page.url.searchParams.get('saved') || (form && form.form === 'save' && 'done' in form)}
+{#if page.url.searchParams.get('saved') || $saveMessage === 'saved'}
 	<p role="status" class="ok">Saved privately.</p>
 {/if}
 {#if d && d.same_serial.length > 0}
@@ -112,30 +128,21 @@
 	</Notice>
 {/if}
 
-<form method="POST" action="?/save" class="form" novalidate>
-	{#if errorFor('save')}<p class="form-error" role="alert">{errorFor('save')}</p>{/if}
-	<input
-		type="hidden"
-		name="version"
-		value={(echoed && form && 'based' in form && form.based) || (c?.version ?? '')}
-	/>
-	{#if !c}<input type="hidden" name="client_key" value={echoed?.client_key || data.createKey} />{/if}
+<form method="POST" action="?/save" class="form" novalidate use:saveEnhance>
+	<FormError id="save-error" message={saveError} />
+	<input type="hidden" name="version" bind:value={$saveData.version} />
+	{#if !c}<input type="hidden" name="client_key" bind:value={$saveData.client_key} />{/if}
 	<div class="field">
 		<label for="kind">Type</label>
-		<select
-			id="kind"
-			name="kind"
-			required
-			onchange={(event) => (chosen = event.currentTarget.value)}
-		>
+		<select id="kind" name="kind" required bind:value={$saveData.kind} aria-describedby={saveError ? 'save-error' : undefined}>
 			{#each Object.entries(KIND_LABEL) as [value, label] (value)}
-				<option {value} selected={savedKind === value}>{label}</option>
+				<option {value}>{label}</option>
 			{/each}
 		</select>
 	</div>
 	<div class="field">
 		<label for="label">Label</label>
-		<input id="label" name="label" maxlength="80" required defaultValue={v('label', c?.label)} />
+		<input id="label" name="label" maxlength="80" required bind:value={$saveData.label} aria-describedby={saveError ? 'save-error' : undefined} />
 		<p class="hint">How you recognise it, e.g. "Blue Sabre 2 170".</p>
 	</div>
 	{#if showSize}
@@ -146,8 +153,8 @@
 				name="canopy_size_sqft"
 				inputmode="numeric"
 				maxlength="10"
-				aria-describedby="canopy-size-hint"
-				defaultValue={v('canopy_size_sqft', c?.canopy_size_sqft?.toString())}
+				aria-describedby={saveError ? 'save-error canopy-size-hint' : 'canopy-size-hint'}
+				bind:value={$saveData.canopy_size_sqft}
 			/>
 			<p class="hint" id="canopy-size-hint">
 				As on the canopy's label, e.g. 170. A main canopy's size gives the wing loading of the jumps
@@ -158,21 +165,21 @@
 	<div class="pair">
 		<div class="field">
 			<label for="manufacturer">Manufacturer (optional)</label>
-			<input id="manufacturer" name="manufacturer" maxlength="80" defaultValue={v('manufacturer', c?.manufacturer)} />
+			<input id="manufacturer" name="manufacturer" maxlength="80" bind:value={$saveData.manufacturer} />
 		</div>
 		<div class="field">
 			<label for="model">Model (optional)</label>
-			<input id="model" name="model" maxlength="80" defaultValue={v('model', c?.model)} />
+			<input id="model" name="model" maxlength="80" bind:value={$saveData.model} />
 		</div>
 	</div>
 	<div class="field">
 		<label for="serial">Serial number (optional, private)</label>
-		<input id="serial" name="serial" maxlength="120" autocomplete="off" spellcheck="false" defaultValue={v('serial', c?.serial)} />
+		<input id="serial" name="serial" maxlength="120" autocomplete="off" spellcheck="false" bind:value={$saveData.serial} />
 		<p class="hint">Kept exactly as typed, including leading zeros and punctuation. Never shown to anyone else.</p>
 	</div>
 	<div class="field">
 		<label for="manufactured">Manufactured (optional)</label>
-		<input id="manufactured" name="manufactured" maxlength="10" placeholder="2019 or 2019-04" defaultValue={v('manufactured', c?.manufactured)} />
+		<input id="manufactured" name="manufactured" maxlength="10" placeholder="2019 or 2019-04" bind:value={$saveData.manufactured} />
 		<p class="hint">
 			Enter only what the label shows: a year, a year and month, or a full date.
 			{#if c?.manufactured}Stored as {PRECISION[c.manufactured.length]}.{/if}
@@ -181,23 +188,23 @@
 	<fieldset class="field">
 		<legend>How you hold it</legend>
 		{#each Object.entries(RELATION_LABEL) as [value, label] (value)}
-			<label class="choice"><input type="radio" name="relation" {value} bind:group={relation} /> {label}</label>
+			<label class="choice"><input type="radio" name="relation" {value} bind:group={$saveData.relation} /> {label}</label>
 		{/each}
 	</fieldset>
-	{#if relation === 'owned'}
+	{#if $saveData.relation === 'owned'}
 		<div class="pair">
 			<div class="field">
 				<label for="acquisition_method">How you got it (optional)</label>
-				<select id="acquisition_method" name="acquisition_method">
+				<select id="acquisition_method" name="acquisition_method" bind:value={$saveData.acquisition_method}>
 					<option value="">Not stated</option>
 					{#each Object.entries(METHOD_LABEL) as [value, label] (value)}
-						<option {value} selected={v('acquisition_method', c?.acquisition_method) === value}>{label}</option>
+						<option {value}>{label}</option>
 					{/each}
 				</select>
 			</div>
 			<div class="field">
 				<label for="acquired">When (optional)</label>
-				<input id="acquired" name="acquired" maxlength="10" placeholder="2020 or 2020-06" defaultValue={v('acquired', c?.acquired)} />
+				<input id="acquired" name="acquired" maxlength="10" placeholder="2020 or 2020-06" bind:value={$saveData.acquired} />
 			</div>
 		</div>
 	{/if}
@@ -209,15 +216,15 @@
 				it. Your country's rule may differ from USPA's.
 			</p>
 			<label class="choice"
-				><input type="radio" name="repack_interval" value="unset" checked={savedChoice === 'unset'} />
+				><input type="radio" name="repack_interval" value="unset" bind:group={$saveData.repack_interval} />
 				Not chosen yet ({REPACK_INTERVAL_DEFAULT} days is assumed, and said wherever the date appears)</label
 			>
 			<label class="choice"
-				><input type="radio" name="repack_interval" value="uspa" checked={savedChoice === 'uspa'} />
+				><input type="radio" name="repack_interval" value="uspa" bind:group={$saveData.repack_interval} />
 				{REPACK_INTERVAL_DEFAULT} days (USPA / FAA 14 CFR 105.43)</label
 			>
 			<label class="choice"
-				><input type="radio" name="repack_interval" value="own" checked={savedChoice === 'own'} />
+				><input type="radio" name="repack_interval" value="own" bind:group={$saveData.repack_interval} />
 				My own interval</label
 			>
 			<div class="field">
@@ -228,10 +235,7 @@
 					inputmode="numeric"
 					maxlength="3"
 					aria-describedby="repack-interval-hint"
-					defaultValue={v(
-						'repack_interval_days',
-						savedChoice === 'own' ? c?.repack_interval_days?.toString() : ''
-					)}
+					bind:value={$saveData.repack_interval_days}
 				/>
 			</div>
 		</fieldset>
@@ -243,7 +247,7 @@
 			name="end_of_life_on"
 			type="date"
 			aria-describedby="end-of-life-hint"
-			defaultValue={v('end_of_life_on', c?.end_of_life_on)}
+			bind:value={$saveData.end_of_life_on}
 		/>
 		<p class="hint" id="end-of-life-hint">
 			Only a date from the label or the manufacturer's documents, for example an AAD's end of life.
@@ -266,7 +270,7 @@
 					inputmode="numeric"
 					maxlength="7"
 					aria-describedby="jump-limit-hint"
-					defaultValue={v('jump_limit', c?.jump_limit?.toString())}
+					bind:value={$saveData.jump_limit}
 				/>
 			</div>
 			<div class="field">
@@ -276,26 +280,22 @@
 					name="jump_limit_label"
 					maxlength="80"
 					placeholder="e.g. Reline"
-					defaultValue={v('jump_limit_label', c?.jump_limit_label)}
+					bind:value={$saveData.jump_limit_label}
 				/>
 			</div>
 		</div>
 		<div class="field">
 			<label for="jump_limit_service_kind">Count restarts after</label>
-			<select id="jump_limit_service_kind" name="jump_limit_service_kind">
+			<select id="jump_limit_service_kind" name="jump_limit_service_kind" bind:value={$saveData.jump_limit_service_kind}>
 				{#each Object.entries(SERVICE_LABEL) as [value, label] (value)}
-					<option
-						{value}
-						selected={(v('jump_limit_service_kind', c?.jump_limit_service_kind) || 'maintenance') === value}
-						>{label}</option
-					>
+					<option {value}>{label}</option>
 				{/each}
 			</select>
 		</div>
 	</fieldset>
 	<div class="field">
 		<label for="notes">Notes (optional, private)</label>
-		<TextArea id="notes" name="notes" maxlength={1000} rows={3} initial={v('notes', c?.notes)} />
+		<TextArea id="notes" name="notes" maxlength={1000} rows={3} bind:value={$saveData.notes} />
 	</div>
 	<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">{c ? 'Save changes' : 'Save component'}</button></div>
 </form>
@@ -306,15 +306,15 @@
 		{#if d.rig}In <strong>{d.rig.rig_label}</strong> since {formatDay(d.rig.from_on)}.{:else}Not in a rig.{/if}
 	</p>
 	{#if !c.archived}
-		{#if errorFor('place')}<p class="form-error" role="alert">{errorFor('place')}</p>{/if}
-		{#if form && form.form === 'place' && 'done' in form}<p role="status">Rig updated.</p>{/if}
-		<form method="POST" action="?/place" class="form">
+		{#if $placeMessage === 'saved'}<p role="status">Rig updated.</p>{/if}
+		<form method="POST" action="?/place" class="form" novalidate use:placeEnhance>
+			<FormError id="place-error" message={placeError} />
 			<input type="hidden" name="version" value={c.version} />
 			<div class="pair">
 				<div class="field">
 					<label for="rig_id">Move to</label>
-					<select id="rig_id" name="rig_id" required>
-						<option value="" disabled selected>Choose…</option>
+					<select id="rig_id" name="rig_id" required bind:value={$placeData.rig_id} aria-describedby={placeError ? 'place-error' : undefined}>
+						<option value="" disabled>Choose…</option>
 						{#if d.rig}<option value="none">Out of any rig</option>{/if}
 						{#each data.rigs.filter((r) => r.id !== d.rig?.rig_id) as rig (rig.id)}
 							<option value={rig.id}>{rig.label}</option>
@@ -323,7 +323,7 @@
 				</div>
 				<div class="field">
 					<label for="on">From</label>
-					<input id="on" name="on" type="date" required />
+					<input id="on" name="on" type="date" required bind:value={$placeData.on} aria-describedby={placeError ? 'place-error' : undefined} />
 				</div>
 			</div>
 			<div class="form-actions"><button class="btn preset-tonal" type="submit">Update rig</button></div>
@@ -352,7 +352,7 @@
 		Repacks, inspections and repairs, for your own planning. Your rigger and the manufacturer decide
 		whether the item is airworthy.
 	</p>
-	{#if errorFor('removeService')}<p class="form-error" role="alert">{errorFor('removeService')}</p>{/if}
+	<FormError id="remove-service-error" message={errorFor('removeService')} />
 	{#if d.service.length === 0}
 		<p>No service entries.</p>
 	{:else}
@@ -372,39 +372,34 @@
 		</ul>
 	{/if}
 	{#if page.url.searchParams.get('service')}<p role="status">Service entry saved.</p>{/if}
-	<form method="POST" action="?/service" class="form">
-		{#if errorFor('service')}<p class="form-error" role="alert">{errorFor('service')}</p>{/if}
-		<input
-			type="hidden"
-			name="client_key"
-			value={(form && form.form === 'service' && 'values' in form && form.values?.client_key) ||
-				data.serviceKey}
-		/>
+	<form method="POST" action="?/service" class="form" novalidate use:serviceEnhance>
+		<FormError id="service-error" message={serviceError} />
+		<input type="hidden" name="client_key" bind:value={$serviceData.client_key} />
 		<div class="pair">
 			<div class="field">
 				<label for="service-kind">Service</label>
-				<select id="service-kind" name="kind">
+				<select id="service-kind" name="kind" bind:value={$serviceData.kind}>
 					{#each Object.entries(SERVICE_LABEL) as [value, label] (value)}
-						<option {value} selected={serviceSent?.kind === value}>{label}</option>
+						<option {value}>{label}</option>
 					{/each}
 				</select>
 			</div>
 			<div class="field">
 				<label for="done_on">Done on</label>
-				<input id="done_on" name="done_on" type="date" required defaultValue={serviceSent?.done_on ?? ''} />
+				<input id="done_on" name="done_on" type="date" required bind:value={$serviceData.done_on} aria-describedby={serviceError ? 'service-error' : undefined} />
 			</div>
 			<div class="field">
 				<label for="due_on">Next due (optional)</label>
-				<input id="due_on" name="due_on" type="date" defaultValue={serviceSent?.due_on ?? ''} />
+				<input id="due_on" name="due_on" type="date" bind:value={$serviceData.due_on} aria-describedby={serviceError ? 'service-error' : undefined} />
 			</div>
 		</div>
 		<div class="field">
 			<label for="performed_by">Done by (optional)</label>
-			<input id="performed_by" name="performed_by" maxlength="120" defaultValue={serviceSent?.performed_by ?? ''} />
+			<input id="performed_by" name="performed_by" maxlength="120" bind:value={$serviceData.performed_by} />
 		</div>
 		<div class="field">
 			<label for="service-notes">Notes (optional)</label>
-			<textarea id="service-notes" name="notes" maxlength="1000" rows="2">{serviceSent?.notes ?? ''}</textarea>
+			<textarea id="service-notes" name="notes" maxlength="1000" rows="2" bind:value={$serviceData.notes}></textarea>
 		</div>
 		<div class="form-actions"><button class="btn preset-tonal" type="submit">Add service entry</button></div>
 	</form>
@@ -415,7 +410,8 @@
 			? 'Restoring puts it back in your current gear list.'
 			: 'Archived gear keeps its history; archiving takes it out of its rig today.'}
 	</p>
-	{#if errorFor('archive')}<p class="form-error" role="alert">{errorFor('archive')}</p>{/if}
+	<!-- Archive and remove-entry are one-button posts with no fields: plain form actions. -->
+	<FormError id="archive-error" message={errorFor('archive')} />
 	<form method="POST" action="?/archive">
 		<input type="hidden" name="version" value={c.version} />
 		<input type="hidden" name="archived" value={c.archived ? 'false' : 'true'} />
@@ -423,10 +419,10 @@
 	</form>
 
 	<h2>Delete</h2>
-	{#if errorFor('delete')}<p class="form-error" role="alert">{errorFor('delete')}</p>{/if}
-	<form method="POST" action="?/delete" class="form">
+	<form method="POST" action="?/delete" class="form" novalidate use:deleteEnhance>
+		<FormError id="delete-error" message={deleteError} />
 		<input type="hidden" name="version" value={c.version} />
-		<label class="choice"><input type="checkbox" name="confirm" /> Delete this item, its service entries and history</label>
+		<label class="choice"><input type="checkbox" name="confirm" bind:checked={$deleteData.confirm} aria-describedby={deleteError ? 'delete-error' : undefined} /> Delete this item, its service entries and history</label>
 		<div class="form-actions"><button class="btn preset-filled-error-500" type="submit">Delete permanently</button></div>
 	</form>
 

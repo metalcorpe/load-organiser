@@ -1,5 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { gearFormError, rigForm } from '#lib/features/gear/gear-forms.ts';
 	import DueList from '#lib/features/gear/DueList.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
@@ -17,6 +21,12 @@
 	});
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? gearMessage(form.error) : undefined;
+	// New rig: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const rig = superForm(data.rigForm, { validators: valibotClient(rigForm), resetForm: false });
+	const { form: rigData, errors: rigErrors, message: rigMessage, enhance: rigEnhance } = rig;
+	const rigError = $derived(gearMessage($rigMessage ?? gearFormError($rigErrors, ['label'])));
 	// Reserves with no repack recorded: said on their row too, not only in the due list.
 	const unknown = $derived(repackUnknown(data.due));
 </script>
@@ -48,7 +58,7 @@
 	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="due-heading">
 		<h2 id="due-heading">Due dates</h2>
 		{#if data.dueFailed}
-			<p class="form-error" role="alert">Due dates could not be loaded. Reload to try again.</p>
+			<FormError id="due-error" message="Due dates could not be loaded. Reload to try again." />
 		{:else}
 			<DueList items={data.due} {today} label="Due dates" detailed />
 		{/if}
@@ -61,7 +71,7 @@
 
 <h2>{data.archived ? 'Archived components' : 'Components'}</h2>
 {#if !data.components.ok}
-	<p class="form-error" role="alert">{gearMessage(data.components.reason)}</p>
+	<FormError id="components-error" message={gearMessage(data.components.reason)} />
 {:else if data.components.items.length === 0}
 	<p>{data.archived ? 'No archived components.' : 'No components yet. Gear is optional; logging a jump never requires it.'}</p>
 {:else}
@@ -90,13 +100,14 @@
 		A rig is a dated assembly. Moving a component keeps where it was before. Mark the rig you
 		usually jump: its components are ticked on each new jump, and you can untick them there.
 	</p>
-	{#if errorFor('archiveRig')}<p class="form-error" role="alert">{errorFor('archiveRig')}</p>{/if}
-	{#if errorFor('usualRig')}<p class="form-error" role="alert">{errorFor('usualRig')}</p>{/if}
+	<!-- The usual-rig and archive toggles are one-button posts with no fields: plain form actions. -->
+	<FormError id="archive-rig-error" message={errorFor('archiveRig')} />
+	<FormError id="usual-rig-error" message={errorFor('usualRig')} />
 	{#if form && form.form === 'usualRig' && 'done' in form}
 		<p role="status">{form.usual ? 'Usual rig set. New jumps start with its gear ticked.' : 'No usual rig: new jumps start with no gear ticked.'}</p>
 	{/if}
 	{#if !data.rigs.ok}
-		<p class="form-error" role="alert">{gearMessage(data.rigs.reason)}</p>
+		<FormError id="rigs-error" message={gearMessage(data.rigs.reason)} />
 	{:else}
 		<ul class="results rows" aria-label="Rigs">
 			{#each data.rigs.items as rig (rig.id)}
@@ -138,13 +149,13 @@
 			{/each}
 		</ul>
 	{/if}
-	<form method="POST" action="?/rig" class="form inline">
-		{#if errorFor('rig')}<p class="form-error" role="alert">{errorFor('rig')}</p>{/if}
+	<form method="POST" action="?/rig" class="form inline" novalidate use:rigEnhance>
+		<FormError id="rig-error" message={rigError} />
 		{#if page.url.searchParams.get('rig')}<p role="status">Rig added.</p>{/if}
-		<input type="hidden" name="client_key" value={data.rigKey} />
+		<input type="hidden" name="client_key" bind:value={$rigData.client_key} />
 		<div class="field">
 			<label for="rig-label">New rig name</label>
-			<input id="rig-label" name="label" maxlength="80" />
+			<input id="rig-label" name="label" maxlength="80" bind:value={$rigData.label} aria-describedby={rigError ? 'rig-error' : undefined} />
 		</div>
 		<div class="form-actions"><button class="btn preset-tonal" type="submit">Add rig</button></div>
 	</form>
