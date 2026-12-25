@@ -7,6 +7,9 @@
 	import { gearFormError, rigForm } from '#lib/features/gear/gear-forms.ts';
 	import DueList from '#lib/features/gear/DueList.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import Actions from '#lib/ui/Actions.svelte';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageTitle from '#lib/ui/PageTitle.svelte';
 	import { page } from '$app/state';
 	import { localToday } from '#lib/currency.ts';
 	import { formatDay } from '#lib/features/explore/listings.ts';
@@ -46,14 +49,14 @@
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save gear.</p>
 {/if}
 
-<p class="actions">
+<Actions gap="lg">
 	<a class="btn preset-filled-primary-500" href="/gear/new">Add a component</a>
 	{#if data.archived}
 		<a href="/gear">Show current gear</a>
 	{:else}
 		<a href="/gear?archived=1">Show archived gear</a>
 	{/if}
-</p>
+</Actions>
 
 {#if !data.archived && (data.due.length > 0 || data.dueFailed)}
 	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="due-heading">
@@ -79,16 +82,14 @@
 	<ul class="results rows" aria-label="Components">
 		{#each data.components.items as item (item.component.id)}
 			<li>
-				<a class="title" href="/gear/{item.component.id}">{item.component.label}</a>
-				<span class="meta">
+				<PageTitle href="/gear/{item.component.id}">{item.component.label}</PageTitle>
+				<Meta>
 					{KIND_LABEL[item.component.kind]}{item.component.model ? ` · ${item.component.model}` : ''}
 					· {RELATION_LABEL[item.component.relation]}
-				</span>
-				{#if item.rig}<span class="meta">In {item.rig.rig_label} since {formatDay(item.rig.from_on)}</span>{/if}
-				{#if item.next_due}<span class="meta">Next due: {formatDay(item.next_due)}</span>{/if}
-				{#if unknown.has(item.component.id)}<span class="meta"
-						><strong>Repack date unknown:</strong> no repack recorded.</span
-					>{/if}
+				</Meta>
+				{#if item.rig}<Meta>In {item.rig.rig_label} since {formatDay(item.rig.from_on)}</Meta>{/if}
+				{#if item.next_due}<Meta>Next due: {formatDay(item.next_due)}</Meta>{/if}
+				{#if unknown.has(item.component.id)}<Meta><strong>Repack date unknown:</strong> no repack recorded.</Meta>{/if}
 			</li>
 		{/each}
 	</ul>
@@ -113,15 +114,15 @@
 		<ul class="results rows" aria-label="Rigs">
 			{#each data.rigs.items as rig (rig.id)}
 				<li>
-					<span class="title"
-						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="usual">{' · Usual rig'}</span>{/if}</span
+					<PageTitle
+						>{rig.label}{rig.archived ? ' (archived)' : ''}{#if rig.usual}<span class="font-normal text-muted">{' · Usual rig'}</span>{/if}</PageTitle
 					>
-					<span class="meta">
+					<Meta>
 						{rig.components.length
 							? rig.components.map((c) => c.label).join(', ')
 							: 'No components'}
-					</span>
-					<div class="rig-actions">
+					</Meta>
+					<div class="flex flex-wrap gap-2">
 					{#if !rig.archived}
 						<form method="POST" action="?/usualRig">
 							<input type="hidden" name="id" value={rig.id} />
@@ -146,7 +147,7 @@
 					</div>
 				</li>
 			{:else}
-				<li><span class="meta">No rigs yet.</span></li>
+				<li><Meta>No rigs yet.</Meta></li>
 			{/each}
 		</ul>
 	{/if}
@@ -162,34 +163,3 @@
 	</form>
 	</section>
 {/if}
-
-<style>
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 1rem;
-		align-items: center;
-	}
-
-	.title {
-		font-weight: 600;
-		flex-basis: 100%;
-	}
-
-	.meta {
-		color: var(--muted);
-		flex-basis: 100%;
-	}
-
-	.usual {
-		font-weight: 400;
-		color: var(--muted);
-	}
-
-	.rig-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
-</style>
