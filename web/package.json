@@ -18,6 +18,7 @@
 		"storybook:build": "storybook build -o storybook-static --quiet",
 		"tokens:build": "style-dictionary build --config sd.light.json && style-dictionary build --config sd.dark.json",
 		"test:unit": "vitest --run",
+		"budget": "node scripts/budget.ts",
 		"test:e2e": "npm run build && playwright test",
 		"types:check": "node -e \"require('node:fs').rmSync('.svelte-kit/cloudflare',{recursive:true,force:true})\" && wrangler types --strict-vars=false --check"
 	},

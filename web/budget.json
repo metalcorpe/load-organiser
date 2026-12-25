@@ -1,0 +1,11 @@
+{
+	"css": 20480,
+	"cssMigration": 35840,
+	"routes": {
+		"/": 63689,
+		"/jumps": 74108,
+		"/activity": 64447,
+		"/profile": 62543,
+		"/jumps/new": 93669
+	}
+}
