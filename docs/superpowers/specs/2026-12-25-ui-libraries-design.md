@@ -47,6 +47,9 @@ this is a hard limit on every choice below, not a nice-to-have.
   dropped. Two things are kept because SvelteKit gives them for free and they protect the
   poor-signal case: pages are server-rendered, and saves go through SvelteKit form actions (so a
   form submitted before the JavaScript arrives still saves).
+- **No no-JavaScript fallbacks (owner, 2026-12-25).** The app does not support, test or design
+  for browsers with JavaScript off, Add jump included. Skeleton widgets load eagerly with the page
+  that uses them (no lazy loading behind a click or a visibility check).
 - **Visual change is acceptable**; the graphite look (design H) is the starting point, expressed as a
   Skeleton theme, not a pixel-exact copy.
 
@@ -75,8 +78,10 @@ about 19 KB, the app entry under 4 KB, and no page chunk over 10 KB.
    combobox) for at most **+25 KB** gzipped, loaded only on that page.
 4. **Interactive components load with the page that uses them** (route-level code splitting, the
    default), never from the root layout.
-5. **Usable before JavaScript:** every page's content is readable on the server render, and Add jump
-   saves with JavaScript off.
+5. **Server-rendered first paint:** every page's content is readable on the server render, so a slow
+   connection shows content before the JavaScript arrives. There is no no-JavaScript fallback
+   (owner decision 2026-12-25): Add jump does not save with JavaScript off, and nothing is tested
+   that way.
 6. **Icons:** imported one by one (`@lucide/svelte/icons/<name>`), never the barrel.
 7. **Fonts:** unchanged (self-hosted Outfit and Figtree subsets); no icon font.
 
@@ -108,7 +113,7 @@ Use where a widget is needed; each loads only on its page.
 
 | Today (hand-built) | Replacement | Page |
 |---|---|---|
-| Place search in `LocationPicker` (a GET search form with result links) | Skeleton Combobox layered on the same search form: without JavaScript the form still submits and the server lists results as links, as today | Add jump |
+| Place search in `LocationPicker` (a GET search form with result links) | Skeleton Combobox on the search form (JavaScript required); the server still finds the matches, and Search / Enter submit the same GET form | Add jump |
 | `Disclosure` (`<details>`) | stays native `<details>` styled with Skeleton classes | — (no JS needed, zero cost) |
 | `ExploreSwitch` (links as segments) | stays links (each view has its own URL) | — |
 | Logbook pager | Skeleton Pagination with `type="link"` | Logbook — only if it adds no first-load JS; otherwise links |
@@ -130,8 +135,8 @@ with #328 (sign-in is a link to `/sign-in`, then the provider), so no sign-in di
   where it duplicates validation, the 105 hand-written `form-error` alerts (one `FormError` /
   Superforms message slot), and `FormGuard` (client checks and unsaved-change warnings come from
   Superforms' client validation and tainted-form warning).
-- Saves stay form actions with `use:enhance`; without JavaScript they still post and the server
-  returns the same errors.
+- Saves stay form actions with `use:enhance`; the server returns the same errors, and a form
+  submitted before the JavaScript arrives still posts. Saving with JavaScript off is not supported.
 - The kept jump draft (`jump-draft.ts`) and the retry keys stay; they integrate with the Superforms
   form state rather than reading the DOM.
 
@@ -164,7 +169,16 @@ src/lib/server/            unchanged (API client, auth)
 
 `PasswordInput` (dead after #328), `FormGuard` (if the Superforms spike passes), `account-form.ts`, `field-errors.ts`, hand-drawn icon
 paths, most of `app.css` and the page `<style>` blocks, and the browser tests that assert behaviour
-without JavaScript — except Add jump saving with JavaScript off.
+without JavaScript, Add jump saving included (no-JavaScript fallbacks dropped, owner decision
+2026-12-25).
+
+### Measured limit change (2026-12-25)
+
+With the place Combobox loaded eagerly on Add jump, `/jumps/new` measures 123,133 bytes of
+first-load JavaScript (gzip). Its limit in `web/budget.json` moved from 93,669 to **126,976**
+(measured, rounded up to the next 1 KB = 121 KB, plus 3 KB headroom). This is larger than the
++25 KB allowed in item 3 above and is the owner-accepted cost of eager loading. The other limits
+are unchanged.
 
 ## Migration order
 
@@ -194,7 +208,7 @@ the new budget test and throttled Add jump check.
   `FormGuard` and the client helpers as they are, and only the error-markup consolidation
   (`FormError`) goes ahead; the rest of the plan does not depend on Superforms.
 - **e2e churn**: selectors are role- and label-based, so most tests survive; tests about no-JS
-  behaviour are removed deliberately, not left failing.
+  behaviour (including Add jump saving with JavaScript off) are removed deliberately, not left failing.
 
 ## Left to the builder
 
