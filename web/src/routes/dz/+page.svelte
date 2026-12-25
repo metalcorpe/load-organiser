@@ -1,9 +1,9 @@
 <script lang="ts">
-	import DropzoneMap from '#lib/components/DropzoneMap.svelte';
-	import ExploreSwitch from '#lib/components/ExploreSwitch.svelte';
+	import DropzoneMap from '#lib/features/explore/DropzoneMap.svelte';
+	import ExploreSwitch from '#lib/features/explore/ExploreSwitch.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
-	import { directoryMessage } from '#lib/directory-messages.ts';
-	import { dzHref } from '#lib/dz-map.ts';
+	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
+	import { dzHref } from '#lib/features/explore/dz-map.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

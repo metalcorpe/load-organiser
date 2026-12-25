@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { coordinatesText, formatCoordinates, osmLink } from '#lib/dz-map.ts';
+	import { coordinatesText, formatCoordinates, osmLink } from '#lib/features/explore/dz-map.ts';
 
 	/**
 	 * Where a dropzone is, in the order a visitor uses it: the place name, a map link, and the

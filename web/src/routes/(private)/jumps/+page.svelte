@@ -1,20 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import CurrencyStatus from '#lib/components/CurrencyStatus.svelte';
-	import Disclosure from '#lib/components/Disclosure.svelte';
-	import DueList from '#lib/components/DueList.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import CurrencyStatus from '#lib/features/logbook/CurrencyStatus.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import DueList from '#lib/features/gear/DueList.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { localToday } from '#lib/currency.ts';
 	import { fieldsFor } from '#lib/field-errors.ts';
-	import { dueSoon } from '#lib/gear.ts';
-	import { KIND_LABEL } from '#lib/gear.ts';
-	import { appliedText, batchHeading, batchMessage, undoneText } from '#lib/jump-batch.ts';
-	import { freefallText, jumpsHref } from '#lib/jump-filters.ts';
-	import { JUMP_TYPE_LABEL, jumpMessage, jumpTypeText, loadFailure } from '#lib/jumps.ts';
-	import { formatDay, formatRange, statusLabel } from '#lib/listings.ts';
-	import { formatLoading, listNote, missingHelp } from '#lib/wing-loading.ts';
+	import { dueSoon } from '#lib/features/gear/gear.ts';
+	import { KIND_LABEL } from '#lib/features/gear/gear.ts';
+	import { appliedText, batchHeading, batchMessage, undoneText } from '#lib/features/logbook/jump-batch.ts';
+	import { freefallText, jumpsHref } from '#lib/features/logbook/jump-filters.ts';
+	import { JUMP_TYPE_LABEL, jumpMessage, jumpTypeText, loadFailure } from '#lib/features/logbook/jumps.ts';
+	import { formatDay, formatRange, statusLabel } from '#lib/features/explore/listings.ts';
+	import { formatLoading, listNote, missingHelp } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

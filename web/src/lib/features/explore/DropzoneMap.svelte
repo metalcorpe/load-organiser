@@ -3,7 +3,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { VenuePointOut } from '#lib/contracts/index.ts';
 	import { countryName } from '#lib/countries.ts';
-	import { dzHref, mapChosen, rememberMapChoice, type MapPoint } from '#lib/dz-map.ts';
+	import { dzHref, mapChosen, rememberMapChoice, type MapPoint } from '#lib/features/explore/dz-map.ts';
 
 	/**
 	 * The Map view of the directory. Nothing loads until the visitor presses "Show map": then
@@ -16,7 +16,7 @@
 	type Phase = 'server' | 'ask' | 'loading' | 'shown' | 'empty' | 'failed';
 	let phase: Phase = $state('server');
 	let container: HTMLDivElement | undefined = $state();
-	let leaflet: typeof import('#lib/leaflet-map.ts') | undefined = $state.raw();
+	let leaflet: typeof import('#lib/features/explore/leaflet-map.ts') | undefined = $state.raw();
 	let points: MapPoint[] = $state.raw([]);
 	let truncated = $state(false);
 
@@ -61,7 +61,7 @@
 				// build has no import of the Leaflet chunk. With one, SvelteKit counts the chunk's
 				// CSS as used during SSR and links it in the head of every /dz page; without, the
 				// CSS loads only here, with the chunk, when the map is shown.
-				import.meta.env.SSR ? undefined : import('#lib/leaflet-map.ts'),
+				import.meta.env.SSR ? undefined : import('#lib/features/explore/leaflet-map.ts'),
 				fetchPoints(query)
 			]);
 			leaflet = library;

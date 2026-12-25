@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { ComponentDetailOut, GearDueOut, RigOut, ServiceOut } from '#lib/contracts/index.ts';
-import { CANOPY_KINDS, parseCanopySize, parseJumpLimit, readInterval } from '#lib/gear.ts';
+import { CANOPY_KINDS, parseCanopySize, parseJumpLimit, readInterval } from '#lib/features/gear/gear.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import JumpCard from '#lib/components/JumpCard.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 

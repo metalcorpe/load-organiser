@@ -1,8 +1,8 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
-	import { directoryMessage } from '#lib/directory-messages.ts';
+	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

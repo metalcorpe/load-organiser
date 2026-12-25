@@ -1,5 +1,5 @@
 <script lang="ts">
-	import TextArea from '#lib/components/TextArea.svelte';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
 	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
 	import { COUNTRY_OPTIONS } from '#lib/countries.ts';
@@ -7,14 +7,14 @@
 		AUDIENCE_VALUES,
 		CATEGORY_VALUES,
 		DISCIPLINE_VALUES
-	} from '#lib/listing-filters.ts';
+	} from '#lib/features/explore/listing-filters.ts';
 	import {
 		AUDIENCE_LABEL,
 		CATEGORY_LABEL,
 		DISCIPLINE_LABEL,
 		PRICE_BASIS_LABEL,
 		PRICE_TIER_ROWS
-	} from '#lib/listings.ts';
+	} from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
 

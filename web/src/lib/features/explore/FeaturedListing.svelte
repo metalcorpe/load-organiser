@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { OpportunityOut } from '#lib/contracts/index.ts';
-	import TypeIcon from '#lib/components/TypeIcon.svelte';
+	import TypeIcon from '#lib/ui/TypeIcon.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { eventHref } from '#lib/listing-filters.ts';
-	import { cardPrice, featuredLabel, formatRange } from '#lib/listings.ts';
+	import { eventHref } from '#lib/features/explore/listing-filters.ts';
+	import { cardPrice, featuredLabel, formatRange } from '#lib/features/explore/listings.ts';
 
 	/**
 	 * The board's brand card: the next multi-day boogie or camp (pickFeatured), shown once above

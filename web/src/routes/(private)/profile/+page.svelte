@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import DestinationList, { type DestinationGroup } from '#lib/components/DestinationList.svelte';
+	import DestinationList, { type DestinationGroup } from '#lib/features/explore/DestinationList.svelte';
 	import { LICENCE_LABEL, isLicence } from '#lib/currency.ts';
-	import { visibilitySummary } from '#lib/social.ts';
-	import { formatWeight } from '#lib/wing-loading.ts';
+	import { visibilitySummary } from '#lib/features/social/social.ts';
+	import { formatWeight } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

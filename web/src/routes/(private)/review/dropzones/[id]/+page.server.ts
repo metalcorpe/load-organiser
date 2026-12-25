@@ -6,7 +6,7 @@ import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isPage } from '#lib/server/maintenance.ts';
 import { requireReviewer } from '#lib/server/reviewer.ts';
 import { echo, text, version } from '#lib/server/review-forms.ts';
-import { OPERATOR_ROWS, type VenueOperator } from '#lib/venue-details.ts';
+import { OPERATOR_ROWS, type VenueOperator } from '#lib/features/explore/venue-details.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

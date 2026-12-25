@@ -1,11 +1,11 @@
 <script lang="ts">
-	import Disclosure from '#lib/components/Disclosure.svelte';
-	import ExploreSwitch from '#lib/components/ExploreSwitch.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import ExploreSwitch from '#lib/features/explore/ExploreSwitch.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import FeaturedListing from '#lib/components/FeaturedListing.svelte';
-	import ListingItem from '#lib/components/ListingItem.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import FeaturedListing from '#lib/features/explore/FeaturedListing.svelte';
+	import ListingItem from '#lib/features/explore/ListingItem.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { countryName, coverageOptions, coverageText } from '#lib/countries.ts';
 	import {
 		AUDIENCE_VALUES,
@@ -13,7 +13,7 @@
 		DISCIPLINE_VALUES,
 		boardHref,
 		hasFilters
-	} from '#lib/listing-filters.ts';
+	} from '#lib/features/explore/listing-filters.ts';
 	import {
 		AUDIENCE_LABEL,
 		CATEGORY_LABEL,
@@ -22,7 +22,7 @@
 		listingMessage,
 		groupByMonth,
 		pickFeatured
-	} from '#lib/listings.ts';
+	} from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

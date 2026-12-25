@@ -1,11 +1,11 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
-	import JumpForm from '#lib/components/JumpForm.svelte';
-	import LocationPicker from '#lib/components/LocationPicker.svelte';
+	import JumpForm from '#lib/features/logbook/JumpForm.svelte';
+	import LocationPicker from '#lib/features/logbook/LocationPicker.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { directoryMessage } from '#lib/directory-messages.ts';
-	import { altitudeText, jumpMessage, jumpTypeText } from '#lib/jumps.ts';
+	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
+	import { altitudeText, jumpMessage, jumpTypeText } from '#lib/features/logbook/jumps.ts';
 	import {
 		formLoading,
 		formatLoading,
@@ -13,9 +13,9 @@
 		inUnit,
 		missingHelp,
 		missingText
-	} from '#lib/wing-loading.ts';
-	import { formatDay } from '#lib/listings.ts';
-	import { AUDIENCE_LABEL, postEventText } from '#lib/posts.ts';
+	} from '#lib/features/gear/wing-loading.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { AUDIENCE_LABEL, postEventText } from '#lib/features/social/posts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

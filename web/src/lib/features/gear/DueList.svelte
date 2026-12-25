@@ -3,7 +3,7 @@
 	 * Dates and jump-count limits coming due on the owner's own gear, each linked to its
 	 * component. Shown compactly on the Logbook (due soon or overdue) and in full on Gear.
 	 */
-	import { dueAssumption, dueBasis, dueText, itemState, type DueIn } from '#lib/gear.ts';
+	import { dueAssumption, dueBasis, dueText, itemState, type DueIn } from '#lib/features/gear/gear.ts';
 
 	let {
 		items,

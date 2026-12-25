@@ -5,7 +5,7 @@ import { isHistory } from '#lib/server/history.ts';
 import { call, isRecord } from '#lib/server/maintenance.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
-import { yearParam } from '#lib/stats.ts';
+import { yearParam } from '#lib/features/records/stats.ts';
 import type { PageServerLoad } from './$types';
 
 const isStats = (body: unknown) =>

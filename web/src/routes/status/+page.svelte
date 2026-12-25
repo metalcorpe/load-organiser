@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { API_TIMEOUT_MS } from '#lib/api-timeouts.ts';
 	import type { PageProps } from './$types';
 

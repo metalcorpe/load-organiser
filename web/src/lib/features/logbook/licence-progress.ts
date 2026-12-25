@@ -1,5 +1,5 @@
 /** Progress toward the next USPA licence (USPA SIM 3-1), as shown to the jumper. Client-safe. */
-import { LICENCE_LABEL, isLicence } from './currency.ts';
+import { LICENCE_LABEL, isLicence } from '../../currency.ts';
 
 /** The fields of LicenceProgressOut the wording needs. */
 export interface ProgressIn {

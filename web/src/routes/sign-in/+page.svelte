@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
-	import { clearAllDrafts, deviceStorage } from '#lib/jump-draft.ts';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { clearAllDrafts, deviceStorage } from '#lib/features/logbook/jump-draft.ts';
 	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 

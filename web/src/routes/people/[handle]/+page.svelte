@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import JumpCard from '#lib/components/JumpCard.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/social.ts';
+	import { REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

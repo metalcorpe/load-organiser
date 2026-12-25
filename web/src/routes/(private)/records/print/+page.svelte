@@ -1,7 +1,7 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import { count } from '#lib/history.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import { count } from '#lib/features/records/history.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import {
 		MAX_PRINT_JUMPS,
 		formatFreefall,

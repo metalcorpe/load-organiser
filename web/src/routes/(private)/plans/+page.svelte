@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Disclosure from '#lib/components/Disclosure.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
-	import { CATEGORY_LABEL, formatRange, listingMessage, statusLabel } from '#lib/listings.ts';
+	import { CATEGORY_LABEL, formatRange, listingMessage, statusLabel } from '#lib/features/explore/listings.ts';
 	import { safeReturnPath } from '#lib/safe-return.ts';
 	import type { PageProps } from './$types';
 

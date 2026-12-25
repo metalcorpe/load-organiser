@@ -7,7 +7,7 @@ import {
 	parseFilters,
 	resultsPath
 } from './listing-filters.ts';
-import { safeReturnPath } from './safe-return.ts';
+import { safeReturnPath } from '../../safe-return.ts';
 
 describe('parseFilters', () => {
 	it('keeps known values and drops everything else', () => {

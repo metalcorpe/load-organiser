@@ -1,13 +1,13 @@
 <script lang="ts">
-	import BarTable from '#lib/components/BarTable.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import BarTable from '#lib/ui/BarTable.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
-	import CurrencyStatus from '#lib/components/CurrencyStatus.svelte';
-	import LicenceProgress from '#lib/components/LicenceProgress.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import { KIND_LABEL } from '#lib/gear.ts';
-	import { count, formatMonth, historyMessage, milestoneText } from '#lib/history.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import CurrencyStatus from '#lib/features/logbook/CurrencyStatus.svelte';
+	import LicenceProgress from '#lib/features/logbook/LicenceProgress.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { KIND_LABEL } from '#lib/features/gear/gear.ts';
+	import { count, formatMonth, historyMessage, milestoneText } from '#lib/features/records/history.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { scrollRegion } from '#lib/scroll-region.ts';
 	import {
 		aircraftRows,
@@ -17,8 +17,8 @@
 		totalText,
 		typeRows,
 		yearRows
-	} from '#lib/stats.ts';
-	import { formatLoading, formatWeight, missingHelp, missingText } from '#lib/wing-loading.ts';
+	} from '#lib/features/records/stats.ts';
+	import { formatLoading, formatWeight, missingHelp, missingText } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

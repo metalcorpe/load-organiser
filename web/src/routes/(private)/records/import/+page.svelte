@@ -1,6 +1,6 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import {
 		DATE_ORDER_LABEL,
@@ -16,9 +16,9 @@
 		importMessage,
 		importWhen,
 		rowProblem
-	} from '#lib/imports.ts';
-	import { JUMP_TYPE_LABEL } from '#lib/jumps.ts';
-	import { formatDay } from '#lib/listings.ts';
+	} from '#lib/features/records/imports.ts';
+	import { JUMP_TYPE_LABEL } from '#lib/features/logbook/jumps.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

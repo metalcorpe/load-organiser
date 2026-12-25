@@ -1,7 +1,7 @@
 /** The printable logbook (/records/print): rows, pages and totals. Client-safe, no I/O. */
 import type { JumpOut } from './contracts/index.ts';
-import { JUMP_TYPE_LABEL } from './jumps.ts';
-import { formatLoading } from './wing-loading.ts';
+import { JUMP_TYPE_LABEL } from './features/logbook/jumps.ts';
+import { formatLoading } from './features/gear/wing-loading.ts';
 
 /** Rows on one printed sheet: fits A4 or Letter in landscape with room for signatures. */
 export const ROWS_PER_PAGE = 12;

@@ -11,7 +11,7 @@
  * Server-only, so it works without JavaScript.
  */
 import type { Cookies } from '@sveltejs/kit';
-import { eventHref, resultsPath } from '#lib/listing-filters.ts';
+import { eventHref, resultsPath } from '#lib/features/explore/listing-filters.ts';
 
 const COOKIE = 'board_context';
 const MAX_AGE_SECONDS = 30 * 60;

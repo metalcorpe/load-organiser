@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDay, formatRange } from '#lib/listings.ts';
+	import { formatDay, formatRange } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
 

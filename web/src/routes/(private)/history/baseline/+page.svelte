@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { TotalsOut } from '#lib/contracts/index.ts';
-	import { count, historyMessage } from '#lib/history.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import { count, historyMessage } from '#lib/features/records/history.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

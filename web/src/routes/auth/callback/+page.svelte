@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

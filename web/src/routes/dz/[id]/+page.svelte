@@ -1,11 +1,11 @@
 <script lang="ts">
-	import DropzoneLocation from '#lib/components/DropzoneLocation.svelte';
-	import JumpCard from '#lib/components/JumpCard.svelte';
-	import ListingDetails from '#lib/components/ListingDetails.svelte';
-	import ListingItem from '#lib/components/ListingItem.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import { formatDay, listingMessage } from '#lib/listings.ts';
+	import DropzoneLocation from '#lib/features/explore/DropzoneLocation.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
+	import ListingDetails from '#lib/features/explore/ListingDetails.svelte';
+	import ListingItem from '#lib/features/explore/ListingItem.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import { formatDay, listingMessage } from '#lib/features/explore/listings.ts';
 	import { countryName } from '#lib/countries.ts';
 	import type { PageProps } from './$types';
 

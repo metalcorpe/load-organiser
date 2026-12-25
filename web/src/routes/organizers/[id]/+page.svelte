@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ListingDetails from '#lib/components/ListingDetails.svelte';
-	import ListingItem from '#lib/components/ListingItem.svelte';
+	import ListingDetails from '#lib/features/explore/ListingDetails.svelte';
+	import ListingItem from '#lib/features/explore/ListingItem.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { hostOf, listingMessage } from '#lib/listings.ts';
+	import { hostOf, listingMessage } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

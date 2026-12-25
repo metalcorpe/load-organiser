@@ -3,7 +3,7 @@
 	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
 	import { COUNTRY_OPTIONS } from '#lib/countries.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
-	import { OPERATOR_ROWS } from '#lib/venue-details.ts';
+	import { OPERATOR_ROWS } from '#lib/features/explore/venue-details.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

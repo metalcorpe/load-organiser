@@ -5,7 +5,7 @@
  * column choices become allowlisted query values, and are echoed back to re-render the
  * form.
  */
-import { IMPORT_FIELDS } from '#lib/imports.ts';
+import { IMPORT_FIELDS } from '#lib/features/records/imports.ts';
 
 export const IMPORT_MAX_BYTES = 1024 * 1024;
 // Multipart framing and the option fields on top of the file itself.

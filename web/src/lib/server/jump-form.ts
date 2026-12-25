@@ -3,7 +3,7 @@
  * every rule; this only turns form fields into the request body and refuses
  * malformed input before sending. Empty optional fields become null, never zero.
  */
-import { parseWeight } from '../wing-loading.ts';
+import { parseWeight } from '../features/gear/wing-loading.ts';
 import { isUuid } from './api/transport.ts';
 import { field } from './forms.ts';
 import { text } from './review-forms.ts';

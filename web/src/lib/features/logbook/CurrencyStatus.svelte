@@ -6,7 +6,7 @@
 	import { onMount } from 'svelte';
 	import type { CurrencyOut } from '#lib/contracts/index.ts';
 	import { currencyAssumptions, currencyState, localToday } from '#lib/currency.ts';
-	import { progressSummary, type ProgressIn } from '#lib/licence-progress.ts';
+	import { progressSummary, type ProgressIn } from '#lib/features/logbook/licence-progress.ts';
 
 	let {
 		currency,

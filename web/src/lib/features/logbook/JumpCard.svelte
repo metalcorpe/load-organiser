@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { PostOut } from '#lib/contracts/index.ts';
 	import { countryName } from '#lib/countries.ts';
-	import { JUMP_TYPE_LABEL, altitudeText } from '#lib/jumps.ts';
-	import { formatDay } from '#lib/listings.ts';
-	import { AUDIENCE_LABEL } from '#lib/posts.ts';
+	import { JUMP_TYPE_LABEL, altitudeText } from '#lib/features/logbook/jumps.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { AUDIENCE_LABEL } from '#lib/features/social/posts.ts';
 
 	let {
 		post,

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import JumpCard from '#lib/components/JumpCard.svelte';
-	import { formatDay } from '#lib/listings.ts';
-	import { postMessage } from '#lib/posts.ts';
-	import { REPORT_REASONS } from '#lib/social.ts';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { postMessage } from '#lib/features/social/posts.ts';
+	import { REPORT_REASONS } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

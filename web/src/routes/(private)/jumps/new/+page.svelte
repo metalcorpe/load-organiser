@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import JumpForm from '#lib/components/JumpForm.svelte';
-	import LocationPicker from '#lib/components/LocationPicker.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import { directoryMessage } from '#lib/directory-messages.ts';
+	import JumpForm from '#lib/features/logbook/JumpForm.svelte';
+	import LocationPicker from '#lib/features/logbook/LocationPicker.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
 	import {
 		clearDraft,
 		continueHref,
@@ -11,8 +11,8 @@
 		savedKey,
 		unsavedDraft,
 		type JumpDraft
-	} from '#lib/jump-draft.ts';
-	import { jumpMessage } from '#lib/jumps.ts';
+	} from '#lib/features/logbook/jump-draft.ts';
+	import { jumpMessage } from '#lib/features/logbook/jumps.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

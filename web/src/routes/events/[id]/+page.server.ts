@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { APP_ORIGIN } from '$app/env/private';
 import { parseAppOrigin } from '#lib/server/api/origin.ts';
-import { listingStatus } from '#lib/listings.ts';
+import { listingStatus } from '#lib/features/explore/listings.ts';
 import { signInPath } from '#lib/safe-return.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';

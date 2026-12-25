@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { ComponentDetailOut, JumpDetailOut } from '#lib/contracts/index.ts';
 import { isCountryCode } from '#lib/countries.ts';
-import { DRAFT_DAYS, SAVED_COOKIE } from '#lib/jump-draft.ts';
+import { DRAFT_DAYS, SAVED_COOKIE } from '#lib/features/logbook/jump-draft.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { createPlace } from '#lib/server/directory.ts';
 import { field } from '#lib/server/forms.ts';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import '@fontsource/figtree/latin-400.css';
 	import '@fontsource/figtree/latin-ext-400.css';
 	import '@fontsource/figtree/latin-600.css';
@@ -15,12 +15,12 @@
 	import '#lib/design/tokens-dark-forced.css';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import AppNav from '#lib/components/AppNav.svelte';
-	import NavigationStatus from '#lib/components/NavigationStatus.svelte';
-	import FormGuard from '#lib/components/FormGuard.svelte';
+	import AppNav from '#lib/ui/AppNav.svelte';
+	import NavigationStatus from '#lib/ui/NavigationStatus.svelte';
+	import FormGuard from '#lib/ui/FormGuard.svelte';
 	import { navigating, page } from '$app/state';
 	import { pageLayout, tabSwitch } from '#lib/navigation.ts';
-	import TabSkeleton from '#lib/components/TabSkeleton.svelte';
+	import TabSkeleton from '#lib/ui/TabSkeleton.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();

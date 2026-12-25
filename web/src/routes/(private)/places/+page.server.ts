@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { isCountryCode } from '#lib/countries.ts';
-import { directoryStatus } from '#lib/directory-messages.ts';
+import { directoryStatus } from '#lib/features/explore/directory-messages.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import {

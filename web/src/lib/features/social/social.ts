@@ -1,5 +1,5 @@
 /** Labels and messages for profiles, follows, blocks and reports (#156). Client-safe. */
-import { JUMP_TYPE_LABEL } from './jumps.ts';
+import { JUMP_TYPE_LABEL } from '../logbook/jumps.ts';
 
 export const DISCIPLINES = [
 	'belly',

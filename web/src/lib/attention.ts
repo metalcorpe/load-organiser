@@ -3,7 +3,7 @@
  * requests" section on Friends. Client-safe, no I/O. Nothing here is a notification system:
  * every count is read from the member's own records when a page loads.
  */
-import { formatRange } from './listings.ts';
+import { formatRange } from './features/explore/listings.ts';
 
 export interface Attention {
 	/** Gear dates and jump limits due soon or overdue (Logbook tab, where "Due soon" lists them). */

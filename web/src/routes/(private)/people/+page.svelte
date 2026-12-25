@@ -1,8 +1,8 @@
 <script lang="ts">
-	import InviteLink from '#lib/components/InviteLink.svelte';
+	import InviteLink from '#lib/features/social/InviteLink.svelte';
 	import { page } from '$app/state';
 	import type { PersonOut } from '#lib/contracts/index.ts';
-	import { inviteUrl, socialMessage, visibilityOf, visibilitySummary } from '#lib/social.ts';
+	import { inviteUrl, socialMessage, visibilityOf, visibilitySummary } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

@@ -1,5 +1,5 @@
 import { isCountryCode } from '#lib/countries.ts';
-import { dzView } from '#lib/dz-map.ts';
+import { dzView } from '#lib/features/explore/dz-map.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { searchVenues } from '#lib/server/directory.ts';
 import type { PageServerLoad } from './$types';

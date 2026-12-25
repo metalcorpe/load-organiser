@@ -1,6 +1,6 @@
 import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it } from 'vitest';
-import { RESULTS_LIMIT, resultsPath } from '#lib/listing-filters.ts';
+import { RESULTS_LIMIT, resultsPath } from '#lib/features/explore/listing-filters.ts';
 import { safeReturnPath } from '#lib/safe-return.ts';
 import { recallResults, signInReturns } from './results-context.ts';
 

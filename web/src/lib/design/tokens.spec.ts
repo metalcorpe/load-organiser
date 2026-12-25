@@ -98,7 +98,7 @@ describe('elevation', () => {
 describe('tab bar over content', () => {
 	const share = Number(
 		/color-mix\(in srgb, var\(--nav-bg\) (\d+)%, transparent\)/.exec(
-			readFileSync('src/lib/components/AppNav.svelte', 'utf8')
+			readFileSync('src/lib/ui/AppNav.svelte', 'utf8')
 		)![1]
 	);
 	for (const theme of ['light', 'dark']) {

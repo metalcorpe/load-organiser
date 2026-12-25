@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import DueList from '#lib/components/DueList.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import DueList from '#lib/features/gear/DueList.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
 	import { localToday } from '#lib/currency.ts';
-	import { formatDay } from '#lib/listings.ts';
-	import { KIND_LABEL, RELATION_LABEL, gearMessage, repackUnknown } from '#lib/gear.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { KIND_LABEL, RELATION_LABEL, gearMessage, repackUnknown } from '#lib/features/gear/gear.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

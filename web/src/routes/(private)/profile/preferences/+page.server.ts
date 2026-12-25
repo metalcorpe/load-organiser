@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { ExitWeightSettingOut, LicenceOut } from '#lib/contracts/index.ts';
 import { isLicence } from '#lib/currency.ts';
-import { parseWeight, type WeightUnit } from '#lib/wing-loading.ts';
+import { parseWeight, type WeightUnit } from '#lib/features/gear/wing-loading.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isRecord } from '#lib/server/maintenance.ts';

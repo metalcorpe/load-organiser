@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatDay } from '#lib/listings.ts';
-	import { DECISIONS, REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/social.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { DECISIONS, REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

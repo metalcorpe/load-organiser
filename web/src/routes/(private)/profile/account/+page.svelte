@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
 	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';

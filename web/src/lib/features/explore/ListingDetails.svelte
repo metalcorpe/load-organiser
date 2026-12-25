@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDay, hostOf } from '#lib/listings.ts';
+	import { formatDay, hostOf } from '#lib/features/explore/listings.ts';
 
 	/**
 	 * Where a public listing came from, folded under "Source details": secondary to the facts

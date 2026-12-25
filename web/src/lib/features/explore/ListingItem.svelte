@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { OpportunityOut } from '#lib/contracts/index.ts';
-	import TypeIcon from '#lib/components/TypeIcon.svelte';
+	import TypeIcon from '#lib/ui/TypeIcon.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { eventHref } from '#lib/listing-filters.ts';
+	import { eventHref } from '#lib/features/explore/listing-filters.ts';
 	import {
 		CATEGORY_LABEL,
 		cardPrice,
@@ -10,7 +10,7 @@
 		formatRange,
 		shortRange,
 		statusLabel
-	} from '#lib/listings.ts';
+	} from '#lib/features/explore/listings.ts';
 
 	/** `results`: the board search this card is listed in, carried to the event for "Back to results". */
 	let { item, results = null }: { item: OpportunityOut; results?: string | null } = $props();

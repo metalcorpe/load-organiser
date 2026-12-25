@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
-	import TextArea from '#lib/components/TextArea.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
-	import JumpCard from '#lib/components/JumpCard.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
 	import type { PostOut } from '#lib/contracts/index.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import {
 		AUDIENCE_HINT,
 		AUDIENCE_LABEL,
@@ -13,7 +13,7 @@
 		shareBlock,
 		shareStart,
 		shareable
-	} from '#lib/posts.ts';
+	} from '#lib/features/social/posts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

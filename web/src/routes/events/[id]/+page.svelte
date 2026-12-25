@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ListingDetails from '#lib/components/ListingDetails.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import TypeIcon from '#lib/components/TypeIcon.svelte';
+	import ListingDetails from '#lib/features/explore/ListingDetails.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import TypeIcon from '#lib/ui/TypeIcon.svelte';
 	import { countryName } from '#lib/countries.ts';
 	import {
 		AUDIENCE_LABEL,
@@ -14,7 +14,7 @@
 		listingMessage,
 		priceRows,
 		statusLabel
-	} from '#lib/listings.ts';
+	} from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

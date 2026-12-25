@@ -3,7 +3,7 @@
  * authority on every rule; this only turns form fields into request bodies and
  * refuses malformed input before sending. Nothing here is per-item I/O.
  */
-import { JUMP_TYPE_LABEL } from '#lib/jumps.ts';
+import { JUMP_TYPE_LABEL } from '#lib/features/logbook/jumps.ts';
 import { isUuid } from './api/transport.ts';
 import { field } from './forms.ts';
 import { text } from './review-forms.ts';

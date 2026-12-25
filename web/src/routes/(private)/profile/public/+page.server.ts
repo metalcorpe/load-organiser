@@ -9,7 +9,7 @@ import { call, failStatus } from '#lib/server/maintenance.ts';
 import { echo, version } from '#lib/server/review-forms.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
-import { DISCIPLINES, VISIBILITY } from '#lib/social.ts';
+import { DISCIPLINES, VISIBILITY } from '#lib/features/social/social.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 function secretFor(event: Pick<RequestEvent, 'locals' | 'url' | 'cookies'>): string {

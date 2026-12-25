@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import TextArea from '#lib/components/TextArea.svelte';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
-	import DueList from '#lib/components/DueList.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import DueList from '#lib/features/gear/DueList.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
 	import { localToday } from '#lib/currency.ts';
 	import {
@@ -16,8 +16,8 @@
 		gearMessage,
 		intervalChoice,
 		type IntervalChoice
-	} from '#lib/gear.ts';
-	import { formatDay } from '#lib/listings.ts';
+	} from '#lib/features/gear/gear.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

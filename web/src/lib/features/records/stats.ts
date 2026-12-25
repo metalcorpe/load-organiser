@@ -1,9 +1,9 @@
 /** Statistics (/stats): rows for the bar tables and the year filter. Client-safe, no I/O. */
-import type { StatsOut } from './contracts/index.ts';
+import type { StatsOut } from '../../contracts/index.ts';
 import { count, formatMonth } from './history.ts';
-import { JUMP_TYPE_LABEL } from './jumps.ts';
-import { formatFreefall } from './print.ts';
-import type { BarRow } from './components/BarTable.svelte';
+import { JUMP_TYPE_LABEL } from '../logbook/jumps.ts';
+import { formatFreefall } from '../../print.ts';
+import type { BarRow } from '../../ui/BarTable.svelte';
 
 const YEAR = /^\d{4}$/;
 

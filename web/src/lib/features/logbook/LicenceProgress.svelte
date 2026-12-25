@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Progress toward the next USPA licence (USPA SIM 3-1) from the jumper's own entries. Shown on History. */
-	import { OTHER_REQUIREMENTS, progressLines, type ProgressIn } from '#lib/licence-progress.ts';
+	import { OTHER_REQUIREMENTS, progressLines, type ProgressIn } from '#lib/features/logbook/licence-progress.ts';
 
 	let {
 		progress,

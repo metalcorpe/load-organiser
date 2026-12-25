@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { LICENCES, LICENCE_LABEL, licenceMessage } from '#lib/currency.ts';
-	import { UNIT_NAME, inUnit, weightMessage } from '#lib/wing-loading.ts';
+	import { UNIT_NAME, inUnit, weightMessage } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

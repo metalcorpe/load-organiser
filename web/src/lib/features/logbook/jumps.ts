@@ -1,5 +1,5 @@
 /** Labels and messages for the private jump logbook (#153). Client-safe. */
-import type { JumpNumberingOut, JumpOut } from './contracts/index.ts';
+import type { JumpNumberingOut, JumpOut } from '../../contracts/index.ts';
 
 export const JUMP_TYPE_LABEL: Record<string, string> = {
 	unspecified: 'Not specified',

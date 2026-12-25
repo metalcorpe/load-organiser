@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { JumpNumberingOut, JumpOut } from './contracts/index.ts';
+import type { JumpNumberingOut, JumpOut } from '../../contracts/index.ts';
 import {
 	jumpMessage,
 	jumpTypeText,

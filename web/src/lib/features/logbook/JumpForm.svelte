@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Disclosure from '#lib/components/Disclosure.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import TextArea from '#lib/components/TextArea.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { onMount, tick } from 'svelte';
 	import { fieldsFor } from '#lib/field-errors.ts';
-	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/gear.ts';
+	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/features/gear/gear.ts';
 	import {
 		clearDraft,
 		deviceStorage,
@@ -13,8 +13,8 @@
 		unsavedDraft,
 		writeDraft,
 		type JumpDraft
-	} from '#lib/jump-draft.ts';
-	import { DATUM_LABEL, JUMP_TYPE_LABEL, TANDEM_ROLE_LABEL } from '#lib/jumps.ts';
+	} from '#lib/features/logbook/jump-draft.ts';
+	import { DATUM_LABEL, JUMP_TYPE_LABEL, TANDEM_ROLE_LABEL } from '#lib/features/logbook/jumps.ts';
 	import {
 		UNIT_LABEL,
 		formatWeight,
@@ -24,7 +24,7 @@
 		wingLoading,
 		type LoadingContext,
 		type WeightUnit
-	} from '#lib/wing-loading.ts';
+	} from '#lib/features/gear/wing-loading.ts';
 
 	type Gear = {
 		id: string;

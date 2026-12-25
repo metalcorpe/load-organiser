@@ -1,8 +1,8 @@
 <script lang="ts">
-	import TextArea from '#lib/components/TextArea.svelte';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
 	import { countryName } from '#lib/countries.ts';
-	import { DISCIPLINES, VISIBILITY, disciplineLabel, socialMessage, visibilityOf } from '#lib/social.ts';
+	import { DISCIPLINES, VISIBILITY, disciplineLabel, socialMessage, visibilityOf } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
