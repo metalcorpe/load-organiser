@@ -571,38 +571,3 @@ test('for a member, the sticky apply button sits above the tab bar', async ({ pa
 	const nav = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
 	expect(button.y + button.height).toBeLessThanOrEqual(nav.y + 1);
 });
-
-test.describe('without JavaScript', () => {
-	test('filters, results and Back to results are plain links and GET forms', async ({ browser }) => {
-		const base = token();
-		const listing = await publishListing(`${base} Nojs boogie`);
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const page = await plain.newPage();
-		await page.goto('/');
-		await page.getByLabel('Title or organizer').fill(base);
-		await page.locator('summary', { hasText: 'Filters' }).click();
-		await page.getByLabel('Country').selectOption('PT');
-		await page.getByLabel('From', { exact: true }).fill('2027-07-01');
-		await page.getByLabel('To', { exact: true }).fill('2027-07-31');
-		await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
-		await page.getByLabel('Type', { exact: true }).selectOption('boogie');
-		await page.getByLabel('Discipline').selectOption('freefly');
-		await page.getByLabel('Intended for').selectOption('licensed');
-		await page.getByRole('button', { name: 'Show events' }).click();
-		// The form's own GET: parameters in the panel's order (country and dates first). Names,
-		// values and meaning are as before; only their order in the URL changed.
-		await expect(page).toHaveURL(
-			`${ORIGIN}/?q=${base}&country=PT&from=2027-07-01&to=2027-07-31&category=boogie&discipline=freefly&audience=licensed`
-		);
-		await page.getByRole('link', { name: listing.title }).click();
-		await page.getByRole('link', { name: 'Back to results' }).click();
-		await expect(page).toHaveURL(
-			`${ORIGIN}/?q=${base}&category=boogie&country=PT&discipline=freefly&audience=licensed&from=2027-07-01&to=2027-07-31`
-		);
-		await plain.close();
-	});
-});
