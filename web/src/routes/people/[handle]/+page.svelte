@@ -10,6 +10,7 @@
 	import { countryName } from '#lib/countries.ts';
 	import { REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.person);
@@ -43,15 +44,15 @@
 {#if !p}
 	<!-- An invite link opened signed out. Nothing here says whether the profile exists. -->
 	<h1>Sign in to see this profile</h1>
-	<div class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join">
+	<div class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 		<p>
 			If someone sent you this link, their profile opens for signed-in members, who can ask to
 			follow them. Your logbook stays private unless you share a jump.
 		</p>
-		<p class="actions">
+		<Actions class="mb-0">
 			<a class="btn preset-filled-primary-500" href={signIn} data-sveltekit-reload>Sign in</a>
 			<a class="btn preset-tonal" href={signIn} data-sveltekit-reload>Join</a>
-		</p>
+		</Actions>
 	</div>
 {:else}
 <h1>{p.display_name}</h1>
@@ -61,30 +62,30 @@
 {#if p.is_self}
 	<p role="status">This is your profile as others see it. <a href="/profile/public">Edit</a></p>
 {:else if !data.signedIn}
-	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join" aria-labelledby="join-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="join-heading">
 		<h2 id="join-heading">Follow {p.display_name}</h2>
 		<p>
 			Follow to see the jumps they share with followers. Your logbook stays private unless you
 			share a jump.
 		</p>
-		<p class="actions">
+		<Actions class="mb-0">
 			<a class="btn preset-filled-primary-500" href={signIn} data-sveltekit-reload>Join to follow</a>
 			<a class="btn preset-tonal" href={signIn} data-sveltekit-reload>Sign in</a>
-		</p>
+		</Actions>
 	</section>
 {:else if !data.hasProfile}
-	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join" aria-labelledby="join-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="join-heading">
 		<h2 id="join-heading">Follow {p.display_name}</h2>
 		<p>
 			To follow someone you need a public profile: it is what they see before they approve you.
 			It shows only what you enter.
 		</p>
-		<p class="actions">
+		<Actions class="mb-0">
 			<a class="btn preset-filled-primary-500" href="/profile/public?returnTo={here}">Create your profile</a>
-		</p>
+		</Actions>
 	</section>
 {:else}
-	<section class="follow" aria-label="Follow">
+	<section class="mb-4" aria-label="Follow">
 		{#if p.follows_you === 'following'}<p class="meta">Follows you.</p>{/if}
 		{#if p.follows_you === 'requested'}
 			<p class="meta">Asked to follow you. <a href="/people">Review requests</a></p>
@@ -102,8 +103,8 @@
 				</p>
 			</form>
 		{:else}
-			<form method="POST" action={action('unfollow')} class="form row">
-				<p role="status">{p.follow_state === 'requested' ? 'Requested; waiting for approval.' : 'Following.'}</p>
+			<form method="POST" action={action('unfollow')} class="form row flex flex-wrap items-center gap-x-4 gap-y-2">
+				<p role="status" class="m-0">{p.follow_state === 'requested' ? 'Requested; waiting for approval.' : 'Following.'}</p>
 				<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>
 					{p.follow_state === 'requested' ? 'Cancel request' : 'Unfollow'}
 				</button>
@@ -112,8 +113,8 @@
 	</section>
 {/if}
 
-{#if p.bio}<p class="bio">{p.bio}</p>{/if}
-<dl class="facts">
+{#if p.bio}<p class="whitespace-pre-line">{p.bio}</p>{/if}
+<dl>
 	{#if p.disciplines.length > 0}
 		<dt>Disciplines</dt>
 		<dd>{p.disciplines.map(disciplineLabel).join(', ')}</dd>
@@ -197,31 +198,3 @@
 	</section>
 {/if}
 {/if}
-
-<style>
-	.join .actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		margin-bottom: 0;
-	}
-
-	.bio {
-		white-space: pre-line;
-	}
-
-	.follow {
-		margin-block-end: 1rem;
-	}
-
-	.follow .row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
-		align-items: center;
-	}
-
-	.follow .row p {
-		margin: 0;
-	}
-</style>
