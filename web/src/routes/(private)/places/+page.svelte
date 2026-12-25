@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import PlaceEditor from './PlaceEditor.svelte';
+	import { placeError, placeForm } from '#lib/features/explore/place-form.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
@@ -11,12 +16,13 @@
 		form && form.form === name && 'error' in form && (!id || ('id' in form && form.id === id))
 			? directoryMessage(form.error)
 			: undefined;
-	// What a refused form sent, shown again as typed (for the place `id` it was about).
-	const sent = (name: string, id?: string): { name: string; country: string } | null =>
-		form && form.form === name && 'values' in form && form.values && (!id || ('id' in form && form.id === id))
-			? form.values
-			: null;
-	const typedNew = $derived(sent('create'));
+	// Add a place: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const add = superForm(data.addForm, { validators: valibotClient(placeForm) });
+	const { form: addData, errors: addErrors, message: addMessage, enhance: addEnhance } = add;
+	const addError = $derived(directoryMessage($addMessage && $addMessage !== 'saved' ? $addMessage : placeError($addErrors)));
+	const addDescribedBy = $derived(addError ? 'add-error' : undefined);
 </script>
 
 <svelte:head>
@@ -36,22 +42,19 @@
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save places.</p>
 	{/if}
-	<form method="POST" action="?/create" class="form" novalidate>
-		{#if errorFor('create')}
-			<p class="form-error" role="alert">{errorFor('create')}</p>
-		{:else if form?.form === 'create' && 'done' in form}
-			<p role="status">Place saved.</p>
-		{/if}
+	<form method="POST" action="?/create" class="form" novalidate use:addEnhance>
+		<FormError id="add-error" message={addError} />
+		{#if $addMessage === 'saved'}<p role="status">Place saved.</p>{/if}
 		<div class="field">
 			<label for="new-name">Name</label>
-			<input id="new-name" name="name" required maxlength="120" autocomplete="off" defaultValue={typedNew?.name ?? ''} />
+			<input id="new-name" name="name" required maxlength="120" autocomplete="off" bind:value={$addData.name} aria-describedby={addDescribedBy} />
 		</div>
 		<div class="field">
 			<label for="new-country">Country</label>
-			<select id="new-country" name="country" required>
+			<select id="new-country" name="country" required bind:value={$addData.country} aria-describedby={addDescribedBy}>
 				<option value="">Choose a country</option>
 				{#each COUNTRY_OPTIONS as option (option.code)}
-					<option value={option.code} selected={typedNew?.country === option.code}>{option.name}</option>
+					<option value={option.code}>{option.name}</option>
 				{/each}
 			</select>
 		</div>
@@ -60,13 +63,12 @@
 </section>
 
 {#if !data.places.ok}
-	<p class="form-error" role="alert">{directoryMessage(data.places.reason)}</p>
+	<FormError id="places-error" message={directoryMessage(data.places.reason)} />
 {:else if data.places.items.length === 0}
 	<p>You have no private places yet.</p>
 {:else}
 	<ul class="places" aria-label="Your private places">
 		{#each data.places.items as place (place.id)}
-			{@const typed = sent('rename', place.id)}
 			<li class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" data-testid="place">
 				<h2>{place.name}</h2>
 				<p class="meta">
@@ -79,27 +81,7 @@
 					{/if}
 				</p>
 
-				<!-- Open again after a refused change, with what was typed, so it can be fixed. -->
-				<details open={Boolean(errorFor('rename', place.id))}>
-					<summary>Edit</summary>
-					<form method="POST" action="?/rename" class="form" novalidate>
-						{#if errorFor('rename', place.id)}<p class="form-error" role="alert">{errorFor('rename', place.id)}</p>{/if}
-						<input type="hidden" name="id" value={place.id} />
-						<div class="field">
-							<label for="name-{place.id}">Name</label>
-							<input id="name-{place.id}" name="name" maxlength="120" defaultValue={typed?.name ?? place.name} />
-						</div>
-						<div class="field">
-							<label for="country-{place.id}">Country</label>
-							<select id="country-{place.id}" name="country">
-								{#each COUNTRY_OPTIONS as option (option.code)}
-									<option value={option.code} selected={option.code === (typed ? typed.country : place.country)}>{option.name}</option>
-								{/each}
-							</select>
-						</div>
-						<div class="form-actions"><button class="btn preset-tonal" type="submit">Save changes</button></div>
-					</form>
-				</details>
+				<PlaceEditor placeId={place.id} initial={data.placeForms[place.id]} />
 
 				<div class="actions">
 					{#if place.venue}
@@ -115,11 +97,10 @@
 						<button class="btn preset-filled-error-500" type="submit">Remove</button>
 					</form>
 				</div>
-				{#if errorFor('link', place.id) || errorFor('unlink', place.id) || errorFor('remove', place.id)}
-					<p class="form-error" role="alert">
-						{errorFor('link', place.id) ?? errorFor('unlink', place.id) ?? errorFor('remove', place.id)}
-					</p>
-				{/if}
+				<FormError
+					id="place-error-{place.id}"
+					message={errorFor('link', place.id) ?? errorFor('unlink', place.id) ?? errorFor('remove', place.id)}
+				/>
 
 				{#if data.linking === place.id}
 					<section aria-label="Find a listed dropzone">
@@ -132,7 +113,7 @@
 							<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 						</form>
 						{#if data.matches && !data.matches.ok}
-							<p class="form-error" role="alert">{directoryMessage(data.matches.reason)}</p>
+							<FormError id="matches-error" message={directoryMessage(data.matches.reason)} />
 						{:else if data.matches && data.matches.items.length === 0}
 							<p>No listed dropzone matches. Your place stays private and usable as it is.</p>
 						{:else if data.matches}

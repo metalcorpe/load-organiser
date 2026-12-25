@@ -1,6 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { isCountryCode } from '#lib/countries.ts';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
 import { directoryStatus } from '#lib/features/explore/directory-messages.ts';
+import { placeForm } from '#lib/features/explore/place-form.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import {
@@ -37,7 +39,23 @@ export const load: PageServerLoad = async (event) => {
 		matches = found.ok ? { ok: true as const, items: found.value.items } : { ok: false as const, reason: found.reason };
 	}
 
+	// Each place's edit form starts from the place as saved (known good, so no errors on load).
+	const placeForms = Object.fromEntries(
+		await Promise.all(
+			(places.ok ? places.value : []).map(async (place) => [
+				place.id,
+				await superValidate(
+					{ id: place.id, name: place.name, country: place.country },
+					valibot(placeForm),
+					{ id: `rename-${place.id}`, errors: false }
+				)
+			])
+		)
+	);
+
 	return {
+		addForm: await superValidate(valibot(placeForm), { id: 'create' }),
+		placeForms,
 		emailVerified: viewer.emailVerified,
 		places: places.ok ? { ok: true as const, items: places.value } : { ok: false as const, reason: places.reason },
 		linking: isUuid(linking) ? linking : null,
@@ -54,33 +72,26 @@ function placeId(data: FormData): string | null {
 export const actions: Actions = {
 	create: async (event) => {
 		const secret = secretFor(event);
-		const data = await event.request.formData();
-		const name = field(data, 'name', { max: 200, trim: true });
-		const country = field(data, 'country', { max: 2 });
-		// A refusal re-shows what was typed, so nothing has to be entered again.
-		const values = { name, country };
-		if (!name || !isCountryCode(country)) return fail(400, { form: 'create', error: 'missing', values });
+		const form = await superValidate(event.request, valibot(placeForm), { id: 'create' });
+		if (!form.valid) return fail(400, { addForm: form });
+		const { name, country } = form.data;
 		const outcome = await createPlace(createRequestApi(), secret, { name, country });
-		if (!outcome.ok) {
-			return fail(directoryStatus(outcome.reason), { form: 'create', error: outcome.reason, values });
-		}
-		return { form: 'create', done: true };
+		// A refusal keeps what was typed (the form), so nothing has to be entered again.
+		if (!outcome.ok) return message(form, outcome.reason, { status: directoryStatus(outcome.reason) });
+		return message(form, 'saved');
 	},
 
 	rename: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
 		const id = placeId(data);
-		const name = field(data, 'name', { max: 200, trim: true });
-		const country = field(data, 'country', { max: 2 });
 		if (!id) return fail(404, { form: 'rename', error: 'not_found' });
-		const values = { name, country };
-		if (!name || !isCountryCode(country)) return fail(400, { form: 'rename', id, error: 'missing', values });
+		const form = await superValidate(data, valibot(placeForm), { id: `rename-${id}` });
+		if (!form.valid) return fail(400, { renameForm: form });
+		const { name, country } = form.data;
 		const outcome = await updatePlace(createRequestApi(), secret, id, { name, country });
-		if (!outcome.ok) {
-			return fail(directoryStatus(outcome.reason), { form: 'rename', id, error: outcome.reason, values });
-		}
-		return { form: 'rename', id, done: true };
+		if (!outcome.ok) return message(form, outcome.reason, { status: directoryStatus(outcome.reason) });
+		return message(form, 'saved');
 	},
 
 	link: async (event) => {

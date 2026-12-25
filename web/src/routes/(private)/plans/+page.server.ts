@@ -153,7 +153,7 @@ export const actions: Actions = {
 		const planId = field(data, 'id', { max: 64 });
 		if (!isUuid(planId)) return fail(404, { form: 'update', error: 'not_found' });
 		const form = await superValidate(data, valibot(planForm), { id: `update-${planId}` });
-		if (!form.valid) return fail(400, { form });
+		if (!form.valid) return fail(400, { updateForm: form });
 		const { title, starts_on, ends_on, note } = form.data;
 		const outcome = await updatePlan(createRequestApi(), secret, planId, {
 			title,

@@ -1,4 +1,6 @@
 /** User-facing text for directory outcomes. No upstream detail is ever shown. */
+import type { ErrorStatus } from 'sveltekit-superforms';
+
 export const DIRECTORY_MESSAGES: Record<string, string> = {
 	missing: 'Fill in the name and country.',
 	not_found: 'That item no longer exists.',
@@ -22,7 +24,7 @@ export function directoryMessage(code: string | undefined): string | undefined {
 	return code ? (DIRECTORY_MESSAGES[code] ?? DIRECTORY_MESSAGES.unavailable) : undefined;
 }
 
-export function directoryStatus(reason: string): number {
+export function directoryStatus(reason: string): ErrorStatus {
 	switch (reason) {
 		case 'not_authenticated':
 			return 401;
