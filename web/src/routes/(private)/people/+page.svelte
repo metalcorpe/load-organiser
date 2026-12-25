@@ -29,8 +29,8 @@
 {#if !data.profileOk}
 	<FormError id="form-error-1" message={socialMessage('unavailable')} />
 {:else if !data.profile}
-	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] you">
-		<p>
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
+		<p class="mt-0">
 			Create a public profile so the people you jump with can ask to follow you, and you can ask
 			to follow them. It shows only what you enter.
 		</p>
@@ -38,21 +38,21 @@
 		<a class="btn preset-filled-primary-500" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
 	</section>
 {:else}
-	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] you">
-		<p>
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
+		<p class="mt-0">
 			You are <a class="wrap-anywhere" href="/people/{data.profile.handle}">@{data.profile.handle}</a>
 			({visibilitySummary(level)}).
 		</p>
 		{#if page.url.searchParams.get('renewed')}
-			<p role="status" class="ok">New invite link made. The old link no longer opens your profile.</p>
+			<p role="status" class="ok mt-0">New invite link made. The old link no longer opens your profile.</p>
 		{/if}
 		{#if level === 'private'}
-			<p class="hint">
+			<p class="hint mt-0">
 				Only followers you approved can open your profile, so an invite link would not work. To
 				invite people, choose "People with my link can ask to follow" on your profile.
 			</p>
 		{:else}
-			<p>
+			<p class="mt-0">
 				Send your invite link to the people you jump with, so they can ask to follow you{level === 'link'
 					? '. They need to be signed in; your profile stays out of search'
 					: ''}.
@@ -61,11 +61,11 @@
 				url={inviteUrl(page.url.origin, data.profile.handle, data.profile.invite_code)}
 				name={data.profile.display_name}
 			/>
-			<details class="renew">
+			<details class="mb-3">
 				<summary>Make a new invite link</summary>
 				<form method="POST" action="?/renew" class="form">
 					{#if errorFor('renew')}<FormError id="form-error-2" message={errorFor('renew')} />{/if}
-					<p class="hint">
+					<p class="hint mt-0">
 						The current link stops opening your profile for people who are not your followers yet.
 						Followers you approved keep their access.
 					</p>
@@ -77,7 +77,7 @@
 	</section>
 {/if}
 
-<form method="GET" class="form search card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" role="search">
+<form method="GET" class="form card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" role="search">
 	<div class="field">
 		<label for="q">Find people by handle or name</label>
 		<input id="q" name="q" type="search" maxlength="40" defaultValue={data.q} />
@@ -124,7 +124,7 @@
 		{#each data.requests as person (person.handle)}
 			<li>
 				{@render who(person)}
-				<form method="POST" class="inline">
+				<form method="POST" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
 					<button class="btn preset-filled-primary-500" formaction="?/approve" disabled={!data.emailVerified}>Approve</button>
 					<button class="btn preset-tonal" formaction="?/reject" disabled={!data.emailVerified}>Decline</button>
@@ -148,7 +148,7 @@
 		{#each data.followers as person (person.handle)}
 			<li>
 				{@render who(person)}
-				<form method="POST" action="?/remove" class="inline">
+				<form method="POST" action="?/remove" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
 					<button class="btn preset-tonal" disabled={!data.emailVerified}>Remove follower</button>
 				</form>
@@ -186,7 +186,7 @@
 		{#each data.blocked as person (person.handle)}
 			<li>
 				<span class="title">{person.display_name}</span> <span class="meta wrap-anywhere">@{person.handle}</span>
-				<form method="POST" action="?/unblock" class="inline">
+				<form method="POST" action="?/unblock" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
 					<button class="btn preset-tonal" disabled={!data.emailVerified}>Unblock</button>
 				</form>
@@ -196,23 +196,3 @@
 	<p class="hint">Unblocking does not restore earlier follows.</p>
 {/if}
 </section>
-
-<style>
-	.you p {
-		margin-top: 0;
-	}
-
-	.search {
-		margin: 1rem 0;
-	}
-
-	.renew {
-		margin-block-end: 0.75rem;
-	}
-
-	.inline {
-		display: flex;
-		gap: 0.5rem;
-		margin-block-start: 0.5rem;
-	}
-</style>
