@@ -12,6 +12,7 @@
 	import { planError, planForm } from '#lib/features/explore/plan-form.ts';
 	import { listingMessage } from '#lib/features/explore/listings.ts';
 	import type { PageData } from './$types';
+	import FieldPair from '#lib/ui/FieldPair.svelte';
 
 	let {
 		planId,
@@ -47,7 +48,7 @@
 				aria-describedby={describedby}
 			/>
 		</div>
-		<div class="dates">
+		<FieldPair min="10rem">
 			<div class="field">
 				<label for="start-{planId}">First day</label>
 				<input
@@ -68,7 +69,7 @@
 					aria-describedby={describedby}
 				/>
 			</div>
-		</div>
+		</FieldPair>
 		<div class="field">
 			<label for="note-{planId}">Note</label>
 			<textarea
@@ -86,15 +87,3 @@
 	</form>
 	{@render children?.()}
 </details>
-
-<style>
-	.dates {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-		gap: 1rem;
-	}
-
-	details {
-		flex-basis: 100%;
-	}
-</style>
