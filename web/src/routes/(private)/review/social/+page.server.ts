@@ -58,7 +58,10 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const handle = field(data, 'handle', { max: 40 });
 		if (!isHandle(handle)) return fail(404, { form: 'moderate', handle, error: 'not_found' });
-		const form = await superValidate(data, valibot(moderateForm), { id: `moderate-${data.get('report') ?? handle}` });
+		// The report this action came from names the form on the page; it is an id, like `decide`'s.
+		const report = field(data, 'report', { max: 64 });
+		if (report && !isUuid(report)) return fail(404, { form: 'moderate', handle, error: 'not_found' });
+		const form = await superValidate(data, valibot(moderateForm), { id: `moderate-${report || handle}` });
 		if (!form.valid) return fail(400, { moderateForm: form });
 		const result = await call(createRequestApi(), 'moderateProfile', {
 			bearer: secret,

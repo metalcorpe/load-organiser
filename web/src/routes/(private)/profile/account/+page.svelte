@@ -22,6 +22,8 @@
 	// svelte-ignore state_referenced_locally
 	const del = superForm(data.deleteForm, { validators: valibotClient(deleteAccountForm) });
 	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
+	// A code typed while the form is refused for another reason (the box) was sent: say so.
+	const typedCodeRefused = $derived(Boolean($deleteErrors.confirm?.length && $deleteData.code?.trim()));
 	const deleteError = $derived.by(() => {
 		const key = $deleteMessage ?? deleteAccountError($deleteErrors);
 		return key ? authMessage(key) : undefined;
@@ -113,7 +115,7 @@
 		<FormError id="delete-error" message={deleteError} />
 		<FreshConfirmation
 			id="delete"
-			codeSent={codeSentFor('deleteAccount') || Boolean($deleteMessage)}
+			codeSent={codeSentFor('deleteAccount') || Boolean($deleteMessage) || typedCodeRefused}
 			focusCode={codeSentFor('deleteAccount') && !deleteError}
 			email={account.email}
 			bind:code={$deleteData.code}
