@@ -20,12 +20,16 @@
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
 	import { focusReturnedError, guardOffline } from '#lib/forms/page-forms.ts';
+	import { rememberChoices } from '#lib/forms/early-choices.ts';
 	import { pageLayout, tabSwitch } from '#lib/navigation.ts';
 	import TabSkeleton from '#lib/ui/TabSkeleton.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+	// Before any page hydrates: selects chosen early get their choice back once mounted.
+	const restoreChoices = rememberChoices();
 	onMount(() => {
+		restoreChoices();
 		const unguard = guardOffline();
 		focusReturnedError(page.form);
 		// The app is interactive: tests wait for this before using a form.
