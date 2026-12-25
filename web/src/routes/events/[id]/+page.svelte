@@ -49,6 +49,9 @@
 	);
 	// The board search this was opened from stays with the page through sign-in and saving.
 	const signInToSave = $derived(data.signInToSave);
+	const BACK = 'inline-flex min-h-[44px] items-center text-brand-fg';
+	// Registering and saving are two separate blocks, so one is never mistaken for the other.
+	const ACTION = 'my-4 grid justify-items-start gap-[0.6rem]';
 	const actionHref = (name: string) =>
 		data.results ? `?/${name}&results=${encodeURIComponent(data.results)}` : `?/${name}`;
 </script>
@@ -66,24 +69,27 @@
 </svelte:head>
 
 <!-- What it is, when and where: said once, here. -->
-<section class="hero type-{item.category}" aria-labelledby="listing-title">
+<section
+	class="hero type-{item.category} -mx-4 mb-4 grid grid-cols-[minmax(0,1fr)] gap-[0.4rem] rounded-b-[26px] bg-brand px-5 pb-[1.4rem] pt-3 text-brand-fg md:mx-0"
+	aria-labelledby="listing-title"
+>
 	<!-- "Back to results" only with a search to return to; "All events" always starts afresh. -->
-	<p class="back-links">
+	<p class="m-0 flex flex-wrap gap-x-5">
 		{#if data.results}
-			<a class="back" href={data.results}>Back to results</a>
+			<a class={BACK} href={data.results}>Back to results</a>
 		{/if}
-		<a class="back" href="/">All events</a>
+		<a class={BACK} href="/">All events</a>
 	</p>
-	<p class="pills">
+	<p class="m-0 flex flex-wrap gap-[0.4rem]">
 		<span class="type-pill"><TypeIcon category={item.category} />{CATEGORY_LABEL[item.category]}</span>
 		{#if status}<span class="badge status">{status}</span>{/if}
 	</p>
-	<h1 id="listing-title">{item.title}</h1>
+	<h1 id="listing-title" class="mb-[0.1rem] mt-[0.15rem] text-[2rem] leading-[1.1]">{item.title}</h1>
 	<!-- Calendar dates as the organizer gives them, in their own place: never shifted, and
 	     the zone that interprets them (`time_zone`) stays in the data, not the heading. -->
-	<p class="when">{formatRange(item.starts_on, item.ends_on)}</p>
+	<p class="m-0 font-heading text-[1.15rem] font-semibold">{formatRange(item.starts_on, item.ends_on)}</p>
 	<!-- A listed dropzone links to its page; a place the source only names stays text. -->
-	<p class="where">
+	<p class="m-0 text-brand-muted [&_a]:text-brand-fg">
 		{#if item.venue}<a href="/dz/{item.venue.id}">{item.venue.name}</a
 			>{item.venue.closed ? ' (closed)' : ''}{', '}{/if}{#if item.location_note}{item.location_note}{', '}{/if}{countryName(
 			item.country
@@ -106,19 +112,19 @@
 {/if}
 
 {#if item.summary}
-	<p class="summary">{item.summary}</p>
+	<p class="whitespace-pre-line text-[1.05rem] leading-[1.55]">{item.summary}</p>
 {/if}
 
 <!-- What a jumper needs to decide: cost, who it is for, what it asks, who runs it. -->
-<dl class="facts">
+<dl class="my-4 [&_dd]:grid [&_dd]:justify-items-start [&_dd]:gap-[0.2rem]">
 	{#if tiers.length}
 		<dt>Price</dt>
 		<dd>
-			<ul class="tiers" aria-label="Prices">
+			<ul class="m-0 grid list-none gap-[0.4rem] p-0" aria-label="Prices">
 				{#each tiers as tier, i (i)}
-					<li class:past={tier.state === 'past'}>
-						<span class="tier-name">{tier.label}{tier.optional ? ' (optional)' : ''}</span>
-						<span class="amount">{tier.price}</span>
+					<li class="flex flex-wrap gap-x-2 {tier.state === 'past' ? 'text-muted' : ''}">
+						<span class="font-semibold">{tier.label}{tier.optional ? ' (optional)' : ''}</span>
+						<span class={tier.state === 'past' ? 'line-through' : ''}>{tier.price}</span>
 						{#if tier.when || tier.state === 'past'}
 							<span class="hint"
 								>{[tier.when, tier.state === 'past' && 'no longer offered'].filter(Boolean).join(' · ')}</span
@@ -127,7 +133,7 @@
 					</li>
 				{/each}
 			</ul>
-			{#if item.price_note}<span class="price-note">{item.price_note}</span>{/if}
+			{#if item.price_note}<span class="mt-[0.4rem]">{item.price_note}</span>{/if}
 		</dd>
 	{:else if price || item.price_note}
 		<dt>Price</dt>
@@ -140,7 +146,7 @@
 	{#if item.prerequisites}
 		<dt>Prerequisites</dt>
 		<dd>
-			<span class="quote">{item.prerequisites}</span>
+			<span class="whitespace-pre-line">{item.prerequisites}</span>
 			<span class="hint">The organizer decides who can take part.</span>
 		</dd>
 	{/if}
@@ -159,48 +165,48 @@
 </dl>
 
 {#if unstated.length}
-	<p class="hint unstated">
+	<p class="hint -mt-1 mb-4">
 		Not listed: {unstated.join(', ')}. Ask the organizer.
 	</p>
 {/if}
 
 <!-- Registering happens with the organizer; saving is private and registers nothing. Two
      separate blocks so one is never mistaken for the other. -->
-<section class="action register" aria-label="Register with the organizer">
+<section class={ACTION} aria-label="Register with the organizer">
 	<a class="btn preset-filled-primary-500" href={item.registration_url} rel="external noopener noreferrer nofollow">
 		Register with the organizer
 	</a>
-	<p class="hint">
+	<p class="hint m-0">
 		Registration is handled by the organizer on
 		<span class="wrap-anywhere">{hostOf(item.registration_url)}</span>. Check places and payment
 		with them.
 	</p>
 </section>
 
-<section class="action save" aria-label="Save privately">
+<section class="{ACTION} border-t border-line pt-4" aria-label="Save privately">
 	{#if form && 'error' in form}
 		<FormError id="save-error" message={listingMessage(form.error)} />
 	{/if}
 	{#if !signedIn}
 		<a class="btn preset-tonal" href={signInToSave} data-sveltekit-reload>Sign in to save this privately</a>
 	{:else if isSaved}
-		<p role="status" class="ok">Saved privately — you are not registered.</p>
-		<form method="POST" action={actionHref('unsave')}>
+		<p role="status" class="font-semibold text-ok">Saved privately — you are not registered.</p>
+		<form method="POST" action={actionHref('unsave')} class="m-0">
 			<button class="btn preset-tonal" type="submit">Remove from saved</button>
 		</form>
 	{:else}
 		{#if data.saveIntent}
-			<p role="status">
+			<p role="status" class="m-0">
 				You signed in to save this event. Its current status is shown above; save it if you
 				still want to.
 			</p>
 		{/if}
-		<form method="POST" action={actionHref('save')}>
+		<form method="POST" action={actionHref('save')} class="m-0">
 			<button class="btn preset-tonal" type="submit">Save privately</button>
 		</form>
 	{/if}
 	{#if signedIn}
-		<p class="hint">
+		<p class="hint m-0">
 			Saved items are visible only to you. <a href="/plans#saved">Your plans and saved events</a> ·
 			<a href="/plans?opportunity={item.id}">Plan a visit</a>
 		</p>
@@ -226,151 +232,3 @@
 		)}">Suggest a correction</a
 	>
 </p>
-
-<style>
-	/* The brand header: the one brand block on this page. */
-	.hero {
-		display: grid;
-		/* One column no wider than the card: a title word too long for it breaks instead of
-		   widening the page. */
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.4rem;
-		margin: 0 -1rem 1rem;
-		padding: 0.75rem 1.25rem 1.4rem;
-		border-radius: 0 0 26px 26px;
-		background: var(--brand);
-		color: var(--brand-fg);
-	}
-
-	/* Edge to edge on a phone; on a larger screen it starts at the content edge, like the
-	   header and tabs above it. */
-	@media (min-width: 48rem) {
-		.hero {
-			margin-inline: 0;
-		}
-	}
-
-	.hero p {
-		margin: 0;
-	}
-
-	.back-links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 1.25rem;
-	}
-
-	.back {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--brand-fg);
-	}
-
-	.pills {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-	}
-
-	/* The title is the strongest type on the page; the dates come second. */
-	.hero h1 {
-		margin: 0.15rem 0 0.1rem;
-		font-size: 2rem;
-		line-height: 1.1;
-	}
-
-	.when {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 1.15rem;
-	}
-
-	.where {
-		color: var(--brand-muted);
-	}
-
-	.where a {
-		color: var(--brand-fg);
-	}
-
-	.summary {
-		font-size: 1.05rem;
-		line-height: 1.55;
-	}
-
-	.facts {
-		margin: 1rem 0;
-	}
-
-	.facts dd {
-		display: grid;
-		gap: 0.2rem;
-		justify-items: start;
-	}
-
-	.tiers {
-		display: grid;
-		gap: 0.4rem;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.tiers li {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 0.5rem;
-	}
-
-	/* The organizer's note follows the list, set apart so it does not read as the last tier. */
-	.price-note {
-		margin-top: 0.4rem;
-	}
-
-	.tier-name {
-		font-weight: 600;
-	}
-
-	/* An ended tier stays readable, so the change is explained, but is struck through and
-	   said in words ("no longer offered"), never shown as the price. */
-	.tiers .past {
-		color: var(--muted);
-	}
-
-	.tiers .past .amount {
-		text-decoration: line-through;
-	}
-
-	.unstated {
-		margin: -0.25rem 0 1rem;
-	}
-
-	.action {
-		display: grid;
-		gap: 0.6rem;
-		justify-items: start;
-		margin: 1rem 0;
-	}
-
-	.action p,
-	.action form {
-		margin: 0;
-	}
-
-	/* Saving sits apart from registering, under a rule. */
-	.save {
-		padding-top: 1rem;
-		border-top: 1px solid var(--border);
-	}
-
-	.ok {
-		color: var(--ok-fg);
-		font-weight: 600;
-	}
-
-	.quote,
-	.summary {
-		white-space: pre-line;
-	}
-</style>
