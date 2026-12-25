@@ -9,6 +9,8 @@
 	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageTitle from '#lib/ui/PageTitle.svelte';
 
 	let { data }: PageProps = $props();
 	// One schema for the action and the page; without script it is a plain post.
@@ -44,7 +46,7 @@
 	We check each one before changing a listing. The people who check it don't see your name or email.
 </p>
 
-{#if sent}<p role="status" class="ok">Received. We'll review it. You can follow it below.</p>{/if}
+{#if sent}<p role="status" class="font-semibold text-ok">Received. We'll review it. You can follow it below.</p>{/if}
 
 <section aria-labelledby="form-heading">
 	<h2 id="form-heading">{data.target && data.title ? `About: ${data.title}` : 'New submission'}</h2>
@@ -63,8 +65,8 @@
 			<input type="hidden" name="target_kind" value={data.target.kind} />
 			<input type="hidden" name="target_id" value={data.target.id} />
 		{/if}
-		<fieldset class="field">
-			<legend>What is this?</legend>
+		<fieldset class="field border-0 p-0">
+			<legend class="mb-[0.3rem] font-[650]">What is this?</legend>
 			{#each data.kinds as kind (kind)}
 				<label class="choice">
 					<input type="radio" name="kind" value={kind} bind:group={$values.kind} />
@@ -102,45 +104,12 @@
 	<ul class="results rows" aria-label="Your submissions">
 		{#each data.mine.items as item (item.id)}
 			<li>
-				<span class="title">{KIND_LABEL[item.kind]}</span>
-				<span class="tag">{STATUS_LABEL[item.status]}</span>
-				<span class="meta">Sent {formatDay(item.created_at.slice(0, 10))}</span>
-				<span class="meta message">{item.message}</span>
-				{#if item.resolution_note}<span class="meta">Reply: {item.resolution_note}</span>{/if}
+				<PageTitle>{KIND_LABEL[item.kind]}</PageTitle>
+				<span class="tag justify-self-start">{STATUS_LABEL[item.status]}</span>
+				<Meta>Sent {formatDay(item.created_at.slice(0, 10))}</Meta>
+				<Meta class="whitespace-pre-line">{item.message}</Meta>
+				{#if item.resolution_note}<Meta>Reply: {item.resolution_note}</Meta>{/if}
 			</li>
 		{/each}
 	</ul>
 {/if}
-
-<style>
-	.ok {
-		color: var(--ok-fg);
-		font-weight: 600;
-	}
-
-	fieldset {
-		border: 0;
-		padding: 0;
-		margin: 0;
-	}
-
-	legend {
-		font-weight: 650;
-		margin-bottom: 0.3rem;
-	}
-
-
-	.title {
-		font-weight: 600;
-	}
-
-	.meta {
-		color: var(--muted);
-		flex-basis: 100%;
-		overflow-wrap: anywhere;
-	}
-
-	.message {
-		white-space: pre-line;
-	}
-</style>
