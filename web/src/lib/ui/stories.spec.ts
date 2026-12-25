@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Components without a story, on purpose: page chrome that depends on navigation state, and
@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 const EXEMPT = ['NavigationStatus', 'TabSkeleton', 'AppNav', 'FormGuard'];
 
 const dir = import.meta.dirname;
-const components = readdirSync(dir)
-	.filter((f) => f.endsWith('.svelte'))
-	.map((f) => f.replace(/\.svelte$/, ''));
+// Paths relative to lib/ui without the extension, so nested folders are walked too.
+const components = readdirSync(dir, { recursive: true, withFileTypes: true })
+	.filter((e) => e.isFile() && e.name.endsWith('.svelte'))
+	.map((e) => relative(dir, join(e.parentPath, e.name)).replace(/\.svelte$/, ''));
 
 describe('lib/ui stories', () => {
 	it('has components to check', () => {
