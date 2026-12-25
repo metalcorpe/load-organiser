@@ -1,3 +1,6 @@
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { resolveForm } from '#lib/features/review/review-forms.ts';
 import { fail } from '@sveltejs/kit';
 import type { ReviewSubmissionOut, ReviewSubmissionPageOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
@@ -34,17 +37,22 @@ export const actions: Actions = {
 		const data = await event.request.formData();
 		const id = field(data, 'id', { max: 64 });
 		const outcome = field(data, 'outcome', { max: 16 });
-		const note = field(data, 'note', { max: 1000, trim: true });
 		const version = Number(field(data, 'version', { max: 12 }));
-		if (!isUuid(id) || !['accepted', 'declined'].includes(outcome) || !Number.isInteger(version)) {
-			return fail(400, { id, error: 'invalid_input' });
+		if (!isUuid(id)) return fail(400, { id, error: 'invalid_input' });
+		const form = await superValidate(data, valibot(resolveForm), { id: `resolve-${id}` });
+		if (!form.valid) return fail(400, { resolveForm: form });
+		if (!['accepted', 'declined'].includes(outcome) || !Number.isInteger(version)) {
+			return message(form, 'invalid_input', { status: 400 });
 		}
+		const note = form.data.note;
 		const result = await call<ReviewSubmissionOut>(createRequestApi(), 'resolveSubmission', {
 			bearer: secret,
 			id,
 			body: { status: outcome, note: note || null, version }
 		});
-		if (!result.ok) return fail(failStatus(result), { id, error: result.reason });
-		return { id, done: outcome };
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
+		// The page says how it was resolved; the form keeps its own message for the row.
+		form.message = 'done';
+		return { form, done: outcome };
 	}
 };

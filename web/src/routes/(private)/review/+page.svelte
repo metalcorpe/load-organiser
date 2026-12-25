@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
 	import { formatDay, formatRange } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
@@ -39,7 +40,7 @@
 </form>
 
 {#snippet failed(reason: string)}
-	<p class="form-error" role="alert">{reviewMessage(reason)}</p>
+	<FormError id="form-error-1" message={reviewMessage(reason)} />
 {/snippet}
 
 {#if data.matches}

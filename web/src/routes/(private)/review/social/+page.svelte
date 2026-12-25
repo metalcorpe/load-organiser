@@ -1,13 +1,12 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
+	import DecideReport from './DecideReport.svelte';
+	import ModerateProfile from './ModerateProfile.svelte';
 	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { DECISIONS, REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-	const errorFor = (name: string, key: string) =>
-		form && form.form === name && 'error' in form && (('id' in form && form.id === key) || ('handle' in form && form.handle === key))
-			? socialMessage(form.error)
-			: undefined;
+	let { data }: PageProps = $props();
 	const day = (instant: string) => formatDay(instant.slice(0, 10));
 	const text = (value: unknown) =>
 		(typeof value === 'string' && value) || (typeof value === 'number' && String(value)) || '–';
@@ -46,7 +45,7 @@
 {/if}
 
 {#if !data.reports.ok}
-	<p class="form-error" role="alert">{socialMessage(data.reports.reason)}</p>
+	<FormError id="form-error-1" message={socialMessage(data.reports.reason)} />
 {:else if data.reports.items.length === 0}
 	<p class="hint">
 		{data.paged
@@ -93,23 +92,7 @@
 				{/if}
 
 				{#if report.status === 'open'}
-					<form method="POST" action="?/decide" class="form">
-						{#if errorFor('decide', report.id)}<p class="form-error" role="alert">{errorFor('decide', report.id)}</p>{/if}
-						<input type="hidden" name="id" value={report.id} />
-						<div class="field">
-							<label for="decision-{report.id}">Decision</label>
-							<select id="decision-{report.id}" name="decision">
-								{#each decisions(report.post_id !== null && report.post_id !== undefined) as [value, label] (value)}
-									<option {value}>{label}</option>
-								{/each}
-							</select>
-						</div>
-						<div class="field">
-							<label for="reason-{report.id}">Reason (shown to the profile owner; required unless no action)</label>
-							<input id="reason-{report.id}" name="reason" maxlength="280" />
-						</div>
-						<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Record decision</button></div>
-					</form>
+					<DecideReport reportId={report.id} decisions={decisions(report.post_id !== null && report.post_id !== undefined)} />
 				{:else}
 					<span class="meta">
 						Decided {report.decided_at ? day(report.decided_at) : ''}: {DECISIONS[report.decision ?? ''] ?? report.decision}{report.decision_reason
@@ -117,18 +100,12 @@
 							: ''}
 					</span>
 					{#if report.target_hidden || report.target_publishing_restricted}
-						<form method="POST" action="?/moderate" class="form">
-							{#if errorFor('moderate', report.target.handle)}<p class="form-error" role="alert">{errorFor('moderate', report.target.handle)}</p>{/if}
-							{#if form && form.form === 'moderate' && 'done' in form && form.handle === report.target.handle}<p role="status" class="ok">Updated.</p>{/if}
-							<input type="hidden" name="handle" value={report.target.handle} />
-							<label class="choice"><input type="checkbox" name="hidden" checked={report.target_hidden} /> Keep hidden</label>
-							<label class="choice"><input type="checkbox" name="restricted" checked={report.target_publishing_restricted} /> Keep publishing restricted</label>
-							<div class="field">
-								<label for="mod-{report.id}">Reason for the change</label>
-								<input id="mod-{report.id}" name="reason" maxlength="280" />
-							</div>
-							<div class="form-actions"><button class="btn preset-tonal" type="submit">Update restrictions</button></div>
-						</form>
+						<ModerateProfile
+							reportId={report.id}
+							handle={report.target.handle}
+							hidden={report.target_hidden}
+							restricted={report.target_publishing_restricted}
+						/>
 					{/if}
 				{/if}
 			</li>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
+	import ResolveSubmission from './ResolveSubmission.svelte';
 	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
@@ -45,7 +47,7 @@
 {#if form && 'done' in form}<p role="status">Resolved as {form.done}.</p>{/if}
 
 {#if !data.page.ok}
-	<p class="form-error" role="alert">{reviewMessage(data.page.reason)}</p>
+	<FormError id="form-error-1" message={reviewMessage(data.page.reason)} />
 {:else if data.page.items.length === 0}
 	<p>No {data.status} submissions.</p>
 {:else}
@@ -69,23 +71,7 @@
 					>
 				{/if}
 				{#if item.status === 'open'}
-					<form method="POST" action="?/resolve" class="form resolve">
-						{#if form && 'error' in form && form.id === item.id}
-							<p class="form-error" role="alert">{reviewMessage(form.error)}</p>
-						{/if}
-						<input type="hidden" name="id" value={item.id} />
-						<input type="hidden" name="version" value={item.version} />
-						<div class="field">
-							<label for="note-{item.id}">Note to the sender (optional)</label>
-							<input id="note-{item.id}" name="note" maxlength="280" />
-						</div>
-						<div class="form-actions">
-							<button class="btn preset-filled-primary-500" type="submit" name="outcome" value="accepted">Accept</button>
-							<button class="btn preset-tonal" type="submit" name="outcome" value="declined"
-								>Decline</button
-							>
-						</div>
-					</form>
+					<ResolveSubmission id={item.id} version={item.version} />
 				{:else}
 					<span class="meta">{item.status}{item.resolution_note ? `: ${item.resolution_note}` : ''}</span>
 				{/if}
@@ -126,7 +112,4 @@
 		overflow-wrap: anywhere;
 	}
 
-	.resolve {
-		flex-basis: 100%;
-	}
 </style>
