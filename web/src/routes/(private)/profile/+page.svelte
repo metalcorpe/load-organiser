@@ -150,73 +150,19 @@
 
 <h1>Me</h1>
 
-<section class="identity" aria-label="Your account">
-	<span class="avatar" aria-hidden="true">{initials}</span>
-	<div class="who">
-		<p class="name wrap-anywhere" data-testid={named ? undefined : 'account-email'}>{name}</p>
-		<p class="meta">
+<section class="mb-6 mt-1 flex flex-wrap items-center gap-x-4 gap-y-3" aria-label="Your account">
+	<span class="inline-grid size-12 flex-none place-items-center rounded-full bg-brand font-heading font-semibold text-brand-fg" aria-hidden="true">{initials}</span>
+	<div class="min-w-0 flex-[1_1_12rem]">
+		<p class="wrap-anywhere m-0 text-[1.1rem] font-bold" data-testid={named ? undefined : 'account-email'}>{name}</p>
+		<p class="m-0 flex flex-wrap gap-x-3 text-[0.9rem] text-muted">
 			{#if named}<span class="wrap-anywhere" data-testid="account-email">{account.email}</span>{/if}
 		</p>
 	</div>
-	<form method="POST" action="/sign-out" class="sign-out">
+	<form method="POST" action="/sign-out" class="m-0">
 		<button class="btn preset-tonal" type="submit">Sign out</button>
 	</form>
 </section>
 
-<nav aria-label="Your things and settings">
+<nav class="mt-4" aria-label="Your things and settings">
 	<DestinationList {groups} />
 </nav>
-
-<style>
-	/* Who is signed in: the screen's one summary, quiet; the rows below are the content. */
-	.identity {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.75rem 1rem;
-		margin: 0.25rem 0 1.5rem;
-	}
-
-	.avatar {
-		display: inline-grid;
-		place-items: center;
-		flex: none;
-		width: 3rem;
-		height: 3rem;
-		border-radius: 999px;
-		background: var(--brand);
-		color: var(--brand-fg);
-		font-family: var(--font-display);
-		font-weight: 600;
-	}
-
-	.who {
-		flex: 1 1 12rem;
-		min-width: 0;
-	}
-
-	.who p {
-		margin: 0;
-	}
-
-	.name {
-		font-weight: 700;
-		font-size: 1.1rem;
-	}
-
-	.meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 0.75rem;
-		color: var(--muted);
-		font-size: 0.9rem;
-	}
-
-	.sign-out {
-		margin: 0;
-	}
-
-	nav {
-		margin-top: 1rem;
-	}
-</style>

@@ -108,7 +108,7 @@
 					<input type="radio" name="visibility" value={option.value} bind:group={$values.visibility} aria-describedby="visibility-{option.value}" />
 					{option.label}
 				</label>
-				<p class="hint level" id="visibility-{option.value}">{option.hint}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem] mr-0" id="visibility-{option.value}">{option.hint}</p>
 			{/each}
 			<p class="hint">
 				Approved followers always see it. You can change this at any time{own
@@ -124,9 +124,3 @@
 		{#if !data.emailVerified}<p class="hint">Confirm your email address first.</p>{/if}
 	</form>
 {/if}
-
-<style>
-	.level {
-		margin: -0.25rem 0 0.5rem 1.65rem;
-	}
-</style>

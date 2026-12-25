@@ -8,6 +8,7 @@
 	import { LICENCES, LICENCE_LABEL, licenceMessage } from '#lib/currency.ts';
 	import { UNIT_NAME, weightMessage } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
+	import FieldPair from '#lib/ui/FieldPair.svelte';
 
 	let { data }: PageProps = $props();
 	// Licence and exit weight: one schema each for the action and the page; without script they
@@ -28,6 +29,11 @@
 				: firstFieldError($weightErrors, ['exit_weight', 'exit_weight_unit'])
 		)
 	);
+
+	// Two settings, each a heading, one line on what it does, the detail folded, then its form.
+	// Separated by a rule rather than two cards of equal weight.
+	const SETTING = 'max-w-[var(--measure)] pb-5 pt-4';
+	const H2 = 'mb-[0.35rem] mt-0 text-[1.15rem]';
 </script>
 
 <svelte:head>
@@ -39,12 +45,12 @@
 <h1>Jump preferences</h1>
 <p class="lede">Only you can see these. They only change what your own pages show.</p>
 
-<section class="setting" aria-labelledby="licence-heading">
-	<h2 id="licence-heading">Licence</h2>
-	<p>Set it to see your jump currency and progress toward your next licence.</p>
-	<details class="about">
-		<summary>How it is used</summary>
-		<p>
+<section class="{SETTING}" aria-labelledby="licence-heading">
+	<h2 id="licence-heading" class={H2}>Licence</h2>
+	<p class="mb-1 mt-0">Set it to see your jump currency and progress toward your next licence.</p>
+	<details class="mb-3 mt-0 text-muted">
+		<summary class="min-h-[44px] cursor-pointer font-semibold text-accent">How it is used</summary>
+		<p class="mb-2 mt-0">
 			Currency uses the number of days USPA recommends for your licence (USPA SIM 5-2), counted from
 			your most recent logged jump. Progress uses the jump and freefall time requirements for the
 			next licence (USPA SIM 3-1).
@@ -73,12 +79,12 @@
 	</form>
 </section>
 
-<section class="setting" aria-labelledby="weight-heading">
-	<h2 id="weight-heading">Exit weight</h2>
-	<p>Your weight with your gear on, for the wing loading of your jumps.</p>
-	<details class="about">
-		<summary>How it is used</summary>
-		<p>
+<section class="{SETTING} border-t border-line" aria-labelledby="weight-heading">
+	<h2 id="weight-heading" class={H2}>Exit weight</h2>
+	<p class="mb-1 mt-0">Your weight with your gear on, for the wing loading of your jumps.</p>
+	<details class="mb-3 mt-0 text-muted">
+		<summary class="min-h-[44px] cursor-pointer font-semibold text-accent">How it is used</summary>
+		<p class="mb-2 mt-0">
 			Wing loading is your exit weight in pounds divided by your main canopy size in square feet.
 			A jump can have its own exit weight; this one is used for all your other jumps.
 		</p>
@@ -94,7 +100,7 @@
 		{#if data.exitWeight === null}
 			<p class="hint">Your current exit weight could not be loaded. Saving sets it again.</p>
 		{/if}
-		<div class="pair">
+		<FieldPair min="12rem">
 			<div class="field">
 				<label for="exit_weight">Exit weight (optional)</label>
 				<input
@@ -118,55 +124,9 @@
 					>
 				{/each}
 			</fieldset>
-		</div>
+		</FieldPair>
 		<div class="form-actions">
 			<button class="btn preset-filled-primary-500" type="submit">Save exit weight</button>
 		</div>
 	</form>
 </section>
-
-<style>
-	/* Two settings, each a heading, one line on what it does, the detail folded, then its form.
-	   Separated by a rule rather than two cards of equal weight. */
-	.setting {
-		max-width: var(--measure);
-		padding: 1rem 0 1.25rem;
-	}
-
-	.setting + .setting {
-		border-top: 1px solid var(--border);
-	}
-
-	h2 {
-		margin: 0 0 0.35rem;
-		font-size: 1.15rem;
-	}
-
-	.setting > p {
-		margin: 0 0 0.25rem;
-	}
-
-	.about {
-		margin: 0 0 0.75rem;
-		color: var(--muted);
-	}
-
-	.about summary {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		color: var(--accent);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.about p {
-		margin: 0 0 0.5rem;
-	}
-
-	.pair {
-		display: grid;
-		gap: 1rem;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-	}
-</style>

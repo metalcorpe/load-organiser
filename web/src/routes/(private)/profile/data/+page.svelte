@@ -43,21 +43,21 @@
 	{/if}
 {/if}
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="export-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="export-heading">
 	<h2 id="export-heading">Export</h2>
 	<p>All your private records in one JSON file.</p>
 	<p class="hint">
 		It holds your private notes and serial numbers, so store it somewhere safe. One export every
 		five minutes.
 	</p>
-	<details class="included">
+	<details>
 		<summary>What's included?</summary>
-		<p>
+		<p class="mb-2 mt-0 text-[0.95rem]">
 			Your jumps and their history, gear with rigs and service entries, your prior jump count,
 			licence, private places, saved listings and visit plans, plus the names of the public dropzones
 			and listings they point to.
 		</p>
-		<p>
+		<p class="mb-2 mt-0 text-[0.95rem]">
 			It does not contain your sessions, email address or any other person's records.
 		</p>
 	</details>
@@ -71,30 +71,30 @@
 	</form>
 </section>
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="sheet-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="sheet-heading">
 	<h2 id="sheet-heading">Spreadsheet (CSV)</h2>
 	<p>Your jumps in one file for Excel, Numbers or Google Sheets.</p>
 	<p class="hint">
 		Not a full copy: exit time, time zone and the links on your jumps are left out, and gear is
 		plain text. For everything, use the export above.
 	</p>
-	<details class="included">
+	<details>
 		<summary>What's included?</summary>
-		<p>
+		<p class="mb-2 mt-0 text-[0.95rem]">
 			Date, jump number, place, country, type, aircraft, altitudes and unit, freefall seconds, notes
 			and gear used.
 		</p>
-		<p>
+		<p class="mb-2 mt-0 text-[0.95rem]">
 			The columns are the ones the spreadsheet import reads, so the file can be imported into
 			another account. On the way back gear used comes back as text, not as links to your gear, cut
 			to 200 characters, and a jump number used twice comes back only once (the import skips the
 			repeat).
 		</p>
-		<p>If a download fails, you can try again straight away.</p>
+		<p class="mb-2 mt-0 text-[0.95rem]">If a download fails, you can try again straight away.</p>
 	</details>
 	{#if sheetError}<FormError id="sheet-error" message={sheetError} />{/if}
 	<!-- novalidate: the server checks the dates and explains. -->
-	<form method="POST" action="/records/spreadsheet" class="form sheet-form" novalidate>
+	<form method="POST" action="/records/spreadsheet" class="form grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-end" novalidate>
 		<div class="field">
 			<label for="sheet-from">From (optional)</label>
 			<input
@@ -122,13 +122,13 @@
 	<p class="hint">Leave the dates empty for every jump. One download every five minutes.</p>
 </section>
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="print-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="print-heading">
 	<h2 id="print-heading">Printable logbook</h2>
 	<p>Your jumps on paper or as a PDF, twelve to a sheet, with a column for signatures.</p>
 	<p><a class="btn preset-tonal" href="/records/print">Open the printable logbook</a></p>
 </section>
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="restore-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="restore-heading">
 	<h2 id="restore-heading">Restore</h2>
 	<p>
 		Restore brings back an export of your records into <strong>empty</strong> records only. It never
@@ -221,24 +221,3 @@
 		</div>
 	</form>
 </section>
-
-<style>
-	.included p {
-		margin: 0 0 0.5rem;
-		font-size: 0.95rem;
-	}
-
-	.sheet-form {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-		align-items: end;
-	}
-
-	.card {
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-		padding: 1rem;
-		margin: 1rem 0;
-	}
-</style>

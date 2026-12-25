@@ -55,9 +55,9 @@
 	How you sign in, and the account itself. Each change here asks for a code we email you.
 </p>
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="account-heading">
-	<h2 id="account-heading">Account</h2>
-	<dl>
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="account-heading">
+	<h2 id="account-heading" class="mb-2 mt-0 text-[1.1rem]">Account</h2>
+	<dl class="mb-4 mt-0 gap-[0.1rem] min-[30.0625rem]:gap-x-4 min-[30.0625rem]:gap-y-[0.35rem] [&_dd]:m-0">
 		<dt>Signed in as</dt>
 		<dd data-testid="account-email">{account.email}</dd>
 		{#if account.displayName}
@@ -75,8 +75,8 @@
 </section>
 
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="everywhere-heading">
-	<h2 id="everywhere-heading">Sign out everywhere</h2>
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="everywhere-heading">
+	<h2 id="everywhere-heading" class="mb-2 mt-0 text-[1.1rem]">Sign out everywhere</h2>
 	<p>
 		Ends every session for this account, including this one. Confirm with a code we email you.
 	</p>
@@ -97,8 +97,8 @@
 	</form>
 </section>
 
-<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="delete-heading">
-	<h2 id="delete-heading">Delete account</h2>
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] rounded-card border border-transparent bg-surface" aria-labelledby="delete-heading">
+	<h2 id="delete-heading" class="mb-2 mt-0 text-[1.1rem]">Delete account</h2>
 	<p>
 		Deletes this account now, with your logbook, gear, places, history, saved listings, plans,
 		public profile, follows, blocks, shared jumps and reports you made about profiles or posts.
@@ -134,41 +134,3 @@
 		</div>
 	</form>
 </section>
-
-<style>
-	.card {
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-		padding: 1rem;
-		margin: 1rem 0;
-	}
-
-	h2 {
-		font-size: 1.1rem;
-		margin: 0 0 0.5rem;
-	}
-
-	dl {
-		display: grid;
-		gap: 0.1rem;
-		margin: 0 0 1rem;
-	}
-
-	/* Two columns only where there is room; narrow screens stack, as everywhere (app.css). */
-	@media (min-width: 30.0625rem) {
-		dl {
-			grid-template-columns: max-content 1fr;
-			gap: 0.35rem 1rem;
-		}
-	}
-
-	dt {
-		color: var(--muted);
-	}
-
-	dd {
-		margin: 0;
-	}
-</style>
