@@ -66,6 +66,9 @@
 		"js-yaml": "4.3.2"
 	},
 	"dependencies": {
-		"oauth4webapi": "3.8.8"
+		"@valibot/to-json-schema": "1.8.1",
+		"oauth4webapi": "3.8.8",
+		"sveltekit-superforms": "3.1.0",
+		"valibot": "1.6.0"
 	}
 }

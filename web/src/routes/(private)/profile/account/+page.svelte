@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import Notice from '#lib/ui/Notice.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { deleteAccountError, deleteAccountForm } from '#lib/features/account/delete-account.ts';
 	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
 	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
@@ -11,6 +15,14 @@
 		form && form.form === name && 'error' in form ? authMessage(form.error) : undefined;
 	const codeSentFor = (name: string) =>
 		Boolean(form && form.form === name && 'codeSent' in form && form.codeSent);
+	// Delete account: one schema for the action and the page; without script it is a plain post.
+	// svelte-ignore state_referenced_locally
+	const del = superForm(data.deleteForm, { validators: valibotClient(deleteAccountForm) });
+	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
+	const deleteError = $derived.by(() => {
+		const key = $deleteMessage ?? deleteAccountError($deleteErrors);
+		return key ? authMessage(key) : undefined;
+	});
 	const expires = $derived(
 		new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
 			new Date(account.sessionExpiresAt)
@@ -85,17 +97,17 @@
 		<a href="/privacy#deletion">More about what deletion removes and keeps</a>.
 	</p>
 	<CodeRequestForm id="delete" form="deleteAccount" />
-	<form method="POST" action="?/deleteAccount" class="form" novalidate>
-		{#if errorFor('deleteAccount')}
-			<p class="form-error" role="alert">{errorFor('deleteAccount')}</p>
-		{/if}
+	<form method="POST" action="?/deleteAccount" class="form" novalidate use:deleteEnhance>
+		<FormError id="delete-error" message={deleteError} />
 		<FreshConfirmation
 			id="delete"
-			codeSent={codeSentFor('deleteAccount')}
-			focusCode={codeSentFor('deleteAccount') && !errorFor('deleteAccount')}
+			codeSent={codeSentFor('deleteAccount') || Boolean($deleteMessage)}
+			focusCode={codeSentFor('deleteAccount') && !deleteError}
 			email={account.email}
 		/>
-		<label class="choice"><input type="checkbox" name="confirm" /> Delete my account and records</label>
+		<label class="choice"
+			><input type="checkbox" name="confirm" bind:checked={$deleteData.confirm} /> Delete my account and records</label
+		>
 		<div class="form-actions">
 			<button class="btn preset-filled-error-500" type="submit">Delete account</button>
 		</div>

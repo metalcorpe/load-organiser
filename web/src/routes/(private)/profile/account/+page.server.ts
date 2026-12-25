@@ -1,4 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate, type ErrorStatus } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { deleteAccountForm } from '#lib/features/account/delete-account.ts';
 import { statusFor } from '#lib/auth-messages.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { field } from '#lib/server/forms.ts';
@@ -29,7 +32,8 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 			displayName: viewer.displayName,
 			emailVerified: viewer.emailVerified,
 			sessionExpiresAt: ends ? new Date(ends * 1000).toISOString() : viewer.sessionExpiresAt
-		}
+		},
+		deleteForm: await superValidate(valibot(deleteAccountForm))
 	};
 };
 
@@ -84,16 +88,11 @@ export const actions: Actions = {
 
 	deleteAccount: async ({ locals, url, cookies, request, getClientAddress }) => {
 		const secret = secretOrSignIn(locals, url, cookies);
-		const data = await request.formData();
-		if (field(data, 'confirm', { max: 4 }) !== 'on') {
-			return fail(400, { form: 'deleteAccount', error: 'confirm_delete' });
-		}
-		const confirmation = confirmationFrom(data);
-		if (typeof confirmation === 'string') return fail(400, { form: 'deleteAccount', error: confirmation });
-		const outcome = await deleteAccount(createRequestApi(), secret, confirmation, getClientAddress());
-		if (!outcome.ok) {
-			return fail(statusFor(outcome.reason), { form: 'deleteAccount', error: outcome.reason, codeSent: true });
-		}
+		const deleteForm = await superValidate(request, valibot(deleteAccountForm));
+		if (!deleteForm.valid) return fail(400, { deleteForm });
+		const outcome = await deleteAccount(createRequestApi(), secret, { code: deleteForm.data.code }, getClientAddress());
+		// A code was typed, so one was sent: the page keeps saying so while it shows the reason.
+		if (!outcome.ok) return message(deleteForm, outcome.reason, { status: statusFor(outcome.reason) as ErrorStatus });
 		await signOutHere(cookies);
 		locals.clearSiteCache = true;
 		redirect(303, '/sign-in?notice=account-deleted');
