@@ -9,6 +9,7 @@
 	import { countryName } from '#lib/countries.ts';
 	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data }: PageProps = $props();
 	const venue = $derived(data.venue);
@@ -49,9 +50,9 @@
 
 {#if data.mine}
 	<!-- The signed-in reader's own logbook; never computed for guests. -->
-	<section class="mine" aria-label="Your jumps here">
+	<section class="panel mb-4 mt-3 px-4 py-[0.9rem]" aria-label="Your jumps here">
 		<PrivacyLabel text="Only you can see this" />
-		<p>
+		<p class="mb-3 mt-2">
 			{#if data.mine.count > 0}
 				You logged <a href="/jumps?at=venue:{venue.id}"
 					>{data.mine.count.toLocaleString('en-GB')} {data.mine.count === 1 ? 'jump' : 'jumps'}</a
@@ -65,7 +66,7 @@
 	</section>
 {/if}
 
-<dl>
+<dl class="my-4 grid-cols-[max-content_1fr] gap-x-4 gap-y-[0.35rem] [&_dd]:m-0">
 	{#if venue.operators.length}
 		<dt>Run by</dt>
 		<dd>
@@ -90,10 +91,10 @@
 </dl>
 
 {#if venue.status !== 'closed'}
-	<section class="visit" aria-labelledby="visit-heading">
-		<h2 id="visit-heading">Planning a visit?</h2>
-		<p>Check opening dates and availability before travelling.</p>
-		<p class="actions">
+	<section class="panel my-5 px-4 py-[0.9rem]" aria-labelledby="visit-heading">
+		<h2 id="visit-heading" class="mb-1 mt-0 text-[1.1rem]">Planning a visit?</h2>
+		<p class="mb-2 mt-0">Check opening dates and availability before travelling.</p>
+		<Actions gap="loose" class="mb-2 mt-0">
 			{#if website}
 				<a class="btn preset-filled-primary-500" href={website} rel="external noopener noreferrer nofollow">Visit website</a>
 			{/if}
@@ -101,7 +102,7 @@
 				<a class="btn preset-tonal" href="/plans?venue={venue.id}">Plan a visit</a>
 			{/if}
 			<a href={correctionHref}>Suggest a correction</a>
-		</p>
+		</Actions>
 	</section>
 {/if}
 
@@ -151,59 +152,3 @@
 {#if venue.status === 'closed'}
 	<p class="correction"><a href={correctionHref}>Suggest a correction</a></p>
 {/if}
-
-<style>
-	.mine {
-		margin: 0.75rem 0 1rem;
-		padding: 0.9rem 1rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.visit {
-		margin: 1.25rem 0;
-		padding: 0.9rem 1rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.visit h2 {
-		margin: 0 0 0.25rem;
-		font-size: 1.1rem;
-	}
-
-	.visit p {
-		margin: 0 0 0.5rem;
-	}
-
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-	}
-
-	.mine p {
-		margin: 0.5rem 0 0.75rem;
-	}
-
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.35rem 1rem;
-		margin: 1rem 0;
-	}
-
-	dt {
-		color: var(--muted);
-	}
-
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
-</style>
