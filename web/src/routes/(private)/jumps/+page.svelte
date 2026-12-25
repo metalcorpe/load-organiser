@@ -15,6 +15,7 @@
 	import { JUMP_TYPE_LABEL, jumpMessage, jumpTypeText, loadFailure } from '#lib/features/logbook/jumps.ts';
 	import { formatDay, formatRange, statusLabel } from '#lib/features/explore/listings.ts';
 	import { formatLoading, listNote, missingHelp } from '#lib/features/gear/wing-loading.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -134,7 +135,7 @@
 <div class={hasSide ? 'columns' : 'solo'}>
 <div class="col-main">
 {#if filterError}
-	<p class="form-error" role="alert" id="filter-error">{jumpMessage(filterError)}</p>
+	<FormError id="filter-error" message={jumpMessage(filterError)} />
 {/if}
 {#if applied}<p class="ok" role="status">{applied}</p>{/if}
 {#if undone}<p class="ok" role="status">{undone}</p>{/if}
@@ -147,7 +148,7 @@
 			{undoUntil(data.latestBatch.undo_until)}, or until your next change of many jumps. Jumps you
 			edited since are left as they are.
 		</p>
-		{#if form && form.form === 'undo' && batchError}<p class="form-error" role="alert">{batchError}</p>{/if}
+		{#if form && form.form === 'undo'}<FormError id="undo-error" message={batchError} />{/if}
 		<form method="POST" action="?/undo">
 			<input type="hidden" name="batch_id" value={data.latestBatch.batch_id} />
 			<button class="btn preset-tonal" type="submit">Undo this change</button>
@@ -268,7 +269,7 @@
 		</Notice>
 	{:else if !filterError}
 		<!-- Any other refusal keeps its own wording (session ended, not allowed, bad input). -->
-		<p class="form-error" role="alert">{jumpMessage(data.page.reason)}</p>
+		<FormError id="page-error" message={jumpMessage(data.page.reason)} />
 	{/if}
 {:else if firstUse}
 	<!-- First use: the shared empty state, with the two ways to start. -->
@@ -443,7 +444,7 @@
 				Tick the jumps on this page, or filter the logbook and choose all matching jumps (up to
 				200). Then choose what they all get. You see the change before anything is saved.
 			</p>
-			{#if batchError && form?.form !== 'undo'}<p class="form-error" role="alert">{batchError}</p>{/if}
+			{#if form?.form !== 'undo'}<FormError id="batch-error" message={batchError} />{/if}
 			{#if preview && choice}
 				<section class="confirm" aria-labelledby="confirm-heading">
 					<h3 id="confirm-heading">{heading}</h3>

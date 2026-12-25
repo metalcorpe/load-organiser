@@ -3,6 +3,7 @@
 	import ListingItem from '#lib/features/explore/ListingItem.svelte';
 	import { countryName } from '#lib/countries.ts';
 	import { hostOf, listingMessage } from '#lib/features/explore/listings.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -38,7 +39,7 @@
 
 <h2>Upcoming events</h2>
 {#if !data.listings.ok}
-	<p class="form-error" role="alert">{listingMessage(data.listings.reason)}</p>
+	<FormError id="listings-error" message={listingMessage(data.listings.reason)} />
 {:else if data.listings.items.length === 0}
 	<p>No upcoming events from this organizer are listed.</p>
 {:else}

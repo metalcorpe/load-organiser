@@ -15,6 +15,7 @@
 		priceRows,
 		statusLabel
 	} from '#lib/features/explore/listings.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -178,7 +179,7 @@
 
 <section class="action save" aria-label="Save privately">
 	{#if form && 'error' in form}
-		<p class="form-error" role="alert">{listingMessage(form.error)}</p>
+		<FormError id="save-error" message={listingMessage(form.error)} />
 	{/if}
 	{#if !signedIn}
 		<a class="btn preset-tonal" href={signInToSave} data-sveltekit-reload>Sign in to save this privately</a>

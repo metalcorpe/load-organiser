@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Notice from '#lib/ui/Notice.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -40,7 +41,7 @@
 		</Notice>
 	{/if}
 
-	{#if message}<p class="form-error" role="alert" id="neon-error">{message}</p>{/if}
+	<FormError id="neon-error" {message} />
 
 	{#if !sent}
 		<p class="lede">Use Google or your email address. The first sign-in creates your account; if you already

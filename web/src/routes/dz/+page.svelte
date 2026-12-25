@@ -4,6 +4,7 @@
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
 	import { dzHref } from '#lib/features/explore/dz-map.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -54,7 +55,7 @@
 {#if data.view === 'map'}
 	<DropzoneMap q={data.q} country={data.country} {listHref} />
 {:else if data.result && !data.result.ok}
-	<p class="form-error" role="alert">{directoryMessage(data.result.reason)}</p>
+	<FormError id="directory-error" message={directoryMessage(data.result.reason)} />
 {:else if data.result && data.result.items.length === 0}
 	<!-- No match is a quiet result under the search; an empty directory is the empty state. -->
 	<section class={filtered ? 'empty-state quiet' : 'empty-state'} aria-labelledby="empty-heading">
