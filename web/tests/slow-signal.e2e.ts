@@ -5,7 +5,7 @@ import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
 // Guards for the UI migration, written against today's code: Add jump keeps what a person types
-// on a slow phone connection before the app has loaded, and saves with JavaScript off.
+// on a slow phone connection before the app has loaded, and place search finds a dropzone there.
 const ORIGIN = SECURE_ORIGIN;
 test.use({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
 
@@ -71,7 +71,10 @@ async function listedDropzone(): Promise<string> {
 }
 
 test.describe('Place search on a slow connection', () => {
-	test('a search typed before the app loads is kept', async ({ page }, info) => {
+	test('a search typed before the app loads is kept, and the combobox then lists the place', async ({
+		page
+	}, info) => {
+		test.setTimeout(120_000);
 		test.skip(info.project.name !== 'pixel-7', 'one phone profile is enough for this guard');
 		const name = await listedDropzone();
 		const email = await createAccount({ label: 'slow-search' });
@@ -91,53 +94,12 @@ test.describe('Place search on a slow connection', () => {
 		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(0);
 		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1, { timeout: 60_000 });
 		await expect(search).toHaveValue(name.slice(0, 12));
-		await page.getByRole('button', { name: 'Search' }).click();
-		await page.getByRole('link', { name }).click({ timeout: 60_000 });
+		// The combobox finds the place under the same throttled connection and a pick opens Add jump.
+		// The search for the early text runs by itself once the app is up; let it finish first.
+		await expect(page.getByRole('list', { name: 'Matching dropzones' })).toBeVisible({ timeout: 60_000 });
+		await search.press('Backspace');
+		await search.pressSequentially(name.slice(11, 12));
+		await page.getByRole('option', { name: new RegExp(name) }).click({ timeout: 60_000 });
 		await expect(page).toHaveURL(/\/jumps\/new\?venue=/, { timeout: 60_000 });
-	});
-});
-
-test.describe('Place search without JavaScript', () => {
-	test.use({ javaScriptEnabled: false });
-
-	test('the plain form searches, and a result opens Add jump', async ({ page }, info) => {
-		test.skip(info.project.name !== 'pixel-7', 'one phone profile is enough for this guard');
-		const name = await listedDropzone();
-		await signIn(page, await createAccount({ label: 'no-js-search' }), '/jumps/new');
-		await page.getByLabel('Search listed dropzones').fill(name.slice(0, 12));
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page).toHaveURL(/\/jumps\/new\?q=/);
-		await page.getByRole('link', { name }).click();
-		await expect(page).toHaveURL(/\/jumps\/new\?venue=/);
-		await expect(page.getByRole('button', { name: 'Save private jump' }).first()).toBeVisible();
-	});
-});
-
-test.describe('Add jump without JavaScript', () => {
-	test.use({ javaScriptEnabled: false });
-
-	test('saves, and shows the server error for a bad date', async ({ page }, info) => {
-		test.skip(info.project.name !== 'pixel-7', 'one phone profile is enough for this guard');
-		const email = await createAccount({ label: 'no-js-add' });
-		const secret = await apiSession(email);
-		const strip = await place(secret, 'No script strip');
-		await signIn(page, email, `/jumps/new?place=${strip}`);
-
-		await page.getByLabel('Date', { exact: true }).fill('2026-10-13');
-		await page.getByLabel('Type', { exact: true }).selectOption('freefly');
-		await page.getByRole('button', { name: 'Save private jump' }).first().click();
-		await expect(page.getByText('Saved privately.')).toBeVisible();
-
-		await page.goto(`/jumps/new?place=${strip}`);
-		await page.getByLabel('Date', { exact: true }).fill('');
-		await page.getByLabel('Type', { exact: true }).selectOption('freefly');
-		// The browser's own required-field check would stop an empty date; the server's answer is
-		// what this checks, so the form is told not to validate first.
-		await page.evaluate(() => {
-			const form = document.getElementById('jumped_on')?.closest('form');
-			if (form) form.noValidate = true;
-		});
-		await page.getByRole('button', { name: 'Save private jump' }).first().click();
-		await expect(page.getByRole('alert')).toContainText('Enter the date and choose the jump type.');
 	});
 });

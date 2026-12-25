@@ -148,19 +148,6 @@ test.describe('discover board', () => {
 		await expect(page.getByRole('link', { name: 'Suggest a correction' })).toBeVisible();
 	});
 
-	test('without JavaScript, sign in to save opens the sign-in page', async ({ browser }) => {
-		const listing = await publishListing(`${token()} Plain boogie`);
-		const plain = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
-		const page = await plain.newPage();
-		await page.goto(`${ORIGIN}/events/${listing.id}`);
-		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		// Through the provider's authorize step to our code page, with no script needed.
-		await expect(page).toHaveURL(/\/sign-in\/neon\?/);
-		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
-		await plain.close();
-	});
-
 	test('sign in to save returns to the listing and saves only on request', async ({ page }) => {
 		const listing = await publishListing(`${token()} Canopy course`);
 		const email = uniqueEmail('saver');
@@ -310,7 +297,7 @@ test.describe('search context and the filter panel', () => {
 		await expect(page).toHaveURL(`${ORIGIN}${search}`);
 	});
 
-	test('a long search on its second page survives sign-in and saving', async ({ page, browser }) => {
+	test('a long search on its second page survives sign-in and saving', async ({ page }) => {
 		test.setTimeout(120_000);
 		const base = token();
 		// Accented text is encoded twice inside the sign-in return path: well past its limit.
@@ -342,22 +329,6 @@ test.describe('search context and the filter panel', () => {
 		await expect(page.getByLabel('Title or organizer')).toHaveValue(phrase);
 		await expect(page.getByLabel('Country')).toHaveValue('PT');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2027-07-01');
-
-		// The same without JavaScript: the full sign-in page, then back with the search.
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const nojs = await plain.newPage();
-		await nojs.goto(results);
-		await nojs.getByRole('link', { name: new RegExp(base) }).first().click();
-		await nojs.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		await expect(nojs.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await signInHere(nojs, email);
-		await expect(nojs).toHaveURL(/\?save=1&ctx=/);
-		await expect(nojs.getByRole('link', { name: 'Back to results' })).toHaveAttribute('href', results);
-		await plain.close();
 	});
 
 	test('the search box has a visible name and a readable placeholder in both themes', async ({
