@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiCall, apiSession, createAccount, signInByCode } from './support/accounts.ts';
+import { randomBytes } from 'node:crypto';
+import { apiCall, apiSession, createAccount, reviewerSession, signInByCode } from './support/accounts.ts';
 import { openJumpSections } from './support/jump-form.ts';
 import { SECURE_ORIGIN } from './support/origins.ts';
 
@@ -55,6 +56,60 @@ test.describe('Add jump on a slow connection', () => {
 		await page.getByLabel('Type', { exact: true }).selectOption('belly');
 		await page.getByRole('button', { name: 'Save private jump' }).first().click();
 		await expect(page.getByText('Saved privately.')).toBeVisible({ timeout: 60_000 });
+	});
+});
+
+/** A listed dropzone made through the directory API; returns its name. */
+async function listedDropzone(): Promise<string> {
+	const name = `Sg${randomBytes(5).toString('hex')} Skydive`;
+	const created = await apiCall('POST', '/directory/venues', {
+		bearer: await reviewerSession(),
+		body: { name, country: 'ES', source_url: 'https://example.org/dz', checked_on: '2026-11-01' }
+	});
+	expect(created.status).toBe(201);
+	return name;
+}
+
+test.describe('Place search on a slow connection', () => {
+	test('a search typed before the app loads is kept', async ({ page }, info) => {
+		test.skip(info.project.name !== 'pixel-7', 'one phone profile is enough for this guard');
+		const name = await listedDropzone();
+		const email = await createAccount({ label: 'slow-search' });
+		await signIn(page, email, '/jumps');
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Network.enable');
+		await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+		await cdp.send('Network.emulateNetworkConditions', {
+			offline: false,
+			latency: 400,
+			downloadThroughput: 50_000,
+			uploadThroughput: 50_000
+		});
+		await page.goto('/jumps/new', { waitUntil: 'commit' });
+		const search = page.getByLabel('Search listed dropzones');
+		await search.fill(name.slice(0, 12));
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(0);
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1, { timeout: 60_000 });
+		await expect(search).toHaveValue(name.slice(0, 12));
+		await page.getByRole('button', { name: 'Search' }).click();
+		await page.getByRole('link', { name }).click({ timeout: 60_000 });
+		await expect(page).toHaveURL(/\/jumps\/new\?venue=/, { timeout: 60_000 });
+	});
+});
+
+test.describe('Place search without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the plain form searches, and a result opens Add jump', async ({ page }, info) => {
+		test.skip(info.project.name !== 'pixel-7', 'one phone profile is enough for this guard');
+		const name = await listedDropzone();
+		await signIn(page, await createAccount({ label: 'no-js-search' }), '/jumps/new');
+		await page.getByLabel('Search listed dropzones').fill(name.slice(0, 12));
+		await page.getByRole('button', { name: 'Search' }).click();
+		await expect(page).toHaveURL(/\/jumps\/new\?q=/);
+		await page.getByRole('link', { name }).click();
+		await expect(page).toHaveURL(/\/jumps\/new\?venue=/);
+		await expect(page.getByRole('button', { name: 'Save private jump' }).first()).toBeVisible();
 	});
 });
 
