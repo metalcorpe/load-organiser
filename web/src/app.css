@@ -8,6 +8,11 @@
    only what `@source inline` lists is generated. */
 @layer theme, base, components, utilities;
 
+/* Cascade: the app's own rules sit in `components` (or `base`), below Tailwind's utilities, so a
+   utility class in the markup overrides them without `!important`. Only rules that must beat
+   Skeleton's utilities stay unlayered: focus ring, placeholder, .badge, .visually-hidden, print
+   and reduced motion. */
+
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
@@ -110,17 +115,19 @@ body {
 	outline-offset: 3px;
 }
 
-h1,
-h2 {
-	font-family: var(--font-display);
-	font-weight: 600;
-}
+@layer components {
+	h1,
+	h2 {
+		font-family: var(--font-display);
+		font-weight: 600;
+	}
 
-h1 {
-	font-size: 1.75rem;
-	line-height: 1.2;
-	letter-spacing: -0.02em;
-	margin: 0.25rem 0 0.75rem;
+	h1 {
+		font-size: 1.75rem;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		margin: 0.25rem 0 0.75rem;
+	}
 }
 
 .visually-hidden {
@@ -135,142 +142,144 @@ h1 {
 	border: 0;
 }
 
-/* Around a data table that, with large text on a small screen, can be wider than the page: the
-   table scrolls sideways in here instead (scroll-region.ts gives the box a tab stop while it does).
-   The caption wraps within the part of the box that shows, so it is never cut off. */
-.table-scroll {
-	container-type: inline-size;
-	max-width: 100%;
-	overflow-x: auto;
-}
-
-.table-scroll caption {
-	max-width: 100cqi;
-}
-
-/* Text that can be one long unbroken string: a web address, an email, a handle. It may break
-   at any character, also inside a flex or grid item, so it never widens the page. */
-.wrap-anywhere {
-	overflow-wrap: anywhere;
-}
-
-.lede {
-	max-width: var(--measure);
-	color: var(--muted);
-	margin-top: 0;
-}
-
-/* Columns inside the frame of a primary page (navigation.ts, pageLayout). Below 60rem the
-   parts simply follow one another in source order, one column. From 60rem: .col-main on the
-   left, .col-side on the right from the top, and .col-main-end (optional) carrying on under
-   .col-main, so a page can keep its phone order and still lift side matter beside the top. */
-@media (min-width: 60rem) {
-	.columns {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 20rem;
-		grid-template-rows: auto 1fr;
-		grid-template-areas:
-			'main side'
-			'end side';
-		column-gap: 2.5rem;
-		align-items: start;
+@layer components {
+	/* Around a data table that, with large text on a small screen, can be wider than the page: the
+	   table scrolls sideways in here instead (scroll-region.ts gives the box a tab stop while it does).
+	   The caption wraps within the part of the box that shows, so it is never cut off. */
+	.table-scroll {
+		container-type: inline-size;
+		max-width: 100%;
+		overflow-x: auto;
 	}
 
-	.columns > .col-main {
-		grid-area: main;
+	.table-scroll caption {
+		max-width: 100cqi;
 	}
 
-	.columns > .col-side {
-		grid-area: side;
+	/* Text that can be one long unbroken string: a web address, an email, a handle. It may break
+	   at any character, also inside a flex or grid item, so it never widens the page. */
+	.wrap-anywhere {
+		overflow-wrap: anywhere;
 	}
 
-	.columns > .col-main-end {
-		grid-area: end;
-	}
-
-	/* Each column starts level with the other (above a component's own top margin). */
-	.columns > .col-main > :first-child,
-	.columns > .col-side > :first-child,
-	.columns > .col-main-end > :first-child {
+	.lede {
+		max-width: var(--measure);
+		color: var(--muted);
 		margin-top: 0;
 	}
-}
 
-/* A primary page with nothing for the side column (for example while selecting jumps) has
-   no columns: the main column alone at the frame's left edge, as wide as it is beside the
-   side column, never an empty side column. */
-@media (min-width: 60rem) {
-	.solo {
-		max-width: calc(var(--frame) - 2rem - 22.5rem);
+	/* Columns inside the frame of a primary page (navigation.ts, pageLayout). Below 60rem the
+	   parts simply follow one another in source order, one column. From 60rem: .col-main on the
+	   left, .col-side on the right from the top, and .col-main-end (optional) carrying on under
+	   .col-main, so a page can keep its phone order and still lift side matter beside the top. */
+	@media (min-width: 60rem) {
+		.columns {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 20rem;
+			grid-template-rows: auto 1fr;
+			grid-template-areas:
+				'main side'
+				'end side';
+			column-gap: 2.5rem;
+			align-items: start;
+		}
+
+		.columns > .col-main {
+			grid-area: main;
+		}
+
+		.columns > .col-side {
+			grid-area: side;
+		}
+
+		.columns > .col-main-end {
+			grid-area: end;
+		}
+
+		/* Each column starts level with the other (above a component's own top margin). */
+		.columns > .col-main > :first-child,
+		.columns > .col-side > :first-child,
+		.columns > .col-main-end > :first-child {
+			margin-top: 0;
+		}
 	}
-}
 
-/* Text in a column keeps the reading measure, however wide the column. */
-.col-main p,
-.col-main-end p {
-	max-width: var(--measure);
-}
-
-/* Shown beside the main column only: on one column it would push the main task down. */
-@media (max-width: 59.99rem) {
-	.wide-only {
-		display: none;
+	/* A primary page with nothing for the side column (for example while selecting jumps) has
+	   no columns: the main column alone at the frame's left edge, as wide as it is beside the
+	   side column, never an empty side column. */
+	@media (min-width: 60rem) {
+		.solo {
+			max-width: calc(var(--frame) - 2rem - 22.5rem);
+		}
 	}
-}
 
-/* Empty states: one pattern for "nothing here yet". A heading, a sentence or two specific to
-   the task, the main action (filled) and at most one other (outlined), on the plain card
-   surface. No illustration and no brand colour.
-   - .empty-state.quiet: a search or filter that found nothing. No card, a rule above, and a
-     way to clear the filter, so it reads as a result, not as a page.
-   - A failure is never an empty state: it uses the error tone (Notice tone="bad" or
-     .form-error) and says nothing was lost. */
-.empty-state {
-	margin: 1rem 0;
-	padding: 1rem 1.15rem 1.15rem;
-	border: 1px solid transparent;
-	box-shadow: var(--shadow-card);
-	border-radius: var(--radius);
-	background: var(--surface);
-}
+	/* Text in a column keeps the reading measure, however wide the column. */
+	.col-main p,
+	.col-main-end p {
+		max-width: var(--measure);
+	}
 
-.empty-state > h2,
-.empty-state > h3 {
-	margin: 0 0 0.35rem;
-	font-size: 1.15rem;
-}
+	/* Shown beside the main column only: on one column it would push the main task down. */
+	@media (max-width: 59.99rem) {
+		.wide-only {
+			display: none;
+		}
+	}
 
-.empty-state > p {
-	max-width: var(--measure);
-	margin: 0 0 0.5rem;
-}
+	/* Empty states: one pattern for "nothing here yet". A heading, a sentence or two specific to
+	   the task, the main action (filled) and at most one other (outlined), on the plain card
+	   surface. No illustration and no brand colour.
+	   - .empty-state.quiet: a search or filter that found nothing. No card, a rule above, and a
+	     way to clear the filter, so it reads as a result, not as a page.
+	   - A failure is never an empty state: it uses the error tone (Notice tone="bad" or
+	     .form-error) and says nothing was lost. */
+	.empty-state {
+		margin: 1rem 0;
+		padding: 1rem 1.15rem 1.15rem;
+		border: 1px solid transparent;
+		box-shadow: var(--shadow-card);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
 
-.empty-state > .actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.6rem;
-	margin: 0.85rem 0 0;
-}
+	.empty-state > h2,
+	.empty-state > h3 {
+		margin: 0 0 0.35rem;
+		font-size: 1.15rem;
+	}
 
-.empty-state > .actions + .hint {
-	margin-top: 0.75rem;
-}
+	.empty-state > p {
+		max-width: var(--measure);
+		margin: 0 0 0.5rem;
+	}
 
-.empty-state.quiet {
-	padding: 0.75rem 0 0;
-	border: 0;
-	border-top: 1px solid var(--border);
-	border-radius: 0;
-	background: none;
-}
+	.empty-state > .actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		margin: 0.85rem 0 0;
+	}
 
-.empty-state.quiet > h2,
-.empty-state.quiet > h3 {
-	font-size: 1rem;
-}
+	.empty-state > .actions + .hint {
+		margin-top: 0.75rem;
+	}
 
-.empty-state.quiet > .actions {
-	margin-top: 0.25rem;
+	.empty-state.quiet {
+		padding: 0.75rem 0 0;
+		border: 0;
+		border-top: 1px solid var(--border);
+		border-radius: 0;
+		background: none;
+	}
+
+	.empty-state.quiet > h2,
+	.empty-state.quiet > h3 {
+		font-size: 1rem;
+	}
+
+	.empty-state.quiet > .actions {
+		margin-top: 0.25rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -282,27 +291,29 @@ h1 {
 	}
 }
 
-.form {
-	display: grid;
-	gap: 1rem;
-	margin: 1rem 0;
-}
+@layer components {
+	.form {
+		display: grid;
+		gap: 1rem;
+		margin: 1rem 0;
+	}
 
-.field {
-	display: grid;
-	gap: 0.3rem;
-	min-width: 0;
-}
+	.field {
+		display: grid;
+		gap: 0.3rem;
+		min-width: 0;
+	}
 
-.field label {
-	font-weight: 650;
-}
+	.field label {
+		font-weight: 650;
+	}
 
-/* The visible name over a search box and its button (.search-row). */
-.search-label {
-	display: block;
-	margin: 0 0 0.3rem;
-	font-weight: 650;
+	/* The visible name over a search box and its button (.search-row). */
+	.search-label {
+		display: block;
+		margin: 0 0 0.3rem;
+		font-weight: 650;
+	}
 }
 
 /* Placeholder text: muted, which keeps 4.5:1 against a field in both themes (tokens.spec.ts),
@@ -312,78 +323,80 @@ h1 {
 	opacity: 1;
 }
 
-/* A checkbox or radio with its text: one 44px row, box beside the words. The text (often a
-   name someone typed) is the row's only flexible part, so it breaks inside a word only when
-   the word is wider than the space beside the box, instead of pushing the row off the page. */
-.choice {
-	display: flex;
-	gap: 0.5rem;
-	align-items: center;
-	min-height: 44px;
-	overflow-wrap: anywhere;
-}
+@layer components {
+	/* A checkbox or radio with its text: one 44px row, box beside the words. The text (often a
+	   name someone typed) is the row's only flexible part, so it breaks inside a word only when
+	   the word is wider than the space beside the box, instead of pushing the row off the page. */
+	.choice {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		min-height: 44px;
+		overflow-wrap: anywhere;
+	}
 
-.choice > input {
-	flex: none;
-	width: 1.15rem;
-	height: 1.15rem;
-	margin: 0;
-	accent-color: var(--accent);
-}
+	.choice > input {
+		flex: none;
+		width: 1.15rem;
+		height: 1.15rem;
+		margin: 0;
+		accent-color: var(--accent);
+	}
 
-/* What is wrong with one field, under it; the field points at it with aria-describedby. */
-.field-error {
-	margin: 0;
-	color: var(--bad-fg);
-	font-size: 0.9rem;
-	font-weight: 600;
-}
+	/* What is wrong with one field, under it; the field points at it with aria-describedby. */
+	.field-error {
+		margin: 0;
+		color: var(--bad-fg);
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
 
-.hint {
-	color: var(--muted);
-	font-size: 0.9rem;
-	margin: 0;
-}
+	.hint {
+		color: var(--muted);
+		font-size: 0.9rem;
+		margin: 0;
+	}
 
-.form-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem;
-	align-items: center;
-}
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
 
-.form-error {
-	max-width: var(--measure);
-	margin: 0;
-	padding: 0.6rem 0.8rem;
-	border-radius: 9px;
-	background: var(--bad-bg);
-	color: var(--bad-fg);
-	font-weight: 600;
-}
+	.form-error {
+		max-width: var(--measure);
+		margin: 0;
+		padding: 0.6rem 0.8rem;
+		border-radius: 9px;
+		background: var(--bad-bg);
+		color: var(--bad-fg);
+		font-weight: 600;
+	}
 
-.results {
-	list-style: none;
-	padding: 0;
-	margin: 0;
-}
+	.results {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
 
-.results > li {
-	border-bottom: 1px solid var(--border);
-	padding: 0.75rem 0;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.25rem 0.75rem;
-	align-items: baseline;
-}
+	.results > li {
+		border-bottom: 1px solid var(--border);
+		padding: 0.75rem 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		align-items: baseline;
+	}
 
-.tag {
-	border: 1px solid transparent;
-	background: var(--surface-soft);
-	border-radius: 999px;
-	padding: 0 0.5rem;
-	font-size: 0.85rem;
-	color: var(--muted);
+	.tag {
+		border: 1px solid transparent;
+		background: var(--surface-soft);
+		border-radius: 999px;
+		padding: 0 0.5rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
 }
 
 /* Short labels on cards: a listing's type or status. Sentence case, never a sentence. */
@@ -405,217 +418,219 @@ h1 {
 	color: var(--warn-fg);
 }
 
-/* A list of cards: spacing instead of row borders. */
-.results.cards {
-	display: grid;
-	gap: 0.6rem;
-	margin: 0.75rem 0;
-}
+@layer components {
+	/* A list of cards: spacing instead of row borders. */
+	.results.cards {
+		display: grid;
+		gap: 0.6rem;
+		margin: 0.75rem 0;
+	}
 
-.results.cards > li {
-	border-bottom: 0;
-	padding: 0;
-}
+	.results.cards > li {
+		border-bottom: 0;
+		padding: 0;
+	}
 
-/* A <summary> that opens a folded section, with a chevron that turns when it opens. Body text
-   colour: the chevron says it opens, and orange stays for actions and links. */
-details > summary,
-.disclosure {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	min-height: 44px;
-	color: var(--fg);
-	font-weight: 650;
-	cursor: pointer;
-	list-style: none;
-}
+	/* A <summary> that opens a folded section, with a chevron that turns when it opens. Body text
+	   colour: the chevron says it opens, and orange stays for actions and links. */
+	details > summary,
+	.disclosure {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 44px;
+		color: var(--fg);
+		font-weight: 650;
+		cursor: pointer;
+		list-style: none;
+	}
 
-details > summary::-webkit-details-marker,
-.disclosure::-webkit-details-marker {
-	display: none;
-}
+	details > summary::-webkit-details-marker,
+	.disclosure::-webkit-details-marker {
+		display: none;
+	}
 
-details > summary::after,
-.disclosure::after {
-	content: '';
-	width: 0.45rem;
-	height: 0.45rem;
-	border-right: 2px solid currentColor;
-	border-bottom: 2px solid currentColor;
-	transform: translateY(-2px) rotate(45deg);
-	transition: transform 120ms ease-out;
-}
+	details > summary::after,
+	.disclosure::after {
+		content: '';
+		width: 0.45rem;
+		height: 0.45rem;
+		border-right: 2px solid currentColor;
+		border-bottom: 2px solid currentColor;
+		transform: translateY(-2px) rotate(45deg);
+		transition: transform 120ms ease-out;
+	}
 
-details[open] > summary::after,
-details[open] > .disclosure::after {
-	transform: translateY(2px) rotate(-135deg);
-}
+	details[open] > summary::after,
+	details[open] > .disclosure::after {
+		transform: translateY(2px) rotate(-135deg);
+	}
 
-/* Listing type cues: a tinted tile and a coloured tag, each type with its own icon too. */
-.type-boogie {
-	--type-bg: var(--boogie-bg);
-	--type-fg: var(--boogie-fg);
-}
+	/* Listing type cues: a tinted tile and a coloured tag, each type with its own icon too. */
+	.type-boogie {
+		--type-bg: var(--boogie-bg);
+		--type-fg: var(--boogie-fg);
+	}
 
-.type-camp {
-	--type-bg: var(--camp-bg);
-	--type-fg: var(--camp-fg);
-}
+	.type-camp {
+		--type-bg: var(--camp-bg);
+		--type-fg: var(--camp-fg);
+	}
 
-.type-course {
-	--type-bg: var(--course-bg);
-	--type-fg: var(--course-fg);
-}
+	.type-course {
+		--type-bg: var(--course-bg);
+		--type-fg: var(--course-fg);
+	}
 
-.type-event {
-	--type-bg: var(--event-bg);
-	--type-fg: var(--event-fg);
-}
+	.type-event {
+		--type-bg: var(--event-bg);
+		--type-fg: var(--event-fg);
+	}
 
-.type-tag {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	color: var(--type-fg);
-	font-size: 0.85rem;
-	font-weight: 600;
-}
+	.type-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		color: var(--type-fg);
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
 
-.type-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	padding: 0.15rem 0.65rem;
-	border-radius: 999px;
-	background: var(--type-bg);
-	color: var(--type-fg);
-	font-size: 0.85rem;
-	font-weight: 600;
-}
+	.type-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.15rem 0.65rem;
+		border-radius: 999px;
+		background: var(--type-bg);
+		color: var(--type-fg);
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
 
-/* Shared page structure for design E: sections as cards, readable label/value lists, form groups. */
-h2 {
-	font-size: 1.25rem;
-	line-height: 1.25;
-	margin: 1.5rem 0 0.5rem;
-}
+	/* Shared page structure for design E: sections as cards, readable label/value lists, form groups. */
+	h2 {
+		font-size: 1.25rem;
+		line-height: 1.25;
+		margin: 1.5rem 0 0.5rem;
+	}
 
-.card > h2:first-child,
-.card > h3:first-child {
-	margin-top: 0;
-}
+	.card > h2:first-child,
+	.card > h3:first-child {
+		margin-top: 0;
+	}
 
-dl {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 0.35rem 1rem;
-	margin: 0.75rem 0;
-}
-
-dt {
-	color: var(--muted);
-}
-
-dd {
-	margin: 0;
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-@media (max-width: 30rem) {
 	dl {
-		grid-template-columns: 1fr;
-		gap: 0.1rem;
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.35rem 1rem;
+		margin: 0.75rem 0;
+	}
+
+	dt {
+		color: var(--muted);
 	}
 
 	dd {
-		margin-bottom: 0.5rem;
+		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
-}
 
-fieldset {
-	margin: 0;
-	padding: 0.75rem 1rem 1rem;
-	min-width: 0;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-}
+	@media (max-width: 30rem) {
+		dl {
+			grid-template-columns: 1fr;
+			gap: 0.1rem;
+		}
 
-legend {
-	padding: 0 0.35rem;
-	font-weight: 650;
-}
+		dd {
+			margin-bottom: 0.5rem;
+		}
+	}
 
-/* A list of things as row cards (gear, saved, plans, places, people). The first link in a row
-   with .title covers the row, so the whole row is one tap target. */
-.results.rows {
-	display: grid;
-	gap: 0.5rem;
-	margin: 0.5rem 0 1rem;
-}
+	fieldset {
+		margin: 0;
+		padding: 0.75rem 1rem 1rem;
+		min-width: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
 
-.results.rows > li {
-	position: relative;
-	display: grid;
-	gap: 0.15rem;
-	padding: 0.75rem 0.9rem;
-	border-bottom: 0;
-	border-radius: var(--radius);
-	background: var(--surface);
-	border: 1px solid transparent;
-	box-shadow: var(--shadow-card);
-}
+	legend {
+		padding: 0 0.35rem;
+		font-weight: 650;
+	}
 
-.results.rows > li > a.title {
-	color: var(--fg);
-	font-weight: 600;
-	text-decoration: none;
-}
+	/* A list of things as row cards (gear, saved, plans, places, people). The first link in a row
+	   with .title covers the row, so the whole row is one tap target. */
+	.results.rows {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0.5rem 0 1rem;
+	}
 
-/* Each row is a grid of its own, so one long word in a name (a compound place name) would keep
-   its whole width and push the row past the screen; it breaks instead, only when it alone does
-   not fit a line. */
-.results.rows > li > .title,
-.results.rows > li > .meta {
-	overflow-wrap: anywhere;
-}
+	.results.rows > li {
+		position: relative;
+		display: grid;
+		gap: 0.15rem;
+		padding: 0.75rem 0.9rem;
+		border-bottom: 0;
+		border-radius: var(--radius);
+		background: var(--surface);
+		border: 1px solid transparent;
+		box-shadow: var(--shadow-card);
+	}
 
-.results.rows > li > a.title::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	border-radius: var(--radius);
-}
+	.results.rows > li > a.title {
+		color: var(--fg);
+		font-weight: 600;
+		text-decoration: none;
+	}
 
-.results.rows > li:has(> a.title):hover {
-	border-color: var(--accent);
-}
+	/* Each row is a grid of its own, so one long word in a name (a compound place name) would keep
+	   its whole width and push the row past the screen; it breaks instead, only when it alone does
+	   not fit a line. */
+	.results.rows > li > .title,
+	.results.rows > li > .meta {
+		overflow-wrap: anywhere;
+	}
 
-.results.rows > li:has(> a.title:focus-visible) {
-	outline: 3px solid var(--focus);
-	outline-offset: 2px;
-}
+	.results.rows > li > a.title::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: var(--radius);
+	}
 
-.results.rows > li > a.title:focus-visible {
-	outline: none;
-}
+	.results.rows > li:has(> a.title):hover {
+		border-color: var(--accent);
+	}
 
-/* Every other control in a row, however deep, stays above the row link and clickable. */
-.results.rows > li a:not(.title),
-.results.rows > li button,
-.results.rows > li input,
-.results.rows > li select,
-.results.rows > li textarea,
-.results.rows > li label,
-.results.rows > li summary {
-	position: relative;
-	z-index: 1;
-}
+	.results.rows > li:has(> a.title:focus-visible) {
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
+	}
 
-.results.rows .meta {
-	color: var(--muted);
-	font-size: 0.9rem;
+	.results.rows > li > a.title:focus-visible {
+		outline: none;
+	}
+
+	/* Every other control in a row, however deep, stays above the row link and clickable. */
+	.results.rows > li a:not(.title),
+	.results.rows > li button,
+	.results.rows > li input,
+	.results.rows > li select,
+	.results.rows > li textarea,
+	.results.rows > li label,
+	.results.rows > li summary {
+		position: relative;
+		z-index: 1;
+	}
+
+	.results.rows .meta {
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
 }
 
 /* Printing: the page content only, black on white. The app header, tab bar, footer and
@@ -660,11 +675,13 @@ legend {
 	margin: 10mm;
 }
 
-/* A standalone "Suggest a correction" link after a listing: a full-size touch target. */
-.correction a {
-	display: inline-flex;
-	align-items: center;
-	min-height: 44px;
+@layer components {
+	/* A standalone "Suggest a correction" link after a listing: a full-size touch target. */
+	.correction a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
 }
 
 /* Skeleton's .btn, .card and form fields: the parts the app adds.
