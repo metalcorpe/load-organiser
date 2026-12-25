@@ -31,6 +31,19 @@
 					? `Until ${formatDay(o.until)}`
 					: 'All recorded jumps'
 	);
+	const META = 'mb-2 mt-0 text-[0.92rem] text-muted print:text-[8pt] print:text-black';
+	// A paper-logbook table. Printed: one sheet a page, the header repeating if a sheet still
+	// breaks, a row tall enough to sign by hand. `.num`, `.date` and `.sign` mark cells.
+	const TABLE = [
+		'mb-6 w-full min-w-[52rem] border-collapse text-[0.88rem] tabular-nums',
+		'[&_:is(th,td)]:border [&_:is(th,td)]:border-line [&_:is(th,td)]:px-[0.4rem] [&_:is(th,td)]:py-[0.3rem] [&_:is(th,td)]:text-start [&_:is(th,td)]:align-top',
+		'[&_thead_th]:bg-surface-soft [&_tfoot_:is(th,td)]:font-semibold',
+		'[&_.num]:whitespace-nowrap [&_.num]:text-end [&_.date]:whitespace-nowrap [&_.sign]:w-36',
+		'print:m-0 print:min-w-0 print:text-[8.5pt] print:[.logbook+&]:break-before-page',
+		'print:[&_:is(th,td)]:border-[0.6pt] print:[&_:is(th,td)]:border-black print:[&_:is(th,td)]:text-black',
+		'print:[&_thead_th]:border-b-[1.2pt] print:[&_thead_th]:bg-transparent',
+		'print:[&_thead]:table-header-group print:[&_tfoot]:table-row-group print:[&_tr]:break-inside-avoid print:[&_tbody_td]:h-[9mm]'
+	].join(' ');
 	const totals = (t: Totals) => `${count(t.jumps)} · freefall ${formatFreefall(t.freefall)}`;
 </script>
 
@@ -39,7 +52,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="print-root">
+<div class="print-root print:text-[8.5pt] print:text-black print:[page:logbook]">
 	<div class="no-print">
 		<p><a href="/profile/data">Your data</a> · <a href="/history">History and statistics</a></p>
 		<h1>Printable logbook</h1>
@@ -51,7 +64,7 @@
 
 		<!-- novalidate: the server checks the dates; WebKit otherwise blocks the submit
 		     silently on a date field it considers half-filled. -->
-		<form method="GET" class="options" aria-label="What to print" novalidate>
+		<form method="GET" class="mb-2 mt-4 flex flex-wrap items-end gap-x-4 gap-y-3" aria-label="What to print" novalidate>
 			<div class="field">
 				<label for="print-from">From</label>
 				<input id="print-from" name="from" type="date" defaultValue={o.from} />
@@ -94,9 +107,9 @@
 	{:else if pages.length === 0}
 		<p class="hint">No jumps recorded {o.from || o.until ? 'in these dates' : 'yet'}.</p>
 	{:else}
-		<section class="sheet" aria-labelledby="sheet-title">
-			<h2 id="sheet-title">Logbook{o.owner ? ` of ${o.owner}` : ''}</h2>
-			<p class="sheet-meta">
+		<section aria-labelledby="sheet-title">
+			<h2 id="sheet-title" class="mb-1 mt-5 print:mb-[1mm] print:mt-0 print:text-[12pt]">Logbook{o.owner ? ` of ${o.owner}` : ''}</h2>
+			<p class={META}>
 				{range} · {count(r.jumps.length)} · printed from Load Organiser. Entries are the jumper's own
 				records; a signature is the signer's own confirmation.
 			</p>
@@ -104,7 +117,7 @@
 				<FormError id="form-error-2" message={`Only the first ${count(r.jumps.length)} are shown: one printout holds at most ${count(MAX_PRINT_JUMPS)}. Choose a shorter date range, such as a year at a time, to print the rest. Totals brought forward carry on from the earlier jumps.`} />
 			{/if}
 			{#if last}
-				<p class="sheet-meta" role="status">
+				<p class={META} role="status">
 					Total to date: {totals(last.toDate)}.
 					{#if r.before.jumps > 0}Includes {count(r.before.jumps)} recorded before this range.{/if}
 					Freefall adds only jumps with a recorded freefall time.
@@ -113,10 +126,10 @@
 
 			<!-- Wider than a phone: the scrolling region takes focus so it scrolls by keyboard too. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div class="scroll" role="region" aria-label="Logbook sheets" tabindex="0">
+			<div class="overflow-x-auto print:overflow-visible" role="region" aria-label="Logbook sheets" tabindex="0">
 				{#each pages as p (p.number)}
-					<table class="logbook">
-						<caption>Sheet {p.number} of {pages.length}</caption>
+					<table class="logbook {TABLE}">
+						<caption class="pb-1 text-start font-semibold">Sheet {p.number} of {pages.length}</caption>
 						<thead>
 							<tr>
 								<th scope="col" class="num">No.</th>
@@ -169,138 +182,3 @@
 		</section>
 	{/if}
 </div>
-
-<style>
-	.options {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: end;
-		gap: 0.75rem 1rem;
-		margin: 1rem 0 0.5rem;
-	}
-
-	.sheet h2 {
-		margin: 1.25rem 0 0.25rem;
-	}
-
-	.sheet-meta {
-		margin: 0 0 0.5rem;
-		color: var(--muted);
-		font-size: 0.92rem;
-	}
-
-	.scroll {
-		overflow-x: auto;
-	}
-
-	.logbook {
-		width: 100%;
-		min-width: 52rem;
-		border-collapse: collapse;
-		margin: 0 0 1.5rem;
-		font-size: 0.88rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.logbook caption {
-		text-align: start;
-		font-weight: 600;
-		padding-block-end: 0.25rem;
-	}
-
-	.logbook th,
-	.logbook td {
-		border: 1px solid var(--border);
-		padding: 0.3rem 0.4rem;
-		text-align: start;
-		vertical-align: top;
-	}
-
-	.logbook thead th {
-		background: var(--surface-soft);
-	}
-
-	.logbook .num {
-		text-align: end;
-		white-space: nowrap;
-	}
-
-	.logbook .date {
-		white-space: nowrap;
-	}
-
-	.logbook .sign {
-		width: 9rem;
-	}
-
-	.logbook tfoot th,
-	.logbook tfoot td {
-		font-weight: 600;
-	}
-
-	@media print {
-		/* Only the sheet prints: no options, notices or links. */
-		:global(main > :not(.print-root)) {
-			display: none !important;
-		}
-
-		.print-root {
-			page: logbook;
-			font-size: 8.5pt;
-			color: #000;
-		}
-
-		.sheet h2 {
-			margin: 0 0 1mm;
-			font-size: 12pt;
-		}
-
-		.sheet-meta {
-			color: #000;
-			font-size: 8pt;
-		}
-
-		.scroll {
-			overflow: visible;
-		}
-
-		.logbook {
-			min-width: 0;
-			font-size: 8.5pt;
-			margin: 0;
-		}
-
-		/* One sheet a printed page; the header repeats if a sheet still breaks. */
-		.logbook + .logbook {
-			break-before: page;
-		}
-
-		.logbook thead {
-			display: table-header-group;
-		}
-
-		.logbook tfoot {
-			display: table-row-group;
-		}
-
-		.logbook tr {
-			break-inside: avoid;
-		}
-
-		.logbook th,
-		.logbook td {
-			border: 0.6pt solid #000;
-			color: #000;
-		}
-
-		.logbook thead th {
-			background: none;
-			border-bottom-width: 1.2pt;
-		}
-
-		/* Room to sign by hand. */
-		.logbook tbody td {
-			height: 9mm;
-		}
-	}
-</style>

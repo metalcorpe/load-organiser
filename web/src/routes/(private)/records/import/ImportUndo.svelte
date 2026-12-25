@@ -33,7 +33,7 @@
 	const errorId = $derived(`undo-error-${importId}`);
 </script>
 
-<form method="POST" action="?/undo" class="form undo" novalidate use:enhance>
+<form method="POST" action="?/undo" class="form m-0 mt-2 gap-2" novalidate use:enhance>
 	<FormError id={errorId} message={error} />
 	<input type="hidden" name="id" value={importId} />
 	<label class="choice"
@@ -55,10 +55,3 @@
 		>
 	</div>
 </form>
-
-<style>
-	.undo {
-		margin: 0.5rem 0 0;
-		gap: 0.5rem;
-	}
-</style>

@@ -230,18 +230,18 @@
 			</Notice>
 
 			{#if check.new_places.length > 0}
-				<h3>New private places ({n(check.new_places.length)})</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">New private places ({n(check.new_places.length)})</h3>
 				<p class="hint">
 					Created in {countryName(choices.country)} and seen only by you. You can rename them or
 					link them to a listed dropzone later under Private places.
 				</p>
-				<ul class="places">
+				<ul class="mb-3 mt-1 pl-5">
 					{#each check.new_places as name, i (i)}<li>{name}</li>{/each}
 				</ul>
 			{/if}
 
 			{#if check.sample.length > 0}
-				<h3>First rows as they will be saved</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">First rows as they will be saved</h3>
 				<ul class="results rows" aria-label="First rows to import">
 					{#each check.sample as row (row.row)}
 						<li>
@@ -269,16 +269,16 @@
 									>Deployment {n(row.deployment_altitude)} {row.altitude_unit}</span
 								>{/if}
 							{#if row.other_gear}<span class="meta">Gear: {row.other_gear}</span>{/if}
-							{#if row.notes}<span class="meta notes">{row.notes}</span>{/if}
+							{#if row.notes}<span class="meta">{row.notes}</span>{/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
 
 			{#if check.problems_total > 0}
-				<h3>Skipped rows ({n(check.problems_total)})</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">Skipped rows ({n(check.problems_total)})</h3>
 				<p class="hint">Row 1 is the first row under the headings.</p>
-				<ul class="problems" aria-label="Skipped rows">
+				<ul class="mb-3 mt-1 pl-5" aria-label="Skipped rows">
 					{#each check.problems as problem (problem.row)}
 						<li>Row {problem.row}: {rowProblem(problem.code)}.</li>
 					{/each}
@@ -322,7 +322,7 @@
 						Rows in this file by year. Choose the dates to import (both are included), then check
 						again to see what will be saved. Leave both empty for every row.
 					</p>
-					<ul class="years" aria-label="Rows by year">
+					<ul class="mb-3 mt-1 pl-5" aria-label="Rows by year">
 						{#each check.years as entry (entry.year)}
 							<li>{entry.year}: {rows(entry.rows)}</li>
 						{/each}
@@ -417,22 +417,3 @@
 		</ul>
 	{/if}
 </section>
-
-<style>
-	h3 {
-		font-size: 1.05rem;
-		margin: 1rem 0 0.35rem;
-	}
-
-	.places,
-	.problems,
-	.years {
-		margin: 0.25rem 0 0.75rem;
-		padding-left: 1.25rem;
-	}
-
-	.notes {
-		overflow-wrap: anywhere;
-	}
-
-</style>
