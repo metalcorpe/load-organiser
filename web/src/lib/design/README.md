@@ -107,3 +107,27 @@ script reads must be declared outside `app.css`, for example in `layout.css` or 
   exceeded. `scripts/verify.sh` runs it in the web stage.
 - Do not raise a limit to make a change fit. Find the bytes: unused classes (check the `@source`
   lists), duplicated rules, arbitrary values that a scale step would cover.
+
+Headroom, measured 2026-12-25: CSS 19,935 of 20,480 B gzip; `/` JS 63,473 of 63,689. Re-measure
+with `npm run build && npm run budget`.
+
+Where bytes can still come from:
+
+- Snap arbitrary values that are off the scale to a token or a scale step: `min-h-[44px]` to
+  `min-h-11`, `shadow-[var(--shadow-card)]` to a shadow-card token, `my-[0.35rem]` to a step.
+- Stop `.field` from `@apply`-ing Skeleton's `input`, `select` and `textarea`.
+- Leaflet's CSS (about 6.5 KB) counts in the CSS total.
+
+Two traps with `@source` in `src/app.css`:
+
+- Every new folder of `.svelte` files that uses utilities needs its own `@source` line, or its
+  classes are silently dropped.
+- A name in the `@source not inline` list (for example `hidden`) produces no class, even when the
+  markup uses it.
+
+## Utilities and scoped styles
+
+Utilities live in the `utilities` layer; a component's `<style>` block is unlayered, so a scoped
+rule beats a utility on the same property whatever the order. Do not put utilities on an element
+that a scoped rule styles (by its class or its tag): the scoped rule wins. Style it in one place,
+either in the scoped block or with utilities. Component styles are not wrapped in layers.

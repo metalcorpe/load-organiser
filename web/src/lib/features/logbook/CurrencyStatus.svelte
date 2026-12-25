@@ -30,7 +30,7 @@
 	const id = $props.id();
 </script>
 
-<section class="currency {status.kind}" aria-labelledby="{id}-title">
+<section class="panel currency {status.kind}" aria-labelledby="{id}-title">
 	<h2 id="{id}-title">Jump currency</h2>
 	{#if status.kind === 'no_licence'}
 		<p><a href="/profile/preferences#licence-heading">Set your licence</a> to see your jump currency.</p>
@@ -55,10 +55,6 @@
 	.currency {
 		margin: 0.75rem 0 1rem;
 		padding: 0.75rem 1rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
 	}
 
 	.currency.lapsed {
