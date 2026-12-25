@@ -10,7 +10,7 @@
 
 	/**
 	 * "Change many jumps": tick jumps, choose what they all get, check the change, apply it.
-	 * Plain named inputs in plain forms, so it works without JavaScript; what was chosen
+	 * Plain named inputs in plain forms; what was chosen
 	 * comes back from the server (`batchForm`) so nothing is lost when a check is refused.
 	 */
 	let {

@@ -85,8 +85,8 @@ script reads must be declared outside `app.css`, for example in `layout.css` or 
 
 ## Forms
 
-- Superforms (`sveltekit-superforms`) with a Valibot schema. Every form works without JavaScript:
-  it is a plain post, and Superforms enhances it.
+- Superforms (`sveltekit-superforms`) with a Valibot schema. Forms are
+  posts that Superforms enhances; there is no no-JavaScript fallback.
 - Field rules come from the generated API contract: `contractRule(schema, 'field')`
   (`src/lib/forms/contract-rule.ts`) returns the contract's rule without its optional wrapper.
 - A field component takes its value as a `$bindable()` prop, so the page binds it to the form

@@ -62,7 +62,7 @@
 	</div>
 </form>
 
-<!-- Two addresses, not a client-side toggle: each view can be shared and works without JS. -->
+<!-- Two addresses, not a client-side toggle: each view can be shared. -->
 <nav class={VIEWS} aria-label="Show dropzones as">
 	<a class={VIEW_LINK} href={listHref} aria-current={data.view === 'list' ? 'page' : undefined}
 		>List</a

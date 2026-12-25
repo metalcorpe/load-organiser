@@ -39,8 +39,7 @@
 	/**
 	 * The private jump form (#153), for both a new entry and an edit. Its fields are the page's
 	 * form store (`fields`, bound): the saved jump, or the refused submission as sent, so nothing
-	 * typed is lost on a refusal. Every field is a plain named input, so the form also posts
-	 * without JavaScript. Gear is optional: nothing is preselected, and an unknown answer is
+	 * typed is lost on a refusal. Every field is a plain named input. Gear is optional: nothing is preselected, and an unknown answer is
 	 * simply no selection.
 	 */
 	let {
@@ -175,7 +174,7 @@
 	}
 
 	// A tandem asks whether you were the instructor or the passenger (a passenger tandem adds no
-	// currency). Shown for a saved or echoed tandem without JS, and follows the select with it.
+	// currency). Shown for a tandem; follows the select.
 	const tandem = $derived(fields.jump_type === 'tandem');
 	// Gear ticked before (a refused save's echo, or a kept draft) that the list does not show
 	// now because it was slow to load: carried along unseen, so saving or keeping the draft

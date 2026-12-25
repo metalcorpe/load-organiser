@@ -18,8 +18,8 @@
 	} from '#lib/features/explore/listings.ts';
 
 	/**
-	 * Search and filters of the events board: a GET form, so they live in the URL and work
-	 * without JavaScript. `defaultValue` keeps text typed before hydration; the key resets the
+	 * Search and filters of the events board: a GET form, so they live in the URL.
+	 * `defaultValue` keeps text typed before hydration; the key resets the
 	 * fields when the URL's filters change (Clear filters, back/forward).
 	 */
 	let { data }: { data: PageData } = $props();

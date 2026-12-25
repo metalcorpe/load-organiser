@@ -1,6 +1,6 @@
 /**
- * Logbook search and filters, parsed from the /jumps URL (a plain GET form, so it works
- * without JavaScript and every filter stays in the address). Only well-formed values
+ * Logbook search and filters, parsed from the /jumps URL (a plain GET form, so every
+ * filter stays in the address). Only well-formed values
  * pass; anything else is dropped, as on the listings board. Client-safe.
  */
 import { JUMP_TYPE_LABEL } from './jumps.ts';

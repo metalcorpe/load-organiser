@@ -15,8 +15,7 @@
 
 	/**
 	 * The component form (add and edit). Its fields are the page's form store (`fields`, bound),
-	 * so nothing typed is lost when the server refuses a send; every field is a plain named input,
-	 * so it also posts without JavaScript.
+	 * so nothing typed is lost when the server refuses a send; every field is a plain named input.
 	 */
 	let {
 		fields = $bindable(),

@@ -8,8 +8,7 @@
 	/**
 	 * The Map view of the directory. Nothing loads until the visitor presses "Show map": then
 	 * the points come from /dz/points, Leaflet (a separate chunk) draws OpenStreetMap tiles, and
-	 * the choice is kept for this browser session. Without JavaScript only the note pointing to
-	 * the list renders.
+	 * the choice is kept for this browser session.
 	 */
 	let { q, country, listHref }: { q: string; country: string; listHref: string } = $props();
 

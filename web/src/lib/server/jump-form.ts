@@ -68,7 +68,7 @@ export function jumpBody(f: JumpFields): { body: JumpBody } | { error: string } 
 		body: {
 			jumped_on: jumpedOn,
 			jump_type: jumpType,
-			// Only a tandem has a role; the form hides it otherwise, but sends it without JS.
+			// Only a tandem has a role; drop it for any other type.
 			tandem_role: jumpType === 'tandem' && TANDEM_ROLES.includes(f.tandem_role) ? f.tandem_role : null,
 			venue_id: isUuid(venue) ? venue : null,
 			place_id: isUuid(place) ? place : null,

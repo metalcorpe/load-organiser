@@ -74,7 +74,7 @@ describe('jumpBody', () => {
 		expect(role({ jump_type: 'tandem', tandem_role: 'instructor' })).toBe('instructor');
 		expect(role({ jump_type: 'tandem', tandem_role: '' })).toBeNull();
 		expect(role({ jump_type: 'tandem', tandem_role: 'pilot' })).toBeNull();
-		// Hidden for another type, but sent without JavaScript: dropped.
+		// Sent for another type: dropped.
 		expect(role({ jump_type: 'belly', tandem_role: 'passenger' })).toBeNull();
 	});
 

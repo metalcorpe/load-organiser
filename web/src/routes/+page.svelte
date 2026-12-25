@@ -41,7 +41,7 @@
 
 {#if !data.result.ok && data.result.kind === 'invalid'}
 	<!-- Not an alert: the field itself carries the error and has focus. A pointer for anyone
-	     who scrolls here, also without JavaScript. -->
+	     who scrolls here. -->
 	<p class="board-note">
 		No events shown until the dates are corrected. <a href="#to">Correct the “To” date</a>
 	</p>

@@ -44,7 +44,7 @@ export const jumpForm = v.object({
 		// Kept as text: the select posts one of the contract's types.
 		v.check((value) => v.is(contractRule(vJumpIn, 'jump_type'), value), 'jump_type_invalid')
 	),
-	// Sent without JavaScript for any type; only a tandem's known role is used.
+	// May arrive for any type; only a tandem's known role is used.
 	tandem_role: capped(12),
 	jump_number: capped(12, 'jump_number_invalid'),
 	freefall_seconds: capped(12, 'freefall_invalid'),

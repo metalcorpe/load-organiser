@@ -3,7 +3,7 @@ import { OFFLINE_MESSAGE } from '#lib/offline.ts';
 
 /*
  * What every page's forms get once the app has loaded (the root layout). Forms are plain
- * posts or Superforms-enhanced posts; both work without JavaScript.
+ * posts or Superforms-enhanced posts.
  */
 
 /**
@@ -47,7 +47,7 @@ let errorIds = 0;
  * A plain post (not enhanced) that was refused comes back as a new page with the action's
  * result (`actionData`). Focus moves to the problem, so a screen reader announces it and it is
  * in view: the first field the page marked invalid, else the first form error (and the field its
- * code names, focus-error.ts). Without JavaScript nothing moves, as before.
+ * code names, focus-error.ts).
  */
 export function focusReturnedError(actionData: unknown): void {
 	if (!actionData || typeof actionData !== 'object') return;

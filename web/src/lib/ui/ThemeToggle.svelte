@@ -4,7 +4,7 @@
 
 	/**
 	 * The one theme control, in the header for guests and members: each press moves to the next
-	 * choice (device setting, light, dark). A plain form, so it works without JavaScript; the
+	 * choice (device setting, light, dark). A plain form; the
 	 * full page load that follows is rendered by the server in the new theme, without a flash.
 	 */
 	let { theme }: { theme: Theme } = $props();

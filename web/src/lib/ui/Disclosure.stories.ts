@@ -12,7 +12,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'A folded group of optional fields (the jump form’s sections). Its initial state comes from the server, so it works without JavaScript; after that only the person opens or closes it. Folded fields are still part of the form and are sent.'
+					'A folded group of optional fields (the jump form’s sections). Its initial state comes from the server; after that only the person opens or closes it. Folded fields are still part of the form and are sent.'
 			}
 		}
 	},
