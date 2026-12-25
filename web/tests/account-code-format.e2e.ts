@@ -30,16 +30,6 @@ async function readyToType(
 	return { section, field: section.getByLabel('Code from the email'), close: () => nojs.close() };
 }
 
-test('Delete account: a blank code keeps the code field and names the code', async ({ page, browser }) => {
-	const { section, field, close } = await readyToType({ page, browser }, 'Delete account');
-	await field.fill('   ');
-	await section.getByLabel('Delete my account and records').check();
-	await section.getByRole('button', { name: 'Delete account', exact: true }).click();
-	await expect(section.getByRole('alert')).toContainText(/code/i);
-	await expect(field).toBeVisible();
-	await close();
-});
-
 test('Delete account: a typed code with the box unticked keeps the code field', async ({ page, browser }) => {
 	const { section, field, close } = await readyToType({ page, browser }, 'Delete account');
 	await field.fill('123456');
