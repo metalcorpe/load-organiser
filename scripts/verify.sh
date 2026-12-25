@@ -157,7 +157,7 @@ stage_backend() {
 
 stage_web() {
   log "web: install, check, unit tests, build"
-  (cd "$W" && { [ -z "${CI:-}" ] || npm ci; } && npm run check && npm run test:unit && npm run build && npm run budget)
+  (cd "$W" && { [ -z "${CI:-}" ] || npm ci; } && npm run check && npm run test:unit && npm run build && node scripts/budget.ts --migration)
   WEB_BUILT=yes
 }
 

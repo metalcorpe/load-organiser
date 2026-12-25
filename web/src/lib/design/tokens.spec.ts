@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // The generated CSS must be what Style Dictionary builds from the token files now.
 describe('generated tokens', () => {
-	for (const config of ['sd.light.json', 'sd.dark.json']) {
+	for (const config of ['sd.light.json', 'sd.dark.json', 'sd.skeleton.mjs']) {
 		it(`${config} output is up to date (npm run tokens:build)`, async () => {
 			const sd = new StyleDictionary(config, { verbosity: 'silent' });
 			const files = await sd.formatPlatform('css');
@@ -113,4 +113,67 @@ describe('tab bar over content', () => {
 			}
 		}
 	}
+});
+
+// The Skeleton theme (graphite) is generated from the same tokens: its fills must be readable.
+// Check the committed file, so the test sees what the browser gets: light values first, then
+// the dark ones inside the prefers-color-scheme block, then the two forced-theme blocks.
+describe('skeleton theme', () => {
+	const css = readFileSync('src/lib/design/skeleton-theme.css', 'utf8');
+	const section = (start: string, end: string) => {
+		const from = css.indexOf(start);
+		expect(from, start).toBeGreaterThanOrEqual(0);
+		const to = end ? css.indexOf(end, from + start.length) : css.length;
+		return css.slice(from, to < 0 ? css.length : to);
+	};
+	const blocks: Record<string, string> = {
+		light: section(':root,', '@media'),
+		dark: section('@media (prefers-color-scheme: dark)', ':root[data-theme="light"]'),
+		'forced light': section(':root[data-theme="light"]', ':root[data-theme="dark"]'),
+		'forced dark': section(':root[data-theme="dark"]', '')
+	};
+	const variable = (block: string, name: string): string => {
+		const found = new RegExp(`--${name}:\\s*([^;]+);`).exec(block);
+		expect(found, name).not.toBeNull();
+		return found![1].trim();
+	};
+
+	it('is the one theme, named graphite, and leaves ThemeToggle\'s data-theme values alone', () => {
+		expect(blocks.light).toContain("[data-theme='graphite']");
+		expect(css).not.toMatch(/data-theme=["']?graphite["']?\]\s*\{[^}]*color-scheme/);
+	});
+
+	// Skeleton's `primary`, `success`, `error` and `warning` fills (preset-filled-*-500) paint the
+	// shade-500 variable and write the contrast-500 variable on it: text needs 4.5:1.
+	for (const [name, block] of Object.entries(blocks)) {
+		for (const family of ['primary', 'success', 'error', 'warning']) {
+			it(`${name}: ${family} text on its fill ≥ 4.5`, () => {
+				const fill = new Color(variable(block, `color-${family}-500`));
+				const text = new Color(variable(block, `color-${family}-contrast-500`));
+				expect(text.contrast(fill, 'WCAG21')).toBeGreaterThanOrEqual(4.5);
+			});
+		}
+	}
+
+	// The mapping rule: primary <- accent, success <- ok, error <- bad, warning <- warn,
+	// surface 50/950 <- bg, base radius <- radius.
+	for (const theme of ['light', 'dark']) {
+		const tokens = load(theme);
+		const block = blocks[theme];
+		it(`${theme}: fills and the page surface come from the tokens`, () => {
+			const hex = (token: string) => new Color(value(tokens, token)).toString({ format: 'hex' });
+			expect(variable(block, 'color-primary-500')).toBe(hex('accent'));
+			expect(variable(block, 'color-primary-contrast-500')).toBe(hex('accent-fg'));
+			expect(variable(block, 'color-success-500')).toBe(hex('ok.fg'));
+			expect(variable(block, 'color-error-500')).toBe(hex('bad.fg'));
+			expect(variable(block, 'color-warning-500')).toBe(hex('warn.fg'));
+			expect(variable(block, theme === 'light' ? 'color-surface-50' : 'color-surface-950')).toBe(hex('bg'));
+			expect(variable(block, theme === 'light' ? 'color-surface-950' : 'color-surface-50')).toBe(hex('fg'));
+		});
+	}
+
+	it('the base radius is the radius token', () => {
+		const radius = (load('shared').radius as { $value: { value: number; unit: string } }).$value;
+		expect(variable(blocks.light, 'radius-base')).toBe(`${radius.value}${radius.unit}`);
+	});
 });

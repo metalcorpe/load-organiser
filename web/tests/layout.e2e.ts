@@ -91,6 +91,28 @@ test.describe('graphite surfaces (design H)', () => {
 	});
 });
 
+test.describe('Skeleton buttons', () => {
+	test('in forced colours a .btn keeps a drawn edge', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', 'forced-colours emulation is Chromium-only');
+		await signInTo(page, '/gear', 'btn-edge');
+		await page.emulateMedia({ forcedColors: 'active' });
+		// No page uses .btn yet: put one on a real page, after the app CSS has loaded.
+		const edge = await page.evaluate(() => {
+			const button = document.createElement('a');
+			button.className = 'btn preset-filled-primary-500';
+			button.textContent = 'Probe';
+			document.body.append(button);
+			const s = getComputedStyle(button);
+			const edge = { color: s.borderTopColor, width: s.borderTopWidth, style: s.borderTopStyle };
+			button.remove();
+			return edge;
+		});
+		expect(edge.style).toBe('solid');
+		expect(edge.width).toBe('1px');
+		expect(edge.color).not.toBe(TRANSPARENT);
+	});
+});
+
 test.describe('floating tab bar (design H, phones)', () => {
 	const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 

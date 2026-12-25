@@ -41,6 +41,37 @@ test.describe('theme button (theme.ts), one control for guests and members', () 
 		await expect(toggle(page)).toHaveAccessibleName('Theme: Use device setting. Change to Light');
 	});
 
+	test('Skeleton fills follow the header switch: a .btn.preset-filled-primary-500 differs in Light and Dark', async ({
+		page
+	}) => {
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.goto('/dz?q=a');
+		// No page uses .btn yet: put one on a real page, after the app CSS has loaded. The switch
+		// posts a form and the page renders again, so the probe is added after each change.
+		const fill = () =>
+			page.evaluate(() => {
+				const button = document.createElement('a');
+				button.className = 'btn preset-filled-primary-500';
+				button.textContent = 'Probe';
+				document.body.append(button);
+				const colour = getComputedStyle(button).backgroundColor;
+				button.remove();
+				return colour;
+			});
+
+		await toggle(page).click(); // device -> Light
+		await expect(toggle(page)).toHaveAccessibleName('Theme: Light. Change to Dark');
+		const light = await fill();
+		await toggle(page).click(); // Light -> Dark
+		await expect(toggle(page)).toHaveAccessibleName('Theme: Dark. Change to Use device setting');
+		const dark = await fill();
+
+		expect(light).not.toBe(dark);
+		// The accent of each theme (tokens light.json, dark.json).
+		expect(light).toBe('rgb(196, 70, 28)');
+		expect(dark).toBe('rgb(255, 122, 69)');
+	});
+
 	test('a member has the same button, and the choice carries over from signed out', async ({ page }) => {
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.goto('/');
