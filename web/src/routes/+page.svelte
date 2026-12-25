@@ -129,7 +129,7 @@
 			defaultValue={data.filters.q}
 			autocomplete="off"
 		/>
-		<button class="button secondary" type="submit">Search</button>
+		<button class="btn preset-tonal" type="submit">Search</button>
 	</div>
 	<!-- Disclosure: its open state is the server's, then the visitor's; nothing on the page
 	     closes a panel the visitor opened. -->
@@ -228,7 +228,7 @@
 			</Disclosure>
 			<!-- Stays in reach at the bottom of the screen while the panel is taller than it. -->
 			<div class="form-actions apply" class:with-nav={Boolean(data.viewer)}>
-				<button class="button" type="submit">Show events</button>
+				<button class="btn preset-filled-primary-500" type="submit">Show events</button>
 			</div>
 		</div>
 	</Disclosure>
@@ -264,7 +264,7 @@
 		<p role="alert">{listingMessage(data.result.reason)}</p>
 		<p>Your search is kept.</p>
 		<!-- A button on the surface colour: an accent link on the error tint is under 4.5:1. -->
-		<p><a class="button secondary" href={here} data-sveltekit-reload>Try again</a></p>
+		<p><a class="btn preset-tonal" href={here} data-sveltekit-reload>Try again</a></p>
 	</Notice>
 {:else if data.result.items.length === 0 && filtered}
 	<!-- A result, not a page: the quiet empty state, with the way out first. -->
@@ -275,8 +275,8 @@
 			missing.
 		</p>
 		<p class="actions">
-			<a class="button secondary" href="/">Clear filters</a>
-			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest an event</a>
+			<a class="btn preset-tonal" href="/">Clear filters</a>
+			<a class="btn preset-tonal" href="/submit?kind=suggest_listing">Suggest an event</a>
 		</p>
 	</section>
 {:else if data.result.items.length === 0}
@@ -284,7 +284,7 @@
 		<h2 id="empty-heading">No events listed yet</h2>
 		<p>Events appear here once they have been checked. Know of one? Suggest it.</p>
 		<p class="actions">
-			<a class="button secondary" href="/submit?kind=suggest_listing">Suggest an event</a>
+			<a class="btn preset-tonal" href="/submit?kind=suggest_listing">Suggest an event</a>
 		</p>
 	</section>
 {:else}

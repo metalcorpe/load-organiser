@@ -19,7 +19,7 @@
 	const published = $derived(post.published_at.slice(0, 10));
 </script>
 
-<article class="card" aria-label="Jump on {formatDay(post.jumped_on)}">
+<article class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-label="Jump on {formatDay(post.jumped_on)}">
 	<p class="title">
 		{#if link}<a href="/posts/{post.id}">Jump on {formatDay(post.jumped_on)}</a>{:else}Jump on
 			{formatDay(post.jumped_on)}{/if}

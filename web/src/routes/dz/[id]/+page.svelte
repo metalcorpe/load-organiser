@@ -60,7 +60,7 @@
 				You have not logged a jump here yet.
 			{/if}
 		</p>
-		<a class="button" href="/jumps/new?venue={venue.id}">Log a jump here</a>
+		<a class="btn preset-filled-primary-500" href="/jumps/new?venue={venue.id}">Log a jump here</a>
 	</section>
 {/if}
 
@@ -94,10 +94,10 @@
 		<p>Check opening dates and availability before travelling.</p>
 		<p class="actions">
 			{#if website}
-				<a class="button" href={website} rel="external noopener noreferrer nofollow">Visit website</a>
+				<a class="btn preset-filled-primary-500" href={website} rel="external noopener noreferrer nofollow">Visit website</a>
 			{/if}
 			{#if data.viewer}
-				<a class="button secondary" href="/plans?venue={venue.id}">Plan a visit</a>
+				<a class="btn preset-tonal" href="/plans?venue={venue.id}">Plan a visit</a>
 			{/if}
 			<a href={correctionHref}>Suggest a correction</a>
 		</p>

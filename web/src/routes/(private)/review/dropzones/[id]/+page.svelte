@@ -125,7 +125,7 @@
 		{#if !venue}
 			<label class="choice"><input type="checkbox" name="listed" checked /> List publicly now (needs source and check date)</label>
 		{/if}
-		<div class="form-actions"><button class="button" type="submit">Save</button></div>
+		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Save</button></div>
 	</form>
 
 	{#if venue}
@@ -142,7 +142,7 @@
 				<label for="alias">Add an alternate name</label>
 				<input id="alias" name="name" maxlength="120" />
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Add name</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Add name</button></div>
 		</form>
 
 		<h2>Status</h2>
@@ -150,7 +150,7 @@
 		<form method="POST" action="?/status" class="form-actions">
 			<input type="hidden" name="version" value={venue.version} />
 			{#each NEXT[venue.status] ?? [] as status (status)}
-				<button class="button secondary" type="submit" name="status" value={status}>Make {status}</button>
+				<button class="btn preset-tonal" type="submit" name="status" value={status}>Make {status}</button>
 			{/each}
 		</form>
 		<p class="hint">A listed dropzone cannot return to draft; close it instead so records keep working.</p>
@@ -161,7 +161,7 @@
 				<label for="merge_q">Find the dropzone to keep</label>
 				<input id="merge_q" name="merge_q" type="search" maxlength="80" defaultValue={data.mergeQ} />
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Search</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 		</form>
 		{#if data.mergeQ}
 			{#if errorFor('merge')}<p class="form-error" role="alert">{errorFor('merge')}</p>{/if}
@@ -177,7 +177,7 @@
 						{/each}
 					</select>
 				</div>
-				<div class="form-actions"><button class="button secondary" type="submit">Merge this one into it</button></div>
+				<div class="form-actions"><button class="btn preset-tonal" type="submit">Merge this one into it</button></div>
 			</form>
 		{/if}
 

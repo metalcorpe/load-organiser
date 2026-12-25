@@ -19,9 +19,9 @@
 </p>
 
 <p class="actions">
-	<a class="button" href="/review/listings/new">New listing</a>
-	<a class="button secondary" href="/review/organizers/new">New organizer</a>
-	<a class="button secondary" href="/review/dropzones/new">New dropzone</a>
+	<a class="btn preset-filled-primary-500" href="/review/listings/new">New listing</a>
+	<a class="btn preset-tonal" href="/review/organizers/new">New organizer</a>
+	<a class="btn preset-tonal" href="/review/dropzones/new">New dropzone</a>
 </p>
 <nav class="queues" aria-label="Review queues">
 	<a href="/review/submissions">Submissions</a>
@@ -35,7 +35,7 @@
 		<label for="q">Filter by name or title</label>
 		<input id="q" name="q" type="search" maxlength="80" defaultValue={data.q} />
 	</div>
-	<div class="form-actions"><button class="button secondary" type="submit">Filter</button></div>
+	<div class="form-actions"><button class="btn preset-tonal" type="submit">Filter</button></div>
 </form>
 
 {#snippet failed(reason: string)}

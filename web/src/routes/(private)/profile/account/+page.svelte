@@ -29,7 +29,7 @@
 	How you sign in, and the account itself. Each change here asks for a code we email you.
 </p>
 
-<section class="card" aria-labelledby="account-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="account-heading">
 	<h2 id="account-heading">Account</h2>
 	<dl>
 		<dt>Signed in as</dt>
@@ -49,7 +49,7 @@
 </section>
 
 
-<section class="card" aria-labelledby="everywhere-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="everywhere-heading">
 	<h2 id="everywhere-heading">Sign out everywhere</h2>
 	<p>
 		Ends every session for this account, including this one. Confirm with a code we email you.
@@ -66,12 +66,12 @@
 			email={account.email}
 		/>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Sign out everywhere</button>
+			<button class="btn preset-tonal" type="submit">Sign out everywhere</button>
 		</div>
 	</form>
 </section>
 
-<section class="card" aria-labelledby="delete-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="delete-heading">
 	<h2 id="delete-heading">Delete account</h2>
 	<p>
 		Deletes this account now, with your logbook, gear, places, history, saved listings, plans,
@@ -97,7 +97,7 @@
 		/>
 		<label class="choice"><input type="checkbox" name="confirm" /> Delete my account and records</label>
 		<div class="form-actions">
-			<button class="button danger" type="submit">Delete account</button>
+			<button class="btn preset-filled-error-500" type="submit">Delete account</button>
 		</div>
 	</form>
 </section>

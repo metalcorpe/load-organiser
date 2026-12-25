@@ -46,8 +46,8 @@ test.describe('theme button (theme.ts), one control for guests and members', () 
 	}) => {
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.goto('/dz?q=a');
-		// No page uses .btn yet: put one on a real page, after the app CSS has loaded. The switch
-		// posts a form and the page renders again, so the probe is added after each change.
+		// A probe with the main action's classes, after the app CSS has loaded. The switch posts a
+		// form and the page renders again, so the probe is added after each change.
 		const fill = () =>
 			page.evaluate(() => {
 				const button = document.createElement('a');

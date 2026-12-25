@@ -57,5 +57,5 @@
 </div>
 
 <form method="GET" data-sveltekit-reload>
-	<button class="button" type="submit">Check again</button>
+	<button class="btn preset-filled-primary-500" type="submit">Check again</button>
 </form>

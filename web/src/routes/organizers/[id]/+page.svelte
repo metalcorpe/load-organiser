@@ -29,7 +29,7 @@
 
 {#if provider.website_url}
 	<p class="contact">
-		<a class="button" href={provider.website_url} rel="external noopener noreferrer nofollow"
+		<a class="btn preset-filled-primary-500" href={provider.website_url} rel="external noopener noreferrer nofollow"
 			>Visit website</a
 		>
 		<span class="hint">Opens <span class="wrap-anywhere">{hostOf(provider.website_url)}</span></span>

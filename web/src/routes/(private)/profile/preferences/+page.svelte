@@ -61,7 +61,7 @@
 			</select>
 		</div>
 		<div class="form-actions">
-			<button class="button" type="submit">Save licence</button>
+			<button class="btn preset-filled-primary-500" type="submit">Save licence</button>
 		</div>
 	</form>
 </section>
@@ -113,7 +113,7 @@
 			</fieldset>
 		</div>
 		<div class="form-actions">
-			<button class="button" type="submit">Save exit weight</button>
+			<button class="btn preset-filled-primary-500" type="submit">Save exit weight</button>
 		</div>
 	</form>
 </section>

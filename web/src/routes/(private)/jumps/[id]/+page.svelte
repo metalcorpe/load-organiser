@@ -174,10 +174,10 @@
 	{/if}
 </dl>
 <!-- The next load of the same day: same place, type, gear, aircraft and altitudes, next number. -->
-<a class="button next" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
+<a class="btn preset-filled-primary-500 next" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
 </section>
 
-<section class="card" aria-labelledby="sharing-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="sharing-heading">
 <h2 id="sharing-heading">Sharing</h2>
 {#if data.post}
 	<p>
@@ -194,7 +194,7 @@
 
 </section>
 
-<section class="card" aria-labelledby="edit-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="edit-heading">
 <h2 id="edit-heading">Edit</h2>
 {#if !data.emailVerified}
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to edit jumps.</p>
@@ -233,7 +233,7 @@
 </section>
 
 {#if data.detail.events.length > 0}
-	<section class="card" aria-labelledby="history-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="history-heading">
 	<h2 id="history-heading">History</h2>
 	<p class="hint">Your private record of changes. Earlier notes and links are not kept.</p>
 	<ul class="results rows" aria-label="History">
@@ -266,14 +266,14 @@
 	</section>
 {/if}
 
-<section class="card danger" aria-labelledby="delete-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] danger" aria-labelledby="delete-heading">
 <h2 id="delete-heading">Delete</h2>
 <form method="POST" action="?/delete" class="form">
 	{#if errorFor('delete')}<p class="form-error" role="alert">{errorFor('delete')}</p>{/if}
 	<input type="hidden" name="version" value={jump.version} />
 	<label class="choice"><input type="checkbox" name="confirm" /> Delete this jump and its history</label>
 	<p class="hint">This cannot be undone. Your gear and places are kept.</p>
-	<div class="form-actions"><button class="button danger" type="submit">Delete jump</button></div>
+	<div class="form-actions"><button class="btn preset-filled-error-500" type="submit">Delete jump</button></div>
 </form>
 </section>
 

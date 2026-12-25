@@ -291,7 +291,7 @@
 			This is the jump you were entering, kept on this device since {keptSince(restoredAt)}. It is
 			not in your logbook until you save it.
 		</p>
-		<button class="button secondary" type="button" onclick={discard}>Discard this draft</button>
+		<button class="btn preset-tonal" type="button" onclick={discard}>Discard this draft</button>
 	</Notice>
 {/if}
 <form
@@ -350,7 +350,7 @@
 	<!-- The essentials are enough to save: this button sends the whole form, folded
 	     sections included, exactly like the one at the end. -->
 	<div class="form-actions">
-		<button class="button" type="submit" {disabled}>{submitLabel}</button>
+		<button class="btn preset-filled-primary-500" type="submit" {disabled}>{submitLabel}</button>
 	</div>
 
 	<Disclosure class="section" open={opened.details}>
@@ -541,7 +541,7 @@
 		</div>
 	</Disclosure>
 	<div class="form-actions">
-		<button class="button" type="submit" {disabled}>{submitLabel}</button>
+		<button class="btn preset-filled-primary-500" type="submit" {disabled}>{submitLabel}</button>
 	</div>
 </form>
 

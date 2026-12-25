@@ -100,7 +100,7 @@
 	</Notice>
 {/if}
 
-<section class="card" aria-labelledby="file-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="file-heading">
 	<h2 id="file-heading">1. Choose your file</h2>
 	<p>
 		Save your spreadsheet as CSV (comma, semicolon or tab separated) with the column headings in the
@@ -171,13 +171,13 @@
 			</p>
 		</div>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Check file</button>
+			<button class="btn preset-tonal" type="submit">Check file</button>
 		</div>
 	</form>
 </section>
 
 {#if check || (form && form.form === 'import' && 'error' in form)}
-	<section class="card" aria-labelledby="preview-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="preview-heading">
 		<h2 id="preview-heading">2. Check what will be saved</h2>
 		{#if check && fit}
 			<Notice
@@ -371,16 +371,16 @@
 				</p>
 			</div>
 			<div class="form-actions">
-				<button class="button secondary" type="submit" formaction="?/check">Check again</button>
+				<button class="btn preset-tonal" type="submit" formaction="?/check">Check again</button>
 				{#if check}
-					<button class="button" type="submit" disabled={blocked}>Import {jumps(check.rows_ok)}</button>
+					<button class="btn preset-filled-primary-500" type="submit" disabled={blocked}>Import {jumps(check.rows_ok)}</button>
 				{/if}
 			</div>
 		</form>
 	</section>
 {/if}
 
-<section class="card" aria-labelledby="past-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="past-heading">
 	<h2 id="past-heading">Your imports</h2>
 	{#if undone}
 		<Notice title="Import undone" tone="ok">
@@ -418,7 +418,7 @@
 								private places nothing else uses. This cannot be reversed.
 							</p>
 							<div class="form-actions">
-								<button class="button danger" type="submit" disabled={!data.emailVerified}
+								<button class="btn preset-filled-error-500" type="submit" disabled={!data.emailVerified}
 									>Undo the import of {importWhen(item.created_at)}</button
 								>
 							</div>

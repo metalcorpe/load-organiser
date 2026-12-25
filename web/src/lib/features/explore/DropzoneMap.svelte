@@ -109,7 +109,7 @@
 	<h2 id="map-heading" class="visually-hidden">Map</h2>
 	<p class="map-intro">
 		<span class="hint">Dropzones with a known location.</span>
-		<a class="button secondary" href={listHref}>View as list</a>
+		<a class="btn preset-tonal" href={listHref}>View as list</a>
 	</p>
 
 	<!-- Server-rendered and replaced once the component runs, rather than <noscript>, so it also
@@ -127,7 +127,7 @@
 				address, this site's address and the area of the map you look at, which follows your
 				search. Nothing is requested until you choose. <a href="/privacy#map">Privacy</a>
 			</p>
-			<button class="button" type="button" onclick={show}>Show map</button>
+			<button class="btn preset-filled-primary-500" type="button" onclick={show}>Show map</button>
 		</div>
 	{/if}
 
@@ -139,7 +139,7 @@
 				<a href={listHref}>View as list</a> to see every dropzone{filtered ? ' that matches' : ''}.
 			</p>
 			{#if filtered}
-				<p class="actions"><a class="button secondary" href={dzHref({ view: 'map' })}>Clear search</a></p>
+				<p class="actions"><a class="btn preset-tonal" href={dzHref({ view: 'map' })}>Clear search</a></p>
 			{/if}
 		</section>
 	{/if}

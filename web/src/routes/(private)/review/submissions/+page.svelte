@@ -80,8 +80,8 @@
 							<input id="note-{item.id}" name="note" maxlength="280" />
 						</div>
 						<div class="form-actions">
-							<button class="button" type="submit" name="outcome" value="accepted">Accept</button>
-							<button class="button secondary" type="submit" name="outcome" value="declined"
+							<button class="btn preset-filled-primary-500" type="submit" name="outcome" value="accepted">Accept</button>
+							<button class="btn preset-tonal" type="submit" name="outcome" value="declined"
 								>Decline</button
 							>
 						</div>

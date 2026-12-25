@@ -103,7 +103,7 @@
 			{/each}
 		</fieldset>
 		<div class="form-actions">
-			<button class="button secondary" type="submit" disabled={!data.emailVerified}>
+			<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>
 				Change audience
 			</button>
 		</div>
@@ -120,7 +120,7 @@
 			Copies or screenshots others already made cannot be recalled.
 		</p>
 		<div class="form-actions">
-			<button class="button secondary" type="submit" disabled={!data.emailVerified}>Unpublish</button>
+			<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>Unpublish</button>
 		</div>
 	</form>
 {:else if blocked}
@@ -140,7 +140,7 @@
 		</p>
 		{#if blocked === 'profile_required'}
 			<!-- After saving the profile, back to this share. -->
-			<a class="button" href="/profile/public?returnTo={encodeURIComponent(`/jumps/${jump.id}/share`)}"
+			<a class="btn preset-filled-primary-500" href="/profile/public?returnTo={encodeURIComponent(`/jumps/${jump.id}/share`)}"
 				>Create your public profile</a
 			>
 		{/if}
@@ -169,7 +169,7 @@
 			<input type="hidden" name="link" value={chosen.link} />
 			<input type="hidden" name="audience" value={chosen.audience} />
 			<div class="form-actions">
-				<button class="button" type="submit" disabled={!data.emailVerified}>Publish</button>
+				<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>Publish</button>
 			</div>
 		</form>
 	{/if}
@@ -230,7 +230,7 @@
 				<p class="hint level" id="share-public">{AUDIENCE_HINT.public}</p>
 			</fieldset>
 			<div class="form-actions">
-				<button class="button secondary" type="submit">Update preview</button>
+				<button class="btn preset-tonal" type="submit">Update preview</button>
 			</div>
 		</form>
 	</details>

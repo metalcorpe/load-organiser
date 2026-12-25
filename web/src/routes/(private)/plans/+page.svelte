@@ -101,13 +101,13 @@
 			<label for="new-note">Note (optional, private)</label>
 			<textarea id="new-note" name="note" maxlength="500" rows="2">{draft?.note ?? ''}</textarea>
 		</div>
-		<div class="form-actions"><button class="button" type="submit">Save plan</button></div>
+		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Save plan</button></div>
 	</form>
 {/snippet}
 
 <!-- Sent here from an event or a dropzone to plan: the form comes first. -->
 {#if data.start}
-	<section class="card" aria-labelledby="new-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="new-heading">
 		<h2 id="new-heading">Plan a visit: {data.start.title}</h2>
 		{@render newPlan()}
 		<p class="hint">
@@ -191,12 +191,12 @@
 							>
 						</div>
 						<div class="form-actions">
-							<button class="button" type="submit">Save changes</button>
+							<button class="btn preset-filled-primary-500" type="submit">Save changes</button>
 						</div>
 					</form>
 					<form method="POST" action="?/remove">
 						<input type="hidden" name="id" value={plan.id} />
-						<button class="button danger" type="submit">Delete plan</button>
+						<button class="btn preset-filled-error-500" type="submit">Delete plan</button>
 					</form>
 				</details>
 			</li>
@@ -249,7 +249,7 @@
 						{/if}
 						<form method="POST" action="?/unsave">
 							<input type="hidden" name="id" value={entry.opportunity_id} />
-							<button class="button secondary small" type="submit">Remove</button>
+							<button class="btn btn-sm preset-tonal" type="submit">Remove</button>
 						</form>
 					</span>
 				</li>

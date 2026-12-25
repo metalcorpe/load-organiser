@@ -88,7 +88,7 @@
 		</div>
 		<p class="hint">For example, 200 jumps before 1 January 2026.</p>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Preview</button>
+			<button class="btn preset-tonal" type="submit">Preview</button>
 		</div>
 	</form>
 
@@ -132,7 +132,7 @@
 			<input type="hidden" name="before_on" value={data.preview.before_on} />
 			{#if based}<input type="hidden" name="version" value={based} />{/if}
 			<div class="form-actions">
-				<button class="button" type="submit" disabled={!data.emailVerified}>Save prior jump count</button>
+				<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>Save prior jump count</button>
 			</div>
 		</form>
 	{/if}
@@ -145,7 +145,7 @@
 			<label class="choice"><input type="checkbox" name="confirm" /> Remove my prior jump count</label>
 			<p class="hint">Your recorded jumps are kept. Totals then show recorded entries only.</p>
 			<div class="form-actions">
-				<button class="button danger" type="submit" disabled={!data.emailVerified}>Remove</button>
+				<button class="btn preset-filled-error-500" type="submit" disabled={!data.emailVerified}>Remove</button>
 			</div>
 		</form>
 	{/if}

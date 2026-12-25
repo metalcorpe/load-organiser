@@ -166,7 +166,7 @@
 <!-- Registering happens with the organizer; saving is private and registers nothing. Two
      separate blocks so one is never mistaken for the other. -->
 <section class="action register" aria-label="Register with the organizer">
-	<a class="button" href={item.registration_url} rel="external noopener noreferrer nofollow">
+	<a class="btn preset-filled-primary-500" href={item.registration_url} rel="external noopener noreferrer nofollow">
 		Register with the organizer
 	</a>
 	<p class="hint">
@@ -181,11 +181,11 @@
 		<p class="form-error" role="alert">{listingMessage(form.error)}</p>
 	{/if}
 	{#if !signedIn}
-		<a class="button secondary" href={signInToSave} data-sveltekit-reload>Sign in to save this privately</a>
+		<a class="btn preset-tonal" href={signInToSave} data-sveltekit-reload>Sign in to save this privately</a>
 	{:else if isSaved}
 		<p role="status" class="ok">Saved privately — you are not registered.</p>
 		<form method="POST" action={actionHref('unsave')}>
-			<button class="button secondary" type="submit">Remove from saved</button>
+			<button class="btn preset-tonal" type="submit">Remove from saved</button>
 		</form>
 	{:else}
 		{#if data.saveIntent}
@@ -195,7 +195,7 @@
 			</p>
 		{/if}
 		<form method="POST" action={actionHref('save')}>
-			<button class="button secondary" type="submit">Save privately</button>
+			<button class="btn preset-tonal" type="submit">Save privately</button>
 		</form>
 	{/if}
 	{#if signedIn}

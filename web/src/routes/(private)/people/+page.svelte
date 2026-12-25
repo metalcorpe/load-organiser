@@ -27,16 +27,16 @@
 {#if !data.profileOk}
 	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
 {:else if !data.profile}
-	<section class="card you">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] you">
 		<p>
 			Create a public profile so the people you jump with can ask to follow you, and you can ask
 			to follow them. It shows only what you enter.
 		</p>
 		<!-- After saving, back here to find people. -->
-		<a class="button" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
+		<a class="btn preset-filled-primary-500" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
 	</section>
 {:else}
-	<section class="card you">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] you">
 		<p>
 			You are <a class="wrap-anywhere" href="/people/{data.profile.handle}">@{data.profile.handle}</a>
 			({visibilitySummary(level)}).
@@ -67,20 +67,20 @@
 						The current link stops opening your profile for people who are not your followers yet.
 						Followers you approved keep their access.
 					</p>
-					<button class="button secondary" disabled={!data.emailVerified}>Make a new link</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Make a new link</button>
 				</form>
 			</details>
 		{/if}
-		<a class="button secondary" href="/profile/public">Edit profile</a>
+		<a class="btn preset-tonal" href="/profile/public">Edit profile</a>
 	</section>
 {/if}
 
-<form method="GET" class="form search card" role="search">
+<form method="GET" class="form search card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" role="search">
 	<div class="field">
 		<label for="q">Find people by handle or name</label>
 		<input id="q" name="q" type="search" maxlength="40" defaultValue={data.q} />
 	</div>
-	<div class="form-actions"><button class="button secondary" type="submit">Search</button></div>
+	<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 </form>
 {#if data.search && !data.search.ok}
 	<p class="form-error" role="alert">{socialMessage(data.search.reason)}</p>
@@ -111,14 +111,14 @@
 				Removes follows both ways; while signed in, neither of you can see or find the other.
 				Anything shared publicly stays visible to people who are not signed in. They are not told.
 			</p>
-			<button class="button danger" disabled={!data.emailVerified}>Block</button>
+			<button class="btn preset-filled-error-500" disabled={!data.emailVerified}>Block</button>
 		</form>
 	</details>
 {/snippet}
 
 {#if errorFor('people')}<p class="form-error" role="alert">{errorFor('people')}</p>{/if}
 
-<section class="card" aria-labelledby="requests-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="requests-heading">
 <h2 id="requests-heading">Follow requests</h2>
 {#if errorFor('requests')}<p class="form-error" role="alert">{errorFor('requests')}</p>{/if}
 {#if data.requests === null}
@@ -135,8 +135,8 @@
 				{@render who(person)}
 				<form method="POST" class="inline">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button" formaction="?/approve" disabled={!data.emailVerified}>Approve</button>
-					<button class="button secondary" formaction="?/reject" disabled={!data.emailVerified}>Decline</button>
+					<button class="btn preset-filled-primary-500" formaction="?/approve" disabled={!data.emailVerified}>Approve</button>
+					<button class="btn preset-tonal" formaction="?/reject" disabled={!data.emailVerified}>Decline</button>
 				</form>
 				{@render block(person)}
 			</li>
@@ -145,7 +145,7 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Followers</h2>
 {#if errorFor('followers')}<p class="form-error" role="alert">{errorFor('followers')}</p>{/if}
 {#if data.followers === null}
@@ -159,7 +159,7 @@
 				{@render who(person)}
 				<form method="POST" action="?/remove" class="inline">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button secondary" disabled={!data.emailVerified}>Remove follower</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Remove follower</button>
 				</form>
 				{@render block(person)}
 			</li>
@@ -168,7 +168,7 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Following</h2>
 {#if data.following === null}
 	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
@@ -183,7 +183,7 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Blocked</h2>
 {#if errorFor('blocked')}<p class="form-error" role="alert">{errorFor('blocked')}</p>{/if}
 {#if data.blocked === null}
@@ -197,7 +197,7 @@
 				<span class="title">{person.display_name}</span> <span class="meta wrap-anywhere">@{person.handle}</span>
 				<form method="POST" action="?/unblock" class="inline">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button secondary" disabled={!data.emailVerified}>Unblock</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Unblock</button>
 				</form>
 			</li>
 		{/each}

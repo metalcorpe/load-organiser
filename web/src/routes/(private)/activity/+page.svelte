@@ -65,7 +65,7 @@
 			<Notice title="Shared jumps could not be loaded" tone="bad">
 				<p role="alert">The service is unavailable right now. Try again later.</p>
 				<p>
-					<a class="button secondary" href={page.url.pathname + page.url.search} data-sveltekit-reload
+					<a class="btn preset-tonal" href={page.url.pathname + page.url.search} data-sveltekit-reload
 						>Try again</a
 					>
 				</p>
@@ -86,7 +86,7 @@
 			<section class="empty-state quiet" aria-labelledby="empty-heading">
 				<h2 id="empty-heading">No older shared jumps</h2>
 				<p>You have reached the oldest jump shared with you.</p>
-				<p class="actions"><a class="button secondary" href="/activity">Back to the newest</a></p>
+				<p class="actions"><a class="btn preset-tonal" href="/activity">Back to the newest</a></p>
 			</section>
 		{:else if setup === 'profile'}
 			<section class="empty-state" aria-labelledby="empty-heading">
@@ -96,8 +96,8 @@
 					approve you. It shows only the name and details you enter.
 				</p>
 				<p class="actions">
-					<a class="button" href={profileFromHere}>Create your public profile</a>
-					<a class="button secondary" href="/people">Look for people first</a>
+					<a class="btn preset-filled-primary-500" href={profileFromHere}>Create your public profile</a>
+					<a class="btn preset-tonal" href="/people">Look for people first</a>
 				</p>
 				<p class="hint">After saving it you go on to finding people.</p>
 			</section>
@@ -108,7 +108,7 @@
 					Ask to follow them; each person approves you first. You then see the jumps they share
 					with followers.
 				</p>
-				<p class="actions"><a class="button" href="/people">Find people</a></p>
+				<p class="actions"><a class="btn preset-filled-primary-500" href="/people">Find people</a></p>
 			</section>
 		{:else if followsNoOne && requested.length > 0}
 			<section class="empty-state" aria-labelledby="empty-heading">
@@ -117,7 +117,7 @@
 					You asked to follow {requested.length === 1 ? 'someone' : `${requested.length} people`}.
 					You follow them once they approve; the jumps they share with you then appear here.
 				</p>
-				<p class="actions"><a class="button secondary" href="/people">Find more people</a></p>
+				<p class="actions"><a class="btn preset-tonal" href="/people">Find more people</a></p>
 			</section>
 		{:else}
 			<!-- Following someone, or unknown (the list failed): nothing to set up, only to wait. -->

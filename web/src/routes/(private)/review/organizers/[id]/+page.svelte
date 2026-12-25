@@ -83,7 +83,7 @@
 		{#if !p}
 			<label class="choice"><input type="checkbox" name="publish" /> Publish now (needs source and check date)</label>
 		{/if}
-		<div class="form-actions"><button class="button" type="submit">Save</button></div>
+		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Save</button></div>
 	</form>
 
 	{#if p}
@@ -92,7 +92,7 @@
 		<form method="POST" action="?/status" class="form-actions">
 			<input type="hidden" name="version" value={p.version} />
 			{#each NEXT[p.status] ?? [] as status (status)}
-				<button class="button secondary" type="submit" name="status" value={status}>Make {status}</button>
+				<button class="btn preset-tonal" type="submit" name="status" value={status}>Make {status}</button>
 			{/each}
 		</form>
 
@@ -110,7 +110,7 @@
 					{/each}
 				</select>
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Merge into it</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Merge into it</button></div>
 		</form>
 
 		<ReviewHistory events={p.events} />

@@ -90,7 +90,7 @@
 		{:else}
 			<!-- A full load: sign-in leaves for the provider (design 3.1). The first sign-in joins. -->
 			<a href={signInHref} data-sveltekit-reload>Sign in</a>
-			<a class="button secondary join" href={signInHref} data-sveltekit-reload>Join</a>
+			<a class="btn preset-tonal join" href={signInHref} data-sveltekit-reload>Join</a>
 		{/if}
 	</span>
 </header>

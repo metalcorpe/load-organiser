@@ -9,18 +9,16 @@
 	const id = $props.id();
 </script>
 
-<section class="notice {tone}" aria-labelledby="{id}-title">
+<section class="notice card p-4 my-4 {tone}" aria-labelledby="{id}-title">
 	<h2 id="{id}-title">{title}</h2>
 	{@render children()}
 </section>
 
 <style>
+	/* A Skeleton card (radius, and the transparent edge forced colours draw: app.css) on the soft
+	   surface, or in its tone's colours. */
 	.notice {
-		border: 1px solid transparent;
-		border-radius: var(--radius);
 		background: var(--surface-soft);
-		padding: 1rem;
-		margin: 1rem 0;
 	}
 
 	h2 {

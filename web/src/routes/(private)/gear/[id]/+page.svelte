@@ -297,7 +297,7 @@
 		<label for="notes">Notes (optional, private)</label>
 		<TextArea id="notes" name="notes" maxlength={1000} rows={3} initial={v('notes', c?.notes)} />
 	</div>
-	<div class="form-actions"><button class="button" type="submit">{c ? 'Save changes' : 'Save component'}</button></div>
+	<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">{c ? 'Save changes' : 'Save component'}</button></div>
 </form>
 
 {#if c && d}
@@ -326,7 +326,7 @@
 					<input id="on" name="on" type="date" required />
 				</div>
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Update rig</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Update rig</button></div>
 		</form>
 		{#if data.rigs.length === 0}<p class="hint">Add a rig on the <a href="/gear">Gear</a> page first.</p>{/if}
 	{/if}
@@ -365,7 +365,7 @@
 					{#if entry.notes}<span class="meta notes">{entry.notes}</span>{/if}
 					<form method="POST" action="?/removeService">
 						<input type="hidden" name="entry" value={entry.id} />
-						<button class="button danger small" type="submit">Remove</button>
+						<button class="btn btn-sm preset-filled-error-500" type="submit">Remove</button>
 					</form>
 				</li>
 			{/each}
@@ -406,7 +406,7 @@
 			<label for="service-notes">Notes (optional)</label>
 			<textarea id="service-notes" name="notes" maxlength="1000" rows="2">{serviceSent?.notes ?? ''}</textarea>
 		</div>
-		<div class="form-actions"><button class="button secondary" type="submit">Add service entry</button></div>
+		<div class="form-actions"><button class="btn preset-tonal" type="submit">Add service entry</button></div>
 	</form>
 
 	<h2>{c.archived ? 'Restore' : 'Archive'}</h2>
@@ -419,7 +419,7 @@
 	<form method="POST" action="?/archive">
 		<input type="hidden" name="version" value={c.version} />
 		<input type="hidden" name="archived" value={c.archived ? 'false' : 'true'} />
-		<button class="button secondary" type="submit">{c.archived ? 'Restore' : 'Archive'}</button>
+		<button class="btn preset-tonal" type="submit">{c.archived ? 'Restore' : 'Archive'}</button>
 	</form>
 
 	<h2>Delete</h2>
@@ -427,7 +427,7 @@
 	<form method="POST" action="?/delete" class="form">
 		<input type="hidden" name="version" value={c.version} />
 		<label class="choice"><input type="checkbox" name="confirm" /> Delete this item, its service entries and history</label>
-		<div class="form-actions"><button class="button danger" type="submit">Delete permanently</button></div>
+		<div class="form-actions"><button class="btn preset-filled-error-500" type="submit">Delete permanently</button></div>
 	</form>
 
 	<ReviewHistory events={d.events} />

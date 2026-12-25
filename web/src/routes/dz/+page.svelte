@@ -41,7 +41,7 @@
 	</div>
 	{#if data.view === 'map'}<input type="hidden" name="view" value="map" />{/if}
 	<div class="form-actions">
-		<button class="button" type="submit">Search</button>
+		<button class="btn preset-filled-primary-500" type="submit">Search</button>
 	</div>
 </form>
 
@@ -68,7 +68,7 @@
 			Signed-in jumpers can keep a <a href="/places">private place</a> for any dropzone that is missing,
 			or <a href="/submit?kind=suggest_venue">suggest it</a>.
 		</p>
-		{#if filtered}<p class="actions"><a class="button secondary" href="/dz">Clear search</a></p>{/if}
+		{#if filtered}<p class="actions"><a class="btn preset-tonal" href="/dz">Clear search</a></p>{/if}
 	</section>
 {:else if data.result}
 	<ul class="results rows grouped" aria-label="Dropzones">

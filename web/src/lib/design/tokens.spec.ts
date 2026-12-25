@@ -117,7 +117,8 @@ describe('tab bar over content', () => {
 
 // The Skeleton theme (graphite) is generated from the same tokens: its fills must be readable.
 // Check the committed file, so the test sees what the browser gets: light values first, then
-// the dark ones inside the prefers-color-scheme block, then the two forced-theme blocks.
+// the dark ones inside the prefers-color-scheme block, then the two forced-theme blocks. The dark
+// ones are for the screen only, so a printed page keeps the light palette.
 describe('skeleton theme', () => {
 	const css = readFileSync('src/lib/design/skeleton-theme.css', 'utf8');
 	const section = (start: string, end: string) => {
@@ -128,7 +129,7 @@ describe('skeleton theme', () => {
 	};
 	const blocks: Record<string, string> = {
 		light: section(':root,', '@media'),
-		dark: section('@media (prefers-color-scheme: dark)', ':root[data-theme="light"]'),
+		dark: section('@media screen and (prefers-color-scheme: dark)', ':root[data-theme="light"]'),
 		'forced light': section(':root[data-theme="light"]', ':root[data-theme="dark"]'),
 		'forced dark': section(':root[data-theme="dark"]', '')
 	};
@@ -137,6 +138,11 @@ describe('skeleton theme', () => {
 		expect(found, name).not.toBeNull();
 		return found![1].trim();
 	};
+
+	it('keeps the dark values off paper: both dark blocks are screen-only', () => {
+		expect(css).not.toContain('@media (prefers-color-scheme: dark)');
+		expect(css).toMatch(/@media screen \{\s*:root\[data-theme="dark"\]/);
+	});
 
 	it('is the one theme, named graphite, and leaves ThemeToggle\'s data-theme values alone', () => {
 		expect(blocks.light).toContain("[data-theme='graphite']");

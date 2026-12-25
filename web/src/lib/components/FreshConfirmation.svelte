@@ -34,7 +34,7 @@
 			We email a code to <span class="wrap-anywhere">{email}</span> to confirm it is you.
 		{/if}
 	</p>
-	<button class="button secondary" type="submit" form="{id}-send">
+	<button class="btn preset-tonal" type="submit" form="{id}-send">
 		{codeSent ? 'Email me a new code' : 'Email me a code'}
 	</button>
 </div>

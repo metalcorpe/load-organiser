@@ -150,7 +150,7 @@
 		{#if form && form.form === 'undo' && batchError}<p class="form-error" role="alert">{batchError}</p>{/if}
 		<form method="POST" action="?/undo">
 			<input type="hidden" name="batch_id" value={data.latestBatch.batch_id} />
-			<button class="button secondary" type="submit">Undo this change</button>
+			<button class="btn preset-tonal" type="submit">Undo this change</button>
 		</form>
 	</section>
 {/if}
@@ -173,7 +173,7 @@
 				defaultValue={f.q}
 				autocomplete="off"
 			/>
-			<button class="button secondary" type="submit">Search</button>
+			<button class="btn preset-tonal" type="submit">Search</button>
 		</div>
 		<!-- Disclosure keeps a Filters tap made before the page became interactive (a slow
 		     phone); the key opens or folds it again when applied filters change. -->
@@ -231,7 +231,7 @@
 					/>
 				</div>
 				<div class="form-actions wide">
-					<button class="button" type="submit">Show jumps</button>
+					<button class="btn preset-filled-primary-500" type="submit">Show jumps</button>
 					{#if data.filtered}<a href="/jumps">Clear filters</a>{/if}
 				</div>
 			</div>
@@ -251,7 +251,7 @@
 					: 'The service is unavailable right now.'} Nothing in your logbook was changed.
 			</p>
 			<p>
-				<a class="button secondary" href={page.url.pathname + page.url.search} data-sveltekit-reload
+				<a class="btn preset-tonal" href={page.url.pathname + page.url.search} data-sveltekit-reload
 					>Try again</a
 				>
 			</p>
@@ -285,14 +285,14 @@
 			<p>No jumps yet. Log one with only the date, place and type, or bring in the logbook you already keep.</p>
 		{/if}
 		<p class="actions">
-			<a class="button" href="/jumps/new">Log your first jump</a>
-			<a class="button secondary" href="/records/import">Import existing logbook</a>
+			<a class="btn preset-filled-primary-500" href="/jumps/new">Log your first jump</a>
+			<a class="btn preset-tonal" href="/records/import">Import existing logbook</a>
 		</p>
 		<p class="hint">Import reads a spreadsheet (CSV) and checks it before anything is saved.</p>
 	</section>
 {:else if !data.older && !data.filtered && !data.select}
 	<!-- The screen's one brand card: totals and the main action. -->
-	<section class="card" aria-label="Totals and log a jump">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-label="Totals and log a jump">
 		<div class="totals">
 			<p class="big">
 				<span class="number">{n(data.summary?.lifetime ?? data.page.recorded_total)}</span>
@@ -310,9 +310,9 @@
 		</div>
 		{#if first}
 			{#if data.continueFrom}
-				<a class="button log" href="{pick(first)}&from={data.continueFrom}">Log the next jump at {first.name}</a>
+				<a class="btn preset-filled-primary-500 log" href="{pick(first)}&from={data.continueFrom}">Log the next jump at {first.name}</a>
 			{:else}
-				<a class="button log" href={pick(first)}>Log a jump at {first.name}</a>
+				<a class="btn preset-filled-primary-500 log" href={pick(first)}>Log a jump at {first.name}</a>
 			{/if}
 			<p class="others">
 				{#each data.recent.slice(1) as loc (loc.kind + loc.id)}
@@ -321,7 +321,7 @@
 				<a class="chip" href="/jumps/new">Other place</a>
 			</p>
 		{:else}
-			<a class="button log" href="/jumps/new">Log your first jump</a>
+			<a class="btn preset-filled-primary-500 log" href="/jumps/new">Log your first jump</a>
 		{/if}
 	</section>
 {/if}
@@ -421,17 +421,17 @@
 					: 'No jumps match these filters. Change them, or clear them to see your whole logbook.'}
 			</p>
 			<p class="actions">
-				{#if data.older}<a class="button secondary" href={jumpsHref(data.filters)}
+				{#if data.older}<a class="btn preset-tonal" href={jumpsHref(data.filters)}
 						>Back to the first matching page</a
 					>{/if}
-				<a class="button secondary" href="/jumps">Clear filters</a>
+				<a class="btn preset-tonal" href="/jumps">Clear filters</a>
 			</p>
 		</section>
 	{:else if data.page.items.length === 0 && data.older}
 		<section class="empty-state quiet" aria-labelledby="empty-heading">
 			<h2 id="empty-heading">No older jumps</h2>
 			<p>You have reached the end of your logbook.</p>
-			<p class="actions"><a class="button secondary" href="/jumps">Back to your newest jumps</a></p>
+			<p class="actions"><a class="btn preset-tonal" href="/jumps">Back to your newest jumps</a></p>
 		</section>
 	{:else if data.page.items.length === 0}
 		<!-- An empty first page with entries elsewhere (rare: changed meanwhile); firstUse covers none. -->
@@ -487,7 +487,7 @@
 								left as it is.
 							</p>
 							<div class="form-actions">
-								<button class="button" type="submit"
+								<button class="btn preset-filled-primary-500" type="submit"
 									>Change {changing.length} {changing.length === 1 ? 'jump' : 'jumps'}</button
 								>
 								<a href={selectHref()}>Choose again</a>
@@ -593,7 +593,7 @@
 					</fieldset>
 				</fieldset>
 				<div class="form-actions">
-					<button class="button" type="submit">Check the change</button>
+					<button class="btn preset-filled-primary-500" type="submit">Check the change</button>
 					<a href={jumpsHref(data.filters)}>Cancel</a>
 				</div>
 			</form>

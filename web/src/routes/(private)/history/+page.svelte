@@ -127,12 +127,12 @@
 				your logbook has jumps.
 			</p>
 			<p class="actions">
-				<a class="button" href="/jumps/new">Log your first jump</a>
-				<a class="button secondary" href="/records/import">Import existing logbook</a>
+				<a class="btn preset-filled-primary-500" href="/jumps/new">Log your first jump</a>
+				<a class="btn preset-tonal" href="/records/import">Import existing logbook</a>
 			</p>
 		</section>
 	{:else}
-		<section class="card" aria-labelledby="activity-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="activity-heading">
 		<h2 id="activity-heading">Recent activity</h2>
 		<p>
 			Last recorded jump: {h.last_jump_on ? formatDay(h.last_jump_on) : 'none'}. First recorded: {h.first_jump_on
@@ -165,7 +165,7 @@
 					{/if}
 				</select>
 			</div>
-			<button class="button secondary" type="submit">Show</button>
+			<button class="btn preset-tonal" type="submit">Show</button>
 		</form>
 
 		{#if !s.ok}
@@ -173,7 +173,7 @@
 				{s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)}
 			</p>
 		{:else}
-			<section class="card" aria-labelledby="total-heading">
+			<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="total-heading">
 				<h2 id="total-heading">Jumps</h2>
 				<p role="status">{totalText(s)}</p>
 				<p class="hint">
@@ -192,7 +192,7 @@
 			{#if s.total.recorded === 0}
 				<p class="hint">No jumps recorded in {s.year}. <a href="/history#statistics">All years</a></p>
 			{:else}
-				<section class="card" aria-labelledby="kinds-heading">
+				<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="kinds-heading">
 					<h2 id="kinds-heading">Types, places and aircraft</h2>
 					<BarTable caption="Jumps by type" rowHeader="Type" valueHeader="Jumps" rows={typeRows(s)} />
 					<BarTable
@@ -218,7 +218,7 @@
 					{/if}
 				</section>
 
-				<section class="card" aria-labelledby="measures-heading">
+				<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="measures-heading">
 					<h2 id="measures-heading">Freefall, altitude and wing loading</h2>
 					<BarTable
 						caption="Freefall time per year"
@@ -272,7 +272,7 @@
 			{/if}
 		{/if}
 
-		<section class="card" aria-labelledby="loading-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="loading-heading">
 			<h2 id="loading-heading">Wing loading</h2>
 			{#if wl && wl.known > 0 && wl.lowest !== null && wl.highest !== null}
 				<p>
@@ -309,7 +309,7 @@
 			</details>
 		</section>
 
-		<section class="card" aria-labelledby="milestones-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="milestones-heading">
 			<h2 id="milestones-heading">Milestones</h2>
 			{#if !ms.ok}
 				<p class="form-error" role="alert">{historyMessage(ms.reason)}</p>
@@ -339,7 +339,7 @@
 			{/if}
 		</section>
 
-		<section class="card">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 		<h2>Equipment used</h2>
 		{#if h.by_component.length === 0}
 			<p class="hint">No jump records a component yet.</p>

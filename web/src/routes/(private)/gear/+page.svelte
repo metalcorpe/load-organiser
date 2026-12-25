@@ -36,7 +36,7 @@
 {/if}
 
 <p class="actions">
-	<a class="button" href="/gear/new">Add a component</a>
+	<a class="btn preset-filled-primary-500" href="/gear/new">Add a component</a>
 	{#if data.archived}
 		<a href="/gear">Show current gear</a>
 	{:else}
@@ -45,7 +45,7 @@
 </p>
 
 {#if !data.archived && (data.due.length > 0 || data.dueFailed)}
-	<section class="card" aria-labelledby="due-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="due-heading">
 		<h2 id="due-heading">Due dates</h2>
 		{#if data.dueFailed}
 			<p class="form-error" role="alert">Due dates could not be loaded. Reload to try again.</p>
@@ -84,7 +84,7 @@
 {/if}
 
 {#if !data.archived}
-	<section class="card" aria-labelledby="rigs-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="rigs-heading">
 	<h2 id="rigs-heading">Rigs</h2>
 	<p class="hint">
 		A rig is a dated assembly. Moving a component keeps where it was before. Mark the rig you
@@ -116,7 +116,7 @@
 							<input type="hidden" name="version" value={rig.version} />
 							<input type="hidden" name="usual" value={rig.usual ? 'false' : 'true'} />
 							<button
-								class="button secondary small"
+								class="btn btn-sm preset-tonal"
 								type="submit"
 								aria-label="{rig.usual ? 'Not my usual rig' : 'Mark as usual'}: {rig.label}"
 								>{rig.usual ? 'Not my usual rig' : 'Mark as usual'}</button
@@ -127,7 +127,7 @@
 						<input type="hidden" name="id" value={rig.id} />
 						<input type="hidden" name="version" value={rig.version} />
 						<input type="hidden" name="archived" value={rig.archived ? 'false' : 'true'} />
-						<button class="button secondary small" type="submit"
+						<button class="btn btn-sm preset-tonal" type="submit"
 							>{rig.archived ? 'Restore' : 'Archive'}</button
 						>
 					</form>
@@ -146,7 +146,7 @@
 			<label for="rig-label">New rig name</label>
 			<input id="rig-label" name="label" maxlength="80" />
 		</div>
-		<div class="form-actions"><button class="button secondary" type="submit">Add rig</button></div>
+		<div class="form-actions"><button class="btn preset-tonal" type="submit">Add rig</button></div>
 	</form>
 	</section>
 {/if}

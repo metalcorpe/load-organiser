@@ -26,14 +26,14 @@
 {#if !p}
 	<!-- An invite link opened signed out. Nothing here says whether the profile exists. -->
 	<h1>Sign in to see this profile</h1>
-	<div class="card join">
+	<div class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join">
 		<p>
 			If someone sent you this link, their profile opens for signed-in members, who can ask to
 			follow them. Your logbook stays private unless you share a jump.
 		</p>
 		<p class="actions">
-			<a class="button" href={signIn} data-sveltekit-reload>Sign in</a>
-			<a class="button secondary" href={signIn} data-sveltekit-reload>Join</a>
+			<a class="btn preset-filled-primary-500" href={signIn} data-sveltekit-reload>Sign in</a>
+			<a class="btn preset-tonal" href={signIn} data-sveltekit-reload>Join</a>
 		</p>
 	</div>
 {:else}
@@ -44,26 +44,26 @@
 {#if p.is_self}
 	<p role="status">This is your profile as others see it. <a href="/profile/public">Edit</a></p>
 {:else if !data.signedIn}
-	<section class="card join" aria-labelledby="join-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join" aria-labelledby="join-heading">
 		<h2 id="join-heading">Follow {p.display_name}</h2>
 		<p>
 			Follow to see the jumps they share with followers. Your logbook stays private unless you
 			share a jump.
 		</p>
 		<p class="actions">
-			<a class="button" href={signIn} data-sveltekit-reload>Join to follow</a>
-			<a class="button secondary" href={signIn} data-sveltekit-reload>Sign in</a>
+			<a class="btn preset-filled-primary-500" href={signIn} data-sveltekit-reload>Join to follow</a>
+			<a class="btn preset-tonal" href={signIn} data-sveltekit-reload>Sign in</a>
 		</p>
 	</section>
 {:else if !data.hasProfile}
-	<section class="card join" aria-labelledby="join-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] join" aria-labelledby="join-heading">
 		<h2 id="join-heading">Follow {p.display_name}</h2>
 		<p>
 			To follow someone you need a public profile: it is what they see before they approve you.
 			It shows only what you enter.
 		</p>
 		<p class="actions">
-			<a class="button" href="/profile/public?returnTo={here}">Create your profile</a>
+			<a class="btn preset-filled-primary-500" href="/profile/public?returnTo={here}">Create your profile</a>
 		</p>
 	</section>
 {:else}
@@ -76,7 +76,7 @@
 		{#if p.follow_state === 'none'}
 			<form method="POST" action={action('follow')} class="form">
 				<div class="form-actions">
-					<button class="button" type="submit" disabled={!data.emailVerified}>Ask to follow</button>
+					<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>Ask to follow</button>
 				</div>
 				<p class="hint">
 					They see your handle and display name and decide. If they approve, you can see what they
@@ -86,7 +86,7 @@
 		{:else}
 			<form method="POST" action={action('unfollow')} class="form row">
 				<p role="status">{p.follow_state === 'requested' ? 'Requested; waiting for approval.' : 'Following.'}</p>
-				<button class="button secondary" type="submit" disabled={!data.emailVerified}>
+				<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>
 					{p.follow_state === 'requested' ? 'Cancel request' : 'Unfollow'}
 				</button>
 			</form>
@@ -148,7 +148,7 @@
 				They are not told.
 			</p>
 			<div class="form-actions">
-				<button class="button danger" type="submit" disabled={!data.emailVerified}>Block</button>
+				<button class="btn preset-filled-error-500" type="submit" disabled={!data.emailVerified}>Block</button>
 			</div>
 		</form>
 
@@ -173,7 +173,7 @@
 				<textarea id="note" name="note" rows="2" maxlength="1000"></textarea>
 			</div>
 			<div class="form-actions">
-				<button class="button secondary" type="submit" disabled={!data.emailVerified}>Send report</button>
+				<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>Send report</button>
 			</div>
 		</form>
 	</section>

@@ -92,7 +92,7 @@
 				placeholder="Dropzone or town"
 				oninput={typed}
 			/>
-			<button class="button secondary" type="submit">Search</button>
+			<button class="btn preset-tonal" type="submit">Search</button>
 		</div>
 	</form>
 
@@ -156,7 +156,7 @@
 					</select>
 				</div>
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Use this place</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Use this place</button></div>
 		</form>
 	</details>
 </section>

@@ -67,7 +67,7 @@
 				<input type="checkbox" name="loading" value="yes" defaultChecked={o.loading} />
 				Include wing loading
 			</label>
-			<button class="button secondary" type="submit">Show</button>
+			<button class="btn preset-tonal" type="submit">Show</button>
 		</form>
 		<p class="hint">
 			Leave the dates empty to include every jump. Notes and wing loading are left out unless you
@@ -76,7 +76,7 @@
 
 		{#if r.ok && pages.length > 0}
 			<p>
-				<button class="button" type="button" onclick={() => window.print()}>Print or save as PDF</button>
+				<button class="btn preset-filled-primary-500" type="button" onclick={() => window.print()}>Print or save as PDF</button>
 			</p>
 			<noscript>
 				<p class="hint">

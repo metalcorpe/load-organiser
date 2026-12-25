@@ -159,7 +159,7 @@
 		</p>
 	</div>
 	<form method="POST" action="/sign-out" class="sign-out">
-		<button class="button secondary" type="submit">Sign out</button>
+		<button class="btn preset-tonal" type="submit">Sign out</button>
 	</form>
 </section>
 

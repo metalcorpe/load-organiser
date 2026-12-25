@@ -31,7 +31,7 @@
 	place does not publish it or notify anyone.
 </p>
 
-<section class="card" aria-labelledby="add-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="add-heading">
 	<h2 id="add-heading">Add a place</h2>
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save places.</p>
@@ -55,7 +55,7 @@
 				{/each}
 			</select>
 		</div>
-		<div class="form-actions"><button class="button" type="submit">Save place</button></div>
+		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Save place</button></div>
 	</form>
 </section>
 
@@ -67,7 +67,7 @@
 	<ul class="places" aria-label="Your private places">
 		{#each data.places.items as place (place.id)}
 			{@const typed = sent('rename', place.id)}
-			<li class="card" data-testid="place">
+			<li class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" data-testid="place">
 				<h2>{place.name}</h2>
 				<p class="meta">
 					{countryName(place.country)}
@@ -97,7 +97,7 @@
 								{/each}
 							</select>
 						</div>
-						<div class="form-actions"><button class="button secondary" type="submit">Save changes</button></div>
+						<div class="form-actions"><button class="btn preset-tonal" type="submit">Save changes</button></div>
 					</form>
 				</details>
 
@@ -105,14 +105,14 @@
 					{#if place.venue}
 						<form method="POST" action="?/unlink">
 							<input type="hidden" name="id" value={place.id} />
-							<button class="button secondary" type="submit">Unlink</button>
+							<button class="btn preset-tonal" type="submit">Unlink</button>
 						</form>
 					{:else}
-						<a class="button secondary" href="/places?link={place.id}&q={encodeURIComponent(place.name)}">Link to a listed dropzone</a>
+						<a class="btn preset-tonal" href="/places?link={place.id}&q={encodeURIComponent(place.name)}">Link to a listed dropzone</a>
 					{/if}
 					<form method="POST" action="?/remove">
 						<input type="hidden" name="id" value={place.id} />
-						<button class="button danger" type="submit">Remove</button>
+						<button class="btn preset-filled-error-500" type="submit">Remove</button>
 					</form>
 				</div>
 				{#if errorFor('link', place.id) || errorFor('unlink', place.id) || errorFor('remove', place.id)}
@@ -129,7 +129,7 @@
 								<label for="link-q">Search listed dropzones</label>
 								<input id="link-q" name="q" type="search" maxlength="80" defaultValue={data.q} />
 							</div>
-							<div class="form-actions"><button class="button secondary" type="submit">Search</button></div>
+							<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 						</form>
 						{#if data.matches && !data.matches.ok}
 							<p class="form-error" role="alert">{directoryMessage(data.matches.reason)}</p>
@@ -142,7 +142,7 @@
 										<form method="POST" action="?/link">
 											<input type="hidden" name="id" value={place.id} />
 											<input type="hidden" name="venue_id" value={venue.id} />
-											<button class="button secondary" type="submit">
+											<button class="btn preset-tonal" type="submit">
 												Link to {venue.name}, {countryName(venue.country)}
 											</button>
 										</form>

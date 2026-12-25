@@ -88,7 +88,7 @@
 			/>
 			<p class="hint">A link to the organizer's or dropzone's own page helps us check it.</p>
 		</div>
-		<div class="form-actions"><button class="button" type="submit">Send</button></div>
+		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Send</button></div>
 	</form>
 	{/if}
 </section>

@@ -51,7 +51,7 @@
 			<textarea id="note" name="note" rows="2" maxlength="1000"></textarea>
 		</div>
 		<div class="form-actions">
-			<button class="button secondary" type="submit" disabled={!data.emailVerified}>Send report</button>
+			<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>Send report</button>
 		</div>
 	</form>
 {/if}

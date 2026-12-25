@@ -58,7 +58,7 @@
 			<input id="q" name="q" type="search" maxlength="80" defaultValue={data.q} />
 			{#if returnTo}<input type="hidden" name="returnTo" value={returnTo} />{/if}
 		</div>
-		<div class="form-actions"><button class="button secondary" type="submit">Search</button></div>
+		<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 	</form>
 
 	<form method="POST" action={returnTo ? `?returnTo=${encodeURIComponent(returnTo)}&/save` : '?/save'} class="form" novalidate>
@@ -123,7 +123,7 @@
 			</p>
 		</fieldset>
 		<div class="form-actions">
-			<button class="button" type="submit" disabled={!data.emailVerified}>
+			<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>
 				{own ? 'Save profile' : 'Create profile'}
 			</button>
 		</div>

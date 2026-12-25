@@ -42,7 +42,7 @@
 	{/if}
 {/if}
 
-<section class="card" aria-labelledby="export-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="export-heading">
 	<h2 id="export-heading">Export</h2>
 	<p>All your private records in one JSON file.</p>
 	<p class="hint">
@@ -65,12 +65,12 @@
 	{/if}
 	<form method="POST" action="/profile/data/export" class="form">
 		<div class="form-actions">
-			<button class="button" type="submit">Download export</button>
+			<button class="btn preset-filled-primary-500" type="submit">Download export</button>
 		</div>
 	</form>
 </section>
 
-<section class="card" aria-labelledby="sheet-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="sheet-heading">
 	<h2 id="sheet-heading">Spreadsheet (CSV)</h2>
 	<p>Your jumps in one file for Excel, Numbers or Google Sheets.</p>
 	<p class="hint">
@@ -115,19 +115,19 @@
 			/>
 		</div>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Download as spreadsheet (CSV)</button>
+			<button class="btn preset-tonal" type="submit">Download as spreadsheet (CSV)</button>
 		</div>
 	</form>
 	<p class="hint">Leave the dates empty for every jump. One download every five minutes.</p>
 </section>
 
-<section class="card" aria-labelledby="print-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="print-heading">
 	<h2 id="print-heading">Printable logbook</h2>
 	<p>Your jumps on paper or as a PDF, twelve to a sheet, with a column for signatures.</p>
-	<p><a class="button secondary" href="/records/print">Open the printable logbook</a></p>
+	<p><a class="btn preset-tonal" href="/records/print">Open the printable logbook</a></p>
 </section>
 
-<section class="card" aria-labelledby="restore-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="restore-heading">
 	<h2 id="restore-heading">Restore</h2>
 	<p>
 		Restore brings back an export of your records into <strong>empty</strong> records only. It never
@@ -196,7 +196,7 @@
 			<input id="check_archive" name="archive" type="file" accept=".json,application/json" />
 		</div>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Check file</button>
+			<button class="btn preset-tonal" type="submit">Check file</button>
 		</div>
 	</form>
 
@@ -216,7 +216,7 @@
 			<input id="restore_archive" name="archive" type="file" accept=".json,application/json" />
 		</div>
 		<div class="form-actions">
-			<button class="button" type="submit" disabled={!data.emailVerified}>Restore into empty records</button>
+			<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>Restore into empty records</button>
 		</div>
 	</form>
 </section>

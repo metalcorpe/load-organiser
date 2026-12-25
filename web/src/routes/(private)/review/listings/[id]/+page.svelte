@@ -78,7 +78,7 @@
 			<label for="dz_q">Find dropzone</label>
 			<input id="dz_q" name="dz_q" type="search" maxlength="80" defaultValue={data.dzQ} />
 		</div>
-		<div class="form-actions"><button class="button secondary" type="submit">Update choices</button></div>
+		<div class="form-actions"><button class="btn preset-tonal" type="submit">Update choices</button></div>
 	</form>
 
 	<form method="POST" action="?/save" class="form" novalidate>
@@ -284,7 +284,7 @@
 		</fieldset>
 
 		<div class="form-actions">
-			<button class="button" type="submit">{l ? 'Save changes' : 'Create draft'}</button>
+			<button class="btn preset-filled-primary-500" type="submit">{l ? 'Save changes' : 'Create draft'}</button>
 		</div>
 	</form>
 
@@ -294,7 +294,7 @@
 		<form method="POST" action="?/status" class="form-actions">
 			<input type="hidden" name="version" value={l.version} />
 			{#each NEXT[l.status] ?? [] as status (status)}
-				<button class="button secondary" type="submit" name="status" value={status}>Make {status}</button>
+				<button class="btn preset-tonal" type="submit" name="status" value={status}>Make {status}</button>
 			{/each}
 		</form>
 		<p class="hint">Postponing clears the announced dates (they stay in the history).</p>
@@ -308,7 +308,7 @@
 				<input id="of" name="of" maxlength="36" autocomplete="off" />
 				<p class="hint">Final: this listing's address will point to the kept one, and its source is kept in that listing's history.</p>
 			</div>
-			<div class="form-actions"><button class="button secondary" type="submit">Consolidate</button></div>
+			<div class="form-actions"><button class="btn preset-tonal" type="submit">Consolidate</button></div>
 		</form>
 
 		<ReviewHistory events={l.events} />

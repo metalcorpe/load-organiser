@@ -47,7 +47,7 @@
 			<p class="value">{formatCoordinates(latitude, longitude)}</p>
 			{#if canCopy}
 				<p class="copy">
-					<button type="button" class="button secondary" onclick={copy}>Copy coordinates</button>
+					<button type="button" class="btn preset-tonal" onclick={copy}>Copy coordinates</button>
 					<span role="status" class="hint">{copyStatus}</span>
 				</p>
 			{/if}

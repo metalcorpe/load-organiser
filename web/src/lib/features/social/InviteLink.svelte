@@ -31,7 +31,7 @@
 <div class="invite">
 	<p class="link"><a href={url}>{url}</a></p>
 	{#if canShare}
-		<button class="button secondary" type="button" onclick={share}>Invite jump buddies</button>
+		<button class="btn preset-tonal" type="button" onclick={share}>Invite jump buddies</button>
 	{/if}
 	<p class="hint" role="status">{status}</p>
 </div>

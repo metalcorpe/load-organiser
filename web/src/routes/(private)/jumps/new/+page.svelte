@@ -124,8 +124,8 @@
 				and is not in your logbook. Choose a place below to carry it there, or:
 			</p>
 			<p class="draft-actions">
-				{#if continueHref(kept)}<a class="button" href={continueHref(kept)}>Continue it</a>{/if}
-				<button class="button secondary" type="button" onclick={discardKept}>Discard it</button>
+				{#if continueHref(kept)}<a class="btn preset-filled-primary-500" href={continueHref(kept)}>Continue it</a>{/if}
+				<button class="btn preset-tonal" type="button" onclick={discardKept}>Discard it</button>
 			</p>
 		</Notice>
 	{/if}

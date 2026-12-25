@@ -108,7 +108,7 @@
 							<label for="reason-{report.id}">Reason (shown to the profile owner; required unless no action)</label>
 							<input id="reason-{report.id}" name="reason" maxlength="280" />
 						</div>
-						<div class="form-actions"><button class="button" type="submit">Record decision</button></div>
+						<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Record decision</button></div>
 					</form>
 				{:else}
 					<span class="meta">
@@ -127,7 +127,7 @@
 								<label for="mod-{report.id}">Reason for the change</label>
 								<input id="mod-{report.id}" name="reason" maxlength="280" />
 							</div>
-							<div class="form-actions"><button class="button secondary" type="submit">Update restrictions</button></div>
+							<div class="form-actions"><button class="btn preset-tonal" type="submit">Update restrictions</button></div>
 						</form>
 					{/if}
 				{/if}
