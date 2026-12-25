@@ -1,61 +1,42 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
-	import JumpForm from '#lib/components/JumpForm.svelte';
-	import LocationPicker from '#lib/components/LocationPicker.svelte';
+	import { superForm } from 'sveltekit-superforms';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { jumpFormError } from '#lib/features/logbook/jump-form-error.ts';
+	import JumpForm from '#lib/features/logbook/JumpForm.svelte';
+	import LocationPicker from '#lib/features/logbook/LocationPicker.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { directoryMessage } from '#lib/directory-messages.ts';
-	import { altitudeText, jumpMessage, jumpTypeText } from '#lib/jumps.ts';
+	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
+	import { JUMP_MESSAGES, altitudeText, jumpMessage, jumpTypeText } from '#lib/features/logbook/jumps.ts';
 	import {
 		formLoading,
 		formatLoading,
 		formatWeight,
-		inUnit,
 		missingHelp,
 		missingText
-	} from '#lib/wing-loading.ts';
-	import { formatDay } from '#lib/listings.ts';
-	import { AUDIENCE_LABEL, postEventText } from '#lib/posts.ts';
+	} from '#lib/features/gear/wing-loading.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { AUDIENCE_LABEL, postEventText } from '#lib/features/social/posts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const jump = $derived(data.detail.jump);
 	const base = $derived(`/jumps/${jump.id}`);
-	const echoed = $derived(
-		form && form.form === 'save' && 'values' in form && form.values ? form.values : null
-	);
+	// The form starts from the jump as saved (the load); a refusal re-shows what was sent,
+	// with the version it was based on. A save reloads the page data, which the form follows.
+	// Without script it is a plain post; validation is the server's alone.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const save = superForm(data.saveForm, {
+		resetForm: false,
+		onUpdated: ({ form }) => focusRefused('save-error', form)
+	});
+	const { form: fields, errors, message, enhance } = save;
+	const saveError = $derived($message ?? jumpFormError($errors, JUMP_MESSAGES) ?? null);
 	// The form's unit, also when the context could not be read: the jump's own unit.
 	const context = $derived(formLoading(data.loading, jump.wing_loading.unit));
-	const shownWeight = $derived(
-		jump.exit_weight_grams === null ? '' : String(inUnit(jump.exit_weight_grams, context.unit))
-	);
-	const saved = $derived<Record<string, string>>({
-		jumped_on: jump.jumped_on,
-		jump_type: jump.jump_type,
-		tandem_role: jump.tandem_role ?? '',
-		jump_number: jump.jump_number?.toString() ?? '',
-		exit_time: jump.exit_time?.slice(0, 5) ?? '',
-		time_zone: jump.time_zone ?? '',
-		exit_altitude: jump.exit_altitude?.toString() ?? '',
-		deployment_altitude: jump.deployment_altitude?.toString() ?? '',
-		altitude_unit: jump.altitude_unit ?? '',
-		altitude_datum: jump.altitude_datum,
-		freefall_seconds: jump.freefall_seconds?.toString() ?? '',
-		other_gear: jump.other_gear ?? '',
-		aircraft: jump.aircraft ?? '',
-		exit_weight: shownWeight,
-		exit_weight_unit: context.unit,
-		exit_weight_saved: jump.exit_weight_grams?.toString() ?? '',
-		exit_weight_shown: shownWeight,
-		notes: jump.notes ?? '',
-		links: jump.links.join('\n')
-	});
-	const values = $derived(echoed ?? saved);
-	const selected = $derived(
-		echoed
-			? (echoed.component_ids ?? '').split(',').filter(Boolean)
-			: jump.components.map((c) => c.id)
-	);
 	const current = $derived({
 		name: jump.location.name ?? 'Dropzone no longer listed',
 		detail:
@@ -110,7 +91,7 @@
 	<!-- The moment to share: offered on the confirmation, private until a preview is published. -->
 	<p role="status" class="ok saved">
 		<span>Saved privately.</span>{#if !data.post}
-			<a class="share" href="{base}/share">Share</a>{/if}
+			<a class="share ms-2 inline-flex min-h-[44px] items-center font-semibold" href="{base}/share">Share</a>{/if}
 	</p>
 {/if}
 {#if data.detail.same_number.length > 0}
@@ -121,15 +102,18 @@
 	</p>
 {/if}
 
-<section class="hero" aria-labelledby="jump-title">
-<h1 id="jump-title">Jump on {formatDay(jump.jumped_on)}</h1>
+<section
+	class="hero relative mb-4 mt-2 rounded-[22px] bg-brand p-[1.1rem] text-brand-fg [&_a:not(.btn)]:text-brand-fg [&_dt]:text-brand-muted"
+	aria-labelledby="jump-title"
+>
+<h1 id="jump-title" class="mb-[0.35rem] mr-[4.5rem] mt-0">Jump on {formatDay(jump.jumped_on)}</h1>
 <PrivacyLabel
 	text={data.post
 		? `Private entry — a summary is shared with ${data.post.audience === 'public' ? 'anyone (public)' : 'approved followers'}`
 		: 'Private entry — only you can see it'}
 />
-{#if jump.jump_number}<p class="number" aria-hidden="true">#{jump.jump_number}</p>{/if}
-<p class="lede">
+{#if jump.jump_number}<p class="absolute right-[1.1rem] top-4 m-0 font-heading text-[2rem] font-bold leading-none text-highlight" aria-hidden="true">#{jump.jump_number}</p>{/if}
+<p class="lede text-brand-muted">
 	<!-- Where a jump came from, when not typed in here: it helps when checking imported rows. -->
 	{jumpTypeText(jump.jump_type, jump.tandem_role)} · {current.name}{jump.source === 'restored'
 		? ' · Restored from your export'
@@ -174,10 +158,10 @@
 	{/if}
 </dl>
 <!-- The next load of the same day: same place, type, gear, aircraft and altitudes, next number. -->
-<a class="button next" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
+<a class="btn preset-filled-primary-500 mt-3 min-h-[52px] w-full rounded-full text-accent-fg no-underline" href="/jumps/new?{jump.location.kind}={jump.location.id}&from={jump.id}&day=same">Log the next jump</a>
 </section>
 
-<section class="card" aria-labelledby="sharing-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="sharing-heading">
 <h2 id="sharing-heading">Sharing</h2>
 {#if data.post}
 	<p>
@@ -194,7 +178,7 @@
 
 </section>
 
-<section class="card" aria-labelledby="edit-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="edit-heading">
 <h2 id="edit-heading">Edit</h2>
 {#if !data.emailVerified}
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to edit jumps.</p>
@@ -211,21 +195,20 @@
 	<p><a href={base}>Keep the current place</a></p>
 {:else}
 	{#if data.override}<p class="hint" role="status">New place chosen; save to apply it.</p>{/if}
-	{#if errorFor('save')}<p class="form-error" role="alert">{errorFor('save')}</p>{/if}
+	<FormError id="save-error" message={jumpMessage(saveError ?? undefined)} />
 	<!-- Keyed by jump: moving to another jump starts its form afresh (open sections,
 	     typed state), as a full page load would. -->
 	{#key jump.id}
 		<JumpForm
 			action="?{query}&/save"
-			{values}
+			bind:fields={$fields}
 			{location}
 			gear={data.gear.items}
-			{selected}
-			keys={{ component: echoed?.new_component_key || data.componentKey }}
-			version={(echoed && form && 'based' in form && form.based) || jump.version}
 			submitLabel="Save changes"
 			loading={context}
-			error={form && form.form === 'save' && 'error' in form ? form.error : null}
+			error={saveError}
+			errorId="save-error"
+			{enhance}
 		/>
 	{/key}
 {/if}
@@ -233,7 +216,7 @@
 </section>
 
 {#if data.detail.events.length > 0}
-	<section class="card" aria-labelledby="history-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="history-heading">
 	<h2 id="history-heading">History</h2>
 	<p class="hint">Your private record of changes. Earlier notes and links are not kept.</p>
 	<ul class="results rows" aria-label="History">
@@ -266,72 +249,13 @@
 	</section>
 {/if}
 
-<section class="card danger" aria-labelledby="delete-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] border-bad" aria-labelledby="delete-heading">
 <h2 id="delete-heading">Delete</h2>
 <form method="POST" action="?/delete" class="form">
-	{#if errorFor('delete')}<p class="form-error" role="alert">{errorFor('delete')}</p>{/if}
+	<FormError id="delete-error" message={errorFor('delete')} />
 	<input type="hidden" name="version" value={jump.version} />
 	<label class="choice"><input type="checkbox" name="confirm" /> Delete this jump and its history</label>
 	<p class="hint">This cannot be undone. Your gear and places are kept.</p>
-	<div class="form-actions"><button class="button danger" type="submit">Delete jump</button></div>
+	<div class="form-actions"><button class="btn preset-filled-error-500" type="submit">Delete jump</button></div>
 </form>
 </section>
-
-
-<style>
-	.saved .share {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-inline-start: 0.5rem;
-		font-weight: 600;
-	}
-
-	/* The jump itself: the screen's one brand card. */
-	.hero {
-		position: relative;
-		margin: 0.5rem 0 1rem;
-		padding: 1.1rem;
-		border-radius: 22px;
-		background: var(--brand);
-		color: var(--brand-fg);
-	}
-
-	.hero h1 {
-		margin: 0 4.5rem 0.35rem 0;
-	}
-
-	.hero .lede,
-	.hero :global(dt) {
-		color: var(--brand-muted);
-	}
-
-	.hero :global(a) {
-		color: var(--brand-fg);
-	}
-
-	.hero .next {
-		width: 100%;
-		margin-top: 0.75rem;
-		border-radius: 999px;
-		min-height: 52px;
-		color: var(--accent-fg);
-		text-decoration: none;
-	}
-
-	.number {
-		position: absolute;
-		top: 1rem;
-		right: 1.1rem;
-		margin: 0;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 2rem;
-		line-height: 1;
-		color: var(--highlight);
-	}
-
-	.card.danger {
-		border-color: var(--bad-fg);
-	}
-</style>

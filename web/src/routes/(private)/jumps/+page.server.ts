@@ -12,13 +12,13 @@ import type {
 	PlaceOut,
 	UndoResultOut
 } from '#lib/contracts/index.ts';
-import { BATCH_MAX } from '#lib/jump-batch.ts';
+import { BATCH_MAX } from '#lib/features/logbook/jump-batch.ts';
 import {
 	hasJumpFilters,
 	jumpsQuery,
 	parseJumpFilters,
 	type JumpFilters
-} from '#lib/jump-filters.ts';
+} from '#lib/features/logbook/jump-filters.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid, type ApiTransport } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
@@ -28,7 +28,7 @@ import {
 	chosenIds,
 	chosenVersions
 } from '#lib/server/jump-batch.ts';
-import { numberingNotes } from '#lib/jumps.ts';
+import { numberingNotes } from '#lib/features/logbook/jumps.ts';
 import { isHistory } from '#lib/server/history.ts';
 import { call, failStatus, isList, isPage, isRecord } from '#lib/server/maintenance.ts';
 import { readSessionSecret } from '#lib/server/session.ts';

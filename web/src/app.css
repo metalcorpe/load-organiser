@@ -1,14 +1,114 @@
+/* Tailwind 4 and Skeleton 5, only the parts in use: Tailwind's theme and utilities (no
+   preflight: the base rules below are the app's own), Skeleton's theme base, variants and the
+   btn, card, input (form), badge, chip, table and preset styles. Skeleton's globals are left out:
+   they set scrollbar width and a disabled look on every element.
+   Utilities are not scanned from the app's markup yet (`source(none)`): the app's own `.card`,
+   `.badge`, `.chip` and `.table-scroll` styles share names with Skeleton's, so scanning would
+   restyle them. Each migration step adds `@source` for the folders it has moved. Until then
+   only what `@source inline` lists is generated. */
+@layer theme, base, components, utilities;
+
+/* Cascade: the app's own rules sit in `components` (or `base`), below Tailwind's utilities, so a
+   utility class in the markup overrides them without `!important`. Only rules that must beat
+   Skeleton's utilities stay unlayered: focus ring, placeholder, .badge, .visually-hidden, print
+   and reduced motion. */
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@import '../node_modules/@skeletonlabs/skeleton/src/base/theme.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/variants/index.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/buttons.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/cards.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/badges.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/chips.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/tables.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/form-core.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/form-inputs.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/form-selects.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/form-textareas.css';
+@import '../node_modules/@skeletonlabs/skeleton/src/utilities/presets.css';
+/* Our values for Skeleton's theme, generated from the design tokens (npm run tokens:build). */
+@import './lib/design/skeleton-theme.css';
+
+/* The app's design tokens as Tailwind names, so markup says `text-muted`, `bg-surface`,
+   `rounded-card`, `wide:grid` and the value still follows light, dark, forced colours and print
+   through the CSS variables (`inline`: the utility uses the variable, not a copy of its value). */
+@theme inline {
+	--color-fg: var(--fg);
+	--color-muted: var(--muted);
+	--color-surface: var(--surface);
+	--color-surface-soft: var(--surface-soft);
+	--color-line: var(--border);
+	--color-accent: var(--accent);
+	--color-accent-soft: var(--accent-soft);
+	--color-accent-fg: var(--accent-fg);
+	--color-brand: var(--brand);
+	--color-brand-fg: var(--brand-fg);
+	--color-brand-muted: var(--brand-muted);
+	--color-highlight: var(--highlight);
+	--color-field: var(--field);
+	--color-field-line: var(--field-border);
+	--color-bad: var(--bad-fg);
+	--color-bad-bg: var(--bad-bg);
+	--color-ok: var(--ok-fg);
+	--color-ok-bg: var(--ok-bg);
+	--color-warn: var(--warn-fg);
+	--color-warn-bg: var(--warn-bg);
+	--color-warn-line: var(--warn-border);
+	--radius-card: var(--radius);
+	--font-heading: var(--font-display);
+	/* The width from which a primary page has its side column (.columns). */
+	--breakpoint-wide: 60rem;
+}
+
+/* A raised surface, the plain card look of a section: the surface colour, the card shadow and
+   radius, and the transparent edge that forced colours draw. */
+@utility panel {
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow-card);
+}
+
+/* The Skeleton and Tailwind classes the markup uses (see the note at the top: not scanned). */
+@source inline("btn btn-sm preset-filled-primary-500 preset-tonal preset-filled-error-500");
+/* Skeleton's utilities for these names are never generated: the app has its own .badge, .chip
+   and table rules. A plain word in a comment would otherwise emit them. (Not `input`, `select`
+   and `textarea`: `.field` applies those with `@apply`, which an exclusion forbids.) The second
+   list is words the scanned files use as plain words (a hidden input, `.filter()`, the
+   "container" gear kind, "fixed" in a comment) and never as classes. */
+@source not inline("badge chip table label");
+@source not inline("container !container blur backdrop-filter filter transform outline visible static fixed hidden rounded lowercase ease-in-out");
+@source "./lib/ui";
+@source "./routes/(private)/gear";
+@source "./lib/features/gear";
+@source "./lib/features/logbook";
+@source "./routes/(private)/jumps";
+@source "./lib/features/explore";
+@source "./routes/+page.svelte";
+@source "./routes/(private)/activity";
+@source "./routes/(private)/history";
+@source "./routes/(private)/places";
+@source "./routes/(private)/people";
+@source "./routes/(private)/plans";
+@source "./routes/(private)/submit";
+@source "./routes/dz";
+@source "./routes/events";
+@source "./routes/organizers";
+@source "./routes/people";
+@source "./routes/privacy";
+@source "./routes/support";
+@source "./routes/(private)/profile";
+@source "./routes/(private)/records";
+@source "./routes/(private)/review";
+@source inline("card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]");
+
 /* Colour, font and size tokens are generated by Style Dictionary from
    src/lib/design/tokens/*.json (npm run tokens:build) into tokens-light.css and tokens-dark.css,
    which the root layout imports before this file. Do not set token values here. */
 :root {
 	color-scheme: light dark;
-	/* Layout widths (navigation.ts, pageLayout): the frame the header and the primary pages
-	   share, the narrow column of every other page, and the longest line for paragraphs and
-	   forms in either. Here rather than in the layout, so Storybook has them too. */
-	--frame: 70rem;
-	--narrow: 40rem;
-	--measure: 40rem;
 }
 
 *,
@@ -50,6 +150,12 @@ html {
 	scrollbar-gutter: stable;
 }
 
+/* A field focused under the events board's sticky apply button scrolls clear of it (and of the
+   tab bar). */
+html:has(.board-search details[open]) {
+	scroll-padding-bottom: calc(var(--nav-clearance) + 5rem);
+}
+
 body {
 	margin: 0;
 	/* viewport-fit=cover (app.html) lets the page run under a landscape iPhone's notch; the
@@ -65,8 +171,12 @@ body {
 	overflow-wrap: break-word;
 }
 
-a {
-	color: var(--accent);
+/* In the base layer, so the text colour of a Skeleton preset on a link (a .btn) wins over it. */
+/* Unlayered `a` colour rules would override .btn presets — keep link colour here. */
+@layer base {
+	a {
+		color: var(--accent);
+	}
 }
 
 :focus-visible {
@@ -74,17 +184,19 @@ a {
 	outline-offset: 3px;
 }
 
-h1,
-h2 {
-	font-family: var(--font-display);
-	font-weight: 600;
-}
+@layer components {
+	h1,
+	h2 {
+		font-family: var(--font-display);
+		font-weight: 600;
+	}
 
-h1 {
-	font-size: 1.75rem;
-	line-height: 1.2;
-	letter-spacing: -0.02em;
-	margin: 0.25rem 0 0.75rem;
+	h1 {
+		font-size: 1.75rem;
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		margin: 0.25rem 0 0.75rem;
+	}
 }
 
 .visually-hidden {
@@ -99,197 +211,144 @@ h1 {
 	border: 0;
 }
 
-/* Around a data table that, with large text on a small screen, can be wider than the page: the
-   table scrolls sideways in here instead (scroll-region.ts gives the box a tab stop while it does).
-   The caption wraps within the part of the box that shows, so it is never cut off. */
-.table-scroll {
-	container-type: inline-size;
-	max-width: 100%;
-	overflow-x: auto;
-}
-
-.table-scroll caption {
-	max-width: 100cqi;
-}
-
-/* Text that can be one long unbroken string: a web address, an email, a handle. It may break
-   at any character, also inside a flex or grid item, so it never widens the page. */
-.wrap-anywhere {
-	overflow-wrap: anywhere;
-}
-
-.lede {
-	max-width: var(--measure);
-	color: var(--muted);
-	margin-top: 0;
-}
-
-/* Columns inside the frame of a primary page (navigation.ts, pageLayout). Below 60rem the
-   parts simply follow one another in source order, one column. From 60rem: .col-main on the
-   left, .col-side on the right from the top, and .col-main-end (optional) carrying on under
-   .col-main, so a page can keep its phone order and still lift side matter beside the top. */
-@media (min-width: 60rem) {
-	.columns {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 20rem;
-		grid-template-rows: auto 1fr;
-		grid-template-areas:
-			'main side'
-			'end side';
-		column-gap: 2.5rem;
-		align-items: start;
+@layer components {
+	/* Around a data table that, with large text on a small screen, can be wider than the page: the
+	   table scrolls sideways in here instead (scroll-region.ts gives the box a tab stop while it does).
+	   The caption wraps within the part of the box that shows, so it is never cut off. */
+	.table-scroll {
+		container-type: inline-size;
+		max-width: 100%;
+		overflow-x: auto;
 	}
 
-	.columns > .col-main {
-		grid-area: main;
+	.table-scroll caption {
+		max-width: 100cqi;
 	}
 
-	.columns > .col-side {
-		grid-area: side;
+	/* Text that can be one long unbroken string: a web address, an email, a handle. It may break
+	   at any character, also inside a flex or grid item, so it never widens the page. */
+	.wrap-anywhere {
+		overflow-wrap: anywhere;
 	}
 
-	.columns > .col-main-end {
-		grid-area: end;
-	}
-
-	/* Each column starts level with the other (above a component's own top margin). */
-	.columns > .col-main > :first-child,
-	.columns > .col-side > :first-child,
-	.columns > .col-main-end > :first-child {
+	.lede {
+		max-width: var(--measure);
+		color: var(--muted);
 		margin-top: 0;
 	}
-}
 
-/* A primary page with nothing for the side column (for example while selecting jumps) has
-   no columns: the main column alone at the frame's left edge, as wide as it is beside the
-   side column, never an empty side column. */
-@media (min-width: 60rem) {
-	.solo {
-		max-width: calc(var(--frame) - 2rem - 22.5rem);
+	/* Columns inside the frame of a primary page (navigation.ts, pageLayout). Below 60rem the
+	   parts simply follow one another in source order, one column. From 60rem: .col-main on the
+	   left, .col-side on the right from the top, and .col-main-end (optional) carrying on under
+	   .col-main, so a page can keep its phone order and still lift side matter beside the top. */
+	@media (min-width: 60rem) {
+		.columns {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 20rem;
+			grid-template-rows: auto 1fr;
+			grid-template-areas:
+				'main side'
+				'end side';
+			column-gap: 2.5rem;
+			align-items: start;
+		}
+
+		.columns > .col-main {
+			grid-area: main;
+		}
+
+		.columns > .col-side {
+			grid-area: side;
+		}
+
+		.columns > .col-main-end {
+			grid-area: end;
+		}
+
+		/* Each column starts level with the other (above a component's own top margin). */
+		.columns > .col-main > :first-child,
+		.columns > .col-side > :first-child,
+		.columns > .col-main-end > :first-child {
+			margin-top: 0;
+		}
 	}
-}
 
-/* Text in a column keeps the reading measure, however wide the column. */
-.col-main p,
-.col-main-end p {
-	max-width: var(--measure);
-}
-
-/* Shown beside the main column only: on one column it would push the main task down. */
-@media (max-width: 59.99rem) {
-	.wide-only {
-		display: none;
+	/* A primary page with nothing for the side column (for example while selecting jumps) has
+	   no columns: the main column alone at the frame's left edge, as wide as it is beside the
+	   side column, never an empty side column. */
+	@media (min-width: 60rem) {
+		.solo {
+			max-width: calc(var(--frame) - 2rem - 22.5rem);
+		}
 	}
-}
 
-/* Empty states: one pattern for "nothing here yet". A heading, a sentence or two specific to
-   the task, the main action (filled) and at most one other (outlined), on the plain card
-   surface. No illustration and no brand colour.
-   - .empty-state.quiet: a search or filter that found nothing. No card, a rule above, and a
-     way to clear the filter, so it reads as a result, not as a page.
-   - A failure is never an empty state: it uses the error tone (Notice tone="bad" or
-     .form-error) and says nothing was lost. */
-.empty-state {
-	margin: 1rem 0;
-	padding: 1rem 1.15rem 1.15rem;
-	border: 1px solid transparent;
-	box-shadow: var(--shadow-card);
-	border-radius: var(--radius);
-	background: var(--surface);
-}
+	/* Text in a column keeps the reading measure, however wide the column. */
+	.col-main p,
+	.col-main-end p {
+		max-width: var(--measure);
+	}
 
-.empty-state > h2,
-.empty-state > h3 {
-	margin: 0 0 0.35rem;
-	font-size: 1.15rem;
-}
+	/* Shown beside the main column only: on one column it would push the main task down. */
+	@media (max-width: 59.99rem) {
+		.wide-only {
+			display: none;
+		}
+	}
 
-.empty-state > p {
-	max-width: var(--measure);
-	margin: 0 0 0.5rem;
-}
+	/* Empty states: one pattern for "nothing here yet". A heading, a sentence or two specific to
+	   the task, the main action (filled) and at most one other (outlined), on the plain card
+	   surface. No illustration and no brand colour.
+	   - .empty-state.quiet: a search or filter that found nothing. No card, a rule above, and a
+	     way to clear the filter, so it reads as a result, not as a page.
+	   - A failure is never an empty state: it uses the error tone (Notice tone="bad" or
+	     .form-error) and says nothing was lost. */
+	.empty-state {
+		margin: 1rem 0;
+		padding: 1rem 1.15rem 1.15rem;
+		border: 1px solid transparent;
+		box-shadow: var(--shadow-card);
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
 
-.empty-state > .actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.6rem;
-	margin: 0.85rem 0 0;
-}
+	.empty-state > h2,
+	.empty-state > h3 {
+		margin: 0 0 0.35rem;
+		font-size: 1.15rem;
+	}
 
-.empty-state > .actions + .hint {
-	margin-top: 0.75rem;
-}
+	.empty-state > p {
+		max-width: var(--measure);
+		margin: 0 0 0.5rem;
+	}
 
-.empty-state.quiet {
-	padding: 0.75rem 0 0;
-	border: 0;
-	border-top: 1px solid var(--border);
-	border-radius: 0;
-	background: none;
-}
+	.empty-state > .actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		margin: 0.85rem 0 0;
+	}
 
-.empty-state.quiet > h2,
-.empty-state.quiet > h3 {
-	font-size: 1rem;
-}
+	.empty-state > .actions + .hint {
+		margin-top: 0.75rem;
+	}
 
-.empty-state.quiet > .actions {
-	margin-top: 0.25rem;
-}
+	.empty-state.quiet {
+		padding: 0.75rem 0 0;
+		border: 0;
+		border-top: 1px solid var(--border);
+		border-radius: 0;
+		background: none;
+	}
 
-.button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 44px;
-	padding: 0.5rem 1rem;
-	border-radius: 9px;
-	border: 1px solid var(--accent);
-	background: var(--accent);
-	color: var(--accent-fg);
-	font: inherit;
-	font-weight: 650;
-	text-decoration: none;
-	cursor: pointer;
-}
+	.empty-state.quiet > h2,
+	.empty-state.quiet > h3 {
+		font-size: 1rem;
+	}
 
-/* Filled orange is for the one main action of a task area. Other actions are outlined in the
-   neutral field edge (3:1, WCAG 1.4.11), with the accent only on hover. */
-.button.secondary {
-	background: var(--surface);
-	border-color: var(--field-border);
-	color: var(--fg);
-}
-
-.button.secondary:not(:disabled, [aria-disabled='true']):hover {
-	border-color: var(--accent);
-}
-
-/* Deleting or removing something: outlined in the error colour, never filled like a main action. */
-.button.danger {
-	background: var(--surface);
-	border-color: currentColor;
-	color: var(--bad-fg);
-}
-
-.button.danger:not(:disabled, [aria-disabled='true']):hover {
-	background: var(--bad-bg);
-}
-
-/* A compact button inside a row: smaller type and padding, still a 44px target. */
-.button.small {
-	padding: 0.25rem 0.75rem;
-	font-size: 0.9rem;
-}
-
-/* Not available yet (for example, before the email is confirmed): flat and muted, with
-   readable text (muted on surface-soft, 4.5:1) and no hover change. */
-.button:disabled,
-.button[aria-disabled='true'] {
-	background: var(--surface-soft);
-	border-color: var(--border);
-	color: var(--muted);
-	cursor: not-allowed;
+	.empty-state.quiet > .actions {
+		margin-top: 0.25rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -301,27 +360,29 @@ h1 {
 	}
 }
 
-.form {
-	display: grid;
-	gap: 1rem;
-	margin: 1rem 0;
-}
+@layer components {
+	.form {
+		display: grid;
+		gap: 1rem;
+		margin: 1rem 0;
+	}
 
-.field {
-	display: grid;
-	gap: 0.3rem;
-	min-width: 0;
-}
+	.field {
+		display: grid;
+		gap: 0.3rem;
+		min-width: 0;
+	}
 
-.field label {
-	font-weight: 650;
-}
+	.field label {
+		font-weight: 650;
+	}
 
-/* The visible name over a search box and its button (.search-row). */
-.search-label {
-	display: block;
-	margin: 0 0 0.3rem;
-	font-weight: 650;
+	/* The visible name over a search box and its button (.search-row). */
+	.search-label {
+		display: block;
+		margin: 0 0 0.3rem;
+		font-weight: 650;
+	}
 }
 
 /* Placeholder text: muted, which keeps 4.5:1 against a field in both themes (tokens.spec.ts),
@@ -331,107 +392,80 @@ h1 {
 	opacity: 1;
 }
 
-.field input:not([type='checkbox'], [type='radio']) {
-	min-width: 0;
-	max-width: 100%;
-	min-height: 44px;
-	padding: 0.5rem 0.75rem;
-	border: 1px solid var(--field-border);
-	border-radius: 9px;
-	background: var(--field);
-	color: var(--fg);
-	font: inherit;
-}
+@layer components {
+	/* A checkbox or radio with its text: one 44px row, box beside the words. The text (often a
+	   name someone typed) is the row's only flexible part, so it breaks inside a word only when
+	   the word is wider than the space beside the box, instead of pushing the row off the page. */
+	.choice {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		min-height: 44px;
+		overflow-wrap: anywhere;
+	}
 
-/* A checkbox or radio with its text: one 44px row, box beside the words. The text (often a
-   name someone typed) is the row's only flexible part, so it breaks inside a word only when
-   the word is wider than the space beside the box, instead of pushing the row off the page. */
-.choice {
-	display: flex;
-	gap: 0.5rem;
-	align-items: center;
-	min-height: 44px;
-	overflow-wrap: anywhere;
-}
+	.choice > input {
+		flex: none;
+		width: 1.15rem;
+		height: 1.15rem;
+		margin: 0;
+		accent-color: var(--accent);
+	}
 
-.choice > input {
-	flex: none;
-	width: 1.15rem;
-	height: 1.15rem;
-	margin: 0;
-	accent-color: var(--accent);
-}
+	/* What is wrong with one field, under it; the field points at it with aria-describedby. */
+	.field-error {
+		margin: 0;
+		color: var(--bad-fg);
+		font-size: 0.9rem;
+		font-weight: 600;
+	}
 
-.field input[aria-invalid='true'] {
-	border-color: var(--bad-fg);
-}
+	.hint {
+		color: var(--muted);
+		font-size: 0.9rem;
+		margin: 0;
+	}
 
-/* What is wrong with one field, under it; the field points at it with aria-describedby. */
-.field-error {
-	margin: 0;
-	color: var(--bad-fg);
-	font-size: 0.9rem;
-	font-weight: 600;
-}
+	.form-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
 
-.hint {
-	color: var(--muted);
-	font-size: 0.9rem;
-	margin: 0;
-}
+	.form-error {
+		max-width: var(--measure);
+		margin: 0;
+		padding: 0.6rem 0.8rem;
+		border-radius: 9px;
+		background: var(--bad-bg);
+		color: var(--bad-fg);
+		font-weight: 600;
+	}
 
-.form-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.75rem;
-	align-items: center;
-}
+	.results {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
 
-.form-error {
-	max-width: var(--measure);
-	margin: 0;
-	padding: 0.6rem 0.8rem;
-	border-radius: 9px;
-	background: var(--bad-bg);
-	color: var(--bad-fg);
-	font-weight: 600;
-}
+	.results > li {
+		border-bottom: 1px solid var(--border);
+		padding: 0.75rem 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		align-items: baseline;
+	}
 
-.field select,
-.field textarea {
-	min-height: 44px;
-	padding: 0.5rem 0.75rem;
-	border: 1px solid var(--field-border);
-	border-radius: 9px;
-	background: var(--field);
-	color: var(--fg);
-	font: inherit;
-	width: 100%;
-	min-width: 0;
-}
-
-.results {
-	list-style: none;
-	padding: 0;
-	margin: 0;
-}
-
-.results > li {
-	border-bottom: 1px solid var(--border);
-	padding: 0.75rem 0;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.25rem 0.75rem;
-	align-items: baseline;
-}
-
-.tag {
-	border: 1px solid transparent;
-	background: var(--surface-soft);
-	border-radius: 999px;
-	padding: 0 0.5rem;
-	font-size: 0.85rem;
-	color: var(--muted);
+	.tag {
+		border: 1px solid transparent;
+		background: var(--surface-soft);
+		border-radius: 999px;
+		padding: 0 0.5rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
 }
 
 /* Short labels on cards: a listing's type or status. Sentence case, never a sentence. */
@@ -453,232 +487,227 @@ h1 {
 	color: var(--warn-fg);
 }
 
-/* A list of cards: spacing instead of row borders. */
-.results.cards {
-	display: grid;
-	gap: 0.6rem;
-	margin: 0.75rem 0;
-}
+@layer components {
+	/* A list of cards: spacing instead of row borders. */
+	.results.cards {
+		display: grid;
+		gap: 0.6rem;
+		margin: 0.75rem 0;
+	}
 
-.results.cards > li {
-	border-bottom: 0;
-	padding: 0;
-}
+	.results.cards > li {
+		border-bottom: 0;
+		padding: 0;
+	}
 
-/* A <summary> that opens a folded section, with a chevron that turns when it opens. Body text
-   colour: the chevron says it opens, and orange stays for actions and links. */
-details > summary,
-.disclosure {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	min-height: 44px;
-	color: var(--fg);
-	font-weight: 650;
-	cursor: pointer;
-	list-style: none;
-}
+	/* A <summary> that opens a folded section, with a chevron that turns when it opens. Body text
+	   colour: the chevron says it opens, and orange stays for actions and links. */
+	details > summary,
+	.disclosure {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 44px;
+		color: var(--fg);
+		font-weight: 650;
+		cursor: pointer;
+		list-style: none;
+	}
 
-details > summary::-webkit-details-marker,
-.disclosure::-webkit-details-marker {
-	display: none;
-}
+	details > summary::-webkit-details-marker,
+	.disclosure::-webkit-details-marker {
+		display: none;
+	}
 
-details > summary::after,
-.disclosure::after {
-	content: '';
-	width: 0.45rem;
-	height: 0.45rem;
-	border-right: 2px solid currentColor;
-	border-bottom: 2px solid currentColor;
-	transform: translateY(-2px) rotate(45deg);
-	transition: transform 120ms ease-out;
-}
+	details > summary::after,
+	.disclosure::after {
+		content: '';
+		width: 0.45rem;
+		height: 0.45rem;
+		border-right: 2px solid currentColor;
+		border-bottom: 2px solid currentColor;
+		transform: translateY(-2px) rotate(45deg);
+		transition: transform 120ms ease-out;
+	}
 
-details[open] > summary::after,
-details[open] > .disclosure::after {
-	transform: translateY(2px) rotate(-135deg);
-}
+	details[open] > summary::after,
+	details[open] > .disclosure::after {
+		transform: translateY(2px) rotate(-135deg);
+	}
 
-/* Listing type cues: a tinted tile and a coloured tag, each type with its own icon too. */
-.type-boogie {
-	--type-bg: var(--boogie-bg);
-	--type-fg: var(--boogie-fg);
-}
+	/* Listing type cues: a tinted tile and a coloured tag, each type with its own icon too. */
+	.type-boogie {
+		--type-bg: var(--boogie-bg);
+		--type-fg: var(--boogie-fg);
+	}
 
-.type-camp {
-	--type-bg: var(--camp-bg);
-	--type-fg: var(--camp-fg);
-}
+	.type-camp {
+		--type-bg: var(--camp-bg);
+		--type-fg: var(--camp-fg);
+	}
 
-.type-course {
-	--type-bg: var(--course-bg);
-	--type-fg: var(--course-fg);
-}
+	.type-course {
+		--type-bg: var(--course-bg);
+		--type-fg: var(--course-fg);
+	}
 
-.type-event {
-	--type-bg: var(--event-bg);
-	--type-fg: var(--event-fg);
-}
+	.type-event {
+		--type-bg: var(--event-bg);
+		--type-fg: var(--event-fg);
+	}
 
-.type-tag {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	color: var(--type-fg);
-	font-size: 0.85rem;
-	font-weight: 600;
-}
+	.type-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		color: var(--type-fg);
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
 
-.type-pill {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	padding: 0.15rem 0.65rem;
-	border-radius: 999px;
-	background: var(--type-bg);
-	color: var(--type-fg);
-	font-size: 0.85rem;
-	font-weight: 600;
-}
+	.type-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.15rem 0.65rem;
+		border-radius: 999px;
+		background: var(--type-bg);
+		color: var(--type-fg);
+		font-size: 0.85rem;
+		font-weight: 600;
+	}
 
-/* Shared page structure for design E: sections as cards, readable label/value lists, form groups. */
-h2 {
-	font-size: 1.25rem;
-	line-height: 1.25;
-	margin: 1.5rem 0 0.5rem;
-}
+	/* Shared page structure for design E: sections as cards, readable label/value lists, form groups. */
+	h2 {
+		font-size: 1.25rem;
+		line-height: 1.25;
+		margin: 1.5rem 0 0.5rem;
+	}
 
-.card {
-	margin: 1rem 0;
-	padding: 1rem;
-	border-radius: var(--radius);
-	background: var(--surface);
-	border: 1px solid transparent;
-	box-shadow: var(--shadow-card);
-}
+	.card > h2:first-child,
+	.card > h3:first-child {
+		margin-top: 0;
+	}
 
-.card > h2:first-child,
-.card > h3:first-child {
-	margin-top: 0;
-}
-
-dl {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 0.35rem 1rem;
-	margin: 0.75rem 0;
-}
-
-dt {
-	color: var(--muted);
-}
-
-dd {
-	margin: 0;
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-@media (max-width: 30rem) {
 	dl {
-		grid-template-columns: 1fr;
-		gap: 0.1rem;
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 0.35rem 1rem;
+		margin: 0.75rem 0;
+	}
+
+	dt {
+		color: var(--muted);
 	}
 
 	dd {
-		margin-bottom: 0.5rem;
+		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
-}
 
-fieldset {
-	margin: 0;
-	padding: 0.75rem 1rem 1rem;
-	min-width: 0;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-}
+	@media (max-width: 30rem) {
+		dl {
+			grid-template-columns: 1fr;
+			gap: 0.1rem;
+		}
 
-legend {
-	padding: 0 0.35rem;
-	font-weight: 650;
-}
+		dd {
+			margin-bottom: 0.5rem;
+		}
+	}
 
-/* A list of things as row cards (gear, saved, plans, places, people). The first link in a row
-   with .title covers the row, so the whole row is one tap target. */
-.results.rows {
-	display: grid;
-	gap: 0.5rem;
-	margin: 0.5rem 0 1rem;
-}
+	fieldset {
+		margin: 0;
+		padding: 0.75rem 1rem 1rem;
+		min-width: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+	}
 
-.results.rows > li {
-	position: relative;
-	display: grid;
-	gap: 0.15rem;
-	padding: 0.75rem 0.9rem;
-	border-bottom: 0;
-	border-radius: var(--radius);
-	background: var(--surface);
-	border: 1px solid transparent;
-	box-shadow: var(--shadow-card);
-}
+	legend {
+		padding: 0 0.35rem;
+		font-weight: 650;
+	}
 
-.results.rows > li > a.title {
-	color: var(--fg);
-	font-weight: 600;
-	text-decoration: none;
-}
+	/* A list of things as row cards (gear, saved, plans, places, people). The first link in a row
+	   with .title covers the row, so the whole row is one tap target. */
+	.results.rows {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0.5rem 0 1rem;
+	}
 
-/* Each row is a grid of its own, so one long word in a name (a compound place name) would keep
-   its whole width and push the row past the screen; it breaks instead, only when it alone does
-   not fit a line. */
-.results.rows > li > .title,
-.results.rows > li > .meta {
-	overflow-wrap: anywhere;
-}
+	.results.rows > li {
+		position: relative;
+		display: grid;
+		gap: 0.15rem;
+		padding: 0.75rem 0.9rem;
+		border-bottom: 0;
+		border-radius: var(--radius);
+		background: var(--surface);
+		border: 1px solid transparent;
+		box-shadow: var(--shadow-card);
+	}
 
-.results.rows > li > a.title::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	border-radius: var(--radius);
-}
+	.results.rows > li > a.title {
+		color: var(--fg);
+		font-weight: 600;
+		text-decoration: none;
+	}
 
-.results.rows > li:has(> a.title):hover {
-	border-color: var(--accent);
-}
+	/* Each row is a grid of its own, so one long word in a name (a compound place name) would keep
+	   its whole width and push the row past the screen; it breaks instead, only when it alone does
+	   not fit a line. */
+	.results.rows > li > .title,
+	.results.rows > li > .meta {
+		overflow-wrap: anywhere;
+	}
 
-.results.rows > li:has(> a.title:focus-visible) {
-	outline: 3px solid var(--focus);
-	outline-offset: 2px;
-}
+	.results.rows > li > a.title::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: var(--radius);
+	}
 
-.results.rows > li > a.title:focus-visible {
-	outline: none;
-}
+	.results.rows > li:has(> a.title):hover {
+		border-color: var(--accent);
+	}
 
-/* Every other control in a row, however deep, stays above the row link and clickable. */
-.results.rows > li a:not(.title),
-.results.rows > li button,
-.results.rows > li input,
-.results.rows > li select,
-.results.rows > li textarea,
-.results.rows > li label,
-.results.rows > li summary {
-	position: relative;
-	z-index: 1;
-}
+	.results.rows > li:has(> a.title:focus-visible) {
+		outline: 3px solid var(--focus);
+		outline-offset: 2px;
+	}
 
-.results.rows .meta {
-	color: var(--muted);
-	font-size: 0.9rem;
+	.results.rows > li > a.title:focus-visible {
+		outline: none;
+	}
+
+	/* Every other control in a row, however deep, stays above the row link and clickable. */
+	.results.rows > li a:not(.title),
+	.results.rows > li button,
+	.results.rows > li input,
+	.results.rows > li select,
+	.results.rows > li textarea,
+	.results.rows > li label,
+	.results.rows > li summary {
+		position: relative;
+		z-index: 1;
+	}
+
+	.results.rows .meta {
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
 }
 
 /* Printing: the page content only, black on white. The app header, tab bar, footer and
    anything marked .no-print stay on screen. A page that prints a document (the printable
    logbook) sets its own sheet layout with `page: logbook`. */
 @media print {
+	/* Skeleton's palette has light values in print too (its dark values are screen-only:
+	   skeleton-theme.css), and light-dark() in its presets follows this scheme. */
 	:root,
 	:root[data-theme] {
 		color-scheme: light;
@@ -703,6 +732,11 @@ legend {
 		padding: 0 !important;
 	}
 
+	/* A page that prints a document (the printable logbook) prints only that. */
+	main > :not(.print-root) {
+		display: none !important;
+	}
+
 	a {
 		color: inherit;
 		text-decoration: none;
@@ -715,9 +749,219 @@ legend {
 	margin: 10mm;
 }
 
-/* A standalone "Suggest a correction" link after a listing: a full-size touch target. */
-.correction a {
-	display: inline-flex;
-	align-items: center;
-	min-height: 44px;
+@layer components {
+	/* A standalone "Suggest a correction" link after a listing: a full-size touch target. */
+	.correction a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+}
+
+/* Skeleton's .btn, .card and form fields: the parts the app adds.
+   - An edge: Skeleton's .btn and .card draw none, and its fields draw theirs with a box-shadow
+     ring, which forced colours remove. A transparent border is replaced by the system colour
+     in forced colours, so each keeps a drawn edge there. In the base layer so a utility can
+     override it.
+   - Without preflight a button keeps the browser's font: the app's font instead, bold.
+   - Every button and field is a 44px target; a button's label may wrap with very large text
+     rather than run off a small screen (Skeleton's .btn does not wrap). */
+@layer base {
+	.btn,
+	.card {
+		border: 1px solid transparent;
+	}
+
+	.btn {
+		min-height: 44px;
+		font-family: inherit;
+		font-weight: 650;
+		cursor: pointer;
+	}
+}
+
+@layer utilities {
+	.btn {
+		white-space: normal;
+		text-align: center;
+		line-height: 1.25;
+	}
+
+	/* A secondary action: the tonal fill alone is too faint on the page, so it keeps the field
+	   edge (3:1 against the page in both themes: tokens.spec.ts). */
+	.btn.preset-tonal {
+		border-color: var(--field-border);
+	}
+
+	/* Not available yet (for example, before the email is confirmed): flat and muted, with
+	   readable text (muted on surface-soft, 4.5:1) and no hover change. */
+	.btn:disabled,
+	.btn[aria-disabled='true'] {
+		background: var(--color-surface-200-800);
+		border-color: var(--color-surface-300-700);
+		color: var(--color-surface-700-300);
+		filter: none;
+		cursor: not-allowed;
+	}
+}
+
+/* Fields in a .field take Skeleton's input, select and textarea styles, edged with a border in
+   the field edge token (3:1 against the field and its surroundings, WCAG 1.4.11) on the field
+   background; an invalid field is edged in the error colour. A border, not Skeleton's ring: the
+   ring's width (--default-ring-width) is a self-reference in Skeleton's theme, so its box-shadow
+   is invalid and draws nothing, and forced colours would drop it anyway. */
+@layer components {
+	.field input:not([type='checkbox'], [type='radio']) {
+		@apply input;
+	}
+
+	.field select {
+		@apply select;
+		padding-inline: 0.75rem;
+	}
+
+	.field textarea {
+		@apply textarea;
+	}
+
+	.field input:not([type='checkbox'], [type='radio']),
+	.field select,
+	.field textarea {
+		min-width: 0;
+		max-width: 100%;
+		min-height: 44px;
+		border: 1px solid var(--field-border);
+		box-shadow: none;
+		background-color: var(--field);
+		font-family: inherit;
+		line-height: 1.5;
+	}
+
+	.field input[aria-invalid='true']:not([type='checkbox'], [type='radio']),
+	.field select[aria-invalid='true'],
+	.field textarea[aria-invalid='true'] {
+		border-color: var(--bad-fg);
+	}
+}
+
+/* The events board's filters and chips (BoardSearch.svelte, FilterChips.svelte, EventBoard.svelte).
+   Tailwind utilities, applied here rather than spelled out in the markup: the board is the
+   first page everyone loads, and its markup is shipped as JavaScript, so long class lists cost
+   bytes on every visit (budget.json). After `.form`, so these override its margin. */
+@layer components {
+	/* A search box beside its button (the events board, the logbook). */
+	.search-row {
+		@apply flex gap-2;
+	}
+
+	.search-row > input {
+		@apply min-h-[44px] min-w-0 flex-1 rounded-[9px] border border-field-line bg-field px-3 py-2 text-fg [font:inherit];
+	}
+
+	/* The open filters: a card, the fields in as many columns as fit, three from 60rem. */
+	.board-intro {
+		@apply mb-3 mt-0 max-w-[44rem];
+	}
+
+	.filter-panel {
+		@apply panel mb-0 mt-1 p-[0.85rem] grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] wide:grid-cols-3 wide:items-start;
+	}
+
+	/* The two dates and what they mean, across the whole panel (two of three columns from 60rem). */
+	.filter-when {
+		@apply col-span-full grid gap-[0.6rem] border-0 p-0 wide:col-span-2;
+	}
+
+	.filter-when > legend {
+		@apply mb-[0.4rem] p-0;
+	}
+
+	/* Room above a date scrolled to after a "to before from" error. */
+	.filter-dates {
+		@apply grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] items-start gap-3 [&_.field]:scroll-mt-3 [&_input]:scroll-mt-3;
+	}
+
+	.filter-more {
+		@apply grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4 pt-1 wide:grid-cols-3;
+	}
+
+	/* Stays in reach at the bottom of the screen while the open panel is taller than it; it
+	   stops at the end of the panel, so it never sits over the results or the footer. */
+	.filter-apply {
+		@apply sticky bottom-[env(safe-area-inset-bottom)] z-[1] col-span-full -mx-[0.85rem] -mb-[0.85rem] mt-0 rounded-b-card border-t border-line bg-surface px-[0.85rem] py-[0.6rem];
+	}
+
+	/* The members' tab bar is fixed at the bottom on phones: sit 8px above it, so the bar's
+	   shadow does not fall on the button. */
+	.filter-apply.with-nav {
+		@apply max-md:bottom-[calc(var(--nav-clearance)+8px)];
+	}
+
+	.board-search > details.more {
+		@apply mt-1 open:mb-3;
+	}
+
+	.filter-panel > details.secondary {
+		@apply col-span-full;
+	}
+
+	/* The events under their month heading: smaller than the list heading, a clear break
+	   between months, and two columns from 60rem (cards fill row by row, so the reading order
+	   is still the date order). */
+	.by-month > h2 {
+		@apply mb-1 mt-0 text-[1.15rem];
+	}
+
+	.by-month > h3 {
+		@apply mb-[0.4rem] mt-4 font-heading text-[1rem] font-semibold;
+	}
+
+	.by-month > h2 + h3 {
+		@apply mt-1;
+	}
+
+	.by-month > .results.cards {
+		@apply mt-0 wide:grid-cols-2;
+	}
+
+	.by-month > .results.cards > li {
+		@apply wide:grid;
+	}
+
+	.board-title {
+		@apply mb-1 mt-0;
+	}
+
+	.board-search {
+		@apply mb-1;
+	}
+
+	.board-search .search-row {
+		@apply wide:max-w-[44rem];
+	}
+
+	.board-note {
+		@apply mb-4 mt-2 text-muted;
+	}
+
+	.board-pager {
+		@apply my-4 flex gap-4;
+	}
+
+	.chip-list > li > a:not(.chip-pill) {
+		@apply inline-flex min-h-[44px] items-center;
+	}
+
+	.chip-list {
+		@apply mb-2 mt-0 flex list-none flex-wrap items-center gap-x-[0.6rem] gap-y-2 p-0;
+	}
+
+	/* Compact pills with a 44px tap target: the target reaches 4px above and below. */
+	.chip-pill {
+		@apply relative inline-flex min-h-[36px] items-center gap-[0.4rem] rounded-full bg-accent-soft px-[0.7rem] py-[0.2rem] text-[0.9rem] text-fg no-underline after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''];
+	}
+
+	.chip-pill > span {
+		@apply font-bold text-accent;
+	}
 }

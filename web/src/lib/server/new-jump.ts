@@ -12,8 +12,8 @@ import type {
 	RecentAircraftOut,
 	RigOut
 } from '#lib/contracts/index.ts';
-import { usualRigOf, type UsualRig } from '#lib/gear.ts';
-import { nextJumpValues, numberHint, proposedNumber } from '#lib/jumps.ts';
+import { usualRigOf, type UsualRig } from '#lib/features/gear/gear.ts';
+import { nextJumpValues, numberHint, proposedNumber } from '#lib/features/logbook/jumps.ts';
 import type { ApiTransport } from './api/transport.ts';
 import { isUuid } from './api/transport.ts';
 import {

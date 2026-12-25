@@ -1,6 +1,6 @@
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { listCoverageCountries, searchOpportunities } from '#lib/server/opportunities.ts';
-import { datesOutOfOrder, parseFilters } from '#lib/listing-filters.ts';
+import { datesOutOfOrder, parseFilters } from '#lib/features/explore/listing-filters.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {

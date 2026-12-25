@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -40,12 +41,12 @@
 		</Notice>
 	{/if}
 
-	{#if message}<p class="form-error" role="alert" id="neon-error">{message}</p>{/if}
+	<FormError id="neon-error" {message} />
 
 	{#if !sent}
 		<p class="lede">Use Google or your email address. The first sign-in creates your account; if you already
 			have one, use the address it was made with.</p>
-		<p><a class="button" href={google}>Continue with Google</a></p>
+		<p><a class="btn preset-filled-primary-500" href={google}>Continue with Google</a></p>
 
 		<form method="POST" action={action('sendCode')} class="form" novalidate>
 			<input type="hidden" name="q" value={data.query} />
@@ -64,7 +65,7 @@
 				/>
 			</div>
 			<div class="form-actions">
-				<button class="button" type="submit">Email me a code</button>
+				<button class="btn preset-filled-primary-500" type="submit">Email me a code</button>
 			</div>
 		</form>
 	{:else}
@@ -90,7 +91,7 @@
 				/>
 			</div>
 			<div class="form-actions">
-				<button class="button" type="submit">Sign in</button>
+				<button class="btn preset-filled-primary-500" type="submit">Sign in</button>
 			</div>
 		</form>
 		<form method="POST" action={action('sendCode')} class="form">

@@ -12,7 +12,7 @@ import type {
 	SavedStateOut
 } from '#lib/contracts/index.ts';
 import { isCountryCode } from '#lib/countries.ts';
-import { AUDIENCE_VALUES, CATEGORY_VALUES, DISCIPLINE_VALUES } from '#lib/listing-filters.ts';
+import { AUDIENCE_VALUES, CATEGORY_VALUES, DISCIPLINE_VALUES } from '#lib/features/explore/listing-filters.ts';
 import type { ApiTransport, OperationId, RequestOptions } from './api/transport.ts';
 
 export type ListingReason =

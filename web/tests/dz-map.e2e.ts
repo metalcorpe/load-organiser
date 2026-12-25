@@ -392,23 +392,6 @@ test.describe('dropzone map', () => {
 		}
 	});
 
-	test('without JavaScript the Map view points to the list', async ({ browser }) => {
-		const plain = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
-		const page = await plain.newPage();
-		const plainSeen = await stubTiles(page);
-		await page.goto(`${ORIGIN}/dz?view=map&q=${shared.base}`);
-		await expect(page.getByText('The map needs JavaScript.')).toBeVisible();
-		// The server-rendered Map view does not link Leaflet's CSS either.
-		expect(plainSeen.stylesheets.length).toBeGreaterThan(0);
-		expect(await leafletCssAmong(page, plainSeen.stylesheets)).toBe(false);
-		await expect(page.getByRole('button', { name: 'Show map' })).toHaveCount(0);
-		await page.getByRole('link', { name: 'View as list' }).click();
-		await expect(page).toHaveURL(`${ORIGIN}/dz?q=${shared.base}`);
-		await expect(page.getByRole('list', { name: 'Dropzones' }).getByRole('link')).toHaveCount(4);
-		expect(plainSeen.external).toEqual([]);
-		await plain.close();
-	});
-
 	test.describe('reduced motion', () => {
 		test.use({ reducedMotion: 'reduce' });
 

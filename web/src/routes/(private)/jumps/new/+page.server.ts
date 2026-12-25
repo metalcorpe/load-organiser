@@ -1,14 +1,16 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { superValidate, type SuperValidated } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
 import type { ComponentDetailOut, JumpDetailOut } from '#lib/contracts/index.ts';
 import { isCountryCode } from '#lib/countries.ts';
-import { DRAFT_DAYS, SAVED_COOKIE } from '#lib/jump-draft.ts';
+import { DRAFT_DAYS, SAVED_COOKIE } from '#lib/features/logbook/jump-draft.ts';
+import { jumpForm, type JumpFields } from '#lib/features/logbook/jump-form.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { createPlace } from '#lib/server/directory.ts';
 import { field } from '#lib/server/forms.ts';
 import { jumpBody, newComponent } from '#lib/server/jump-form.ts';
 import { loadNewJump } from '#lib/server/new-jump.ts';
 import { call, failStatus } from '#lib/server/maintenance.ts';
-import { echo } from '#lib/server/review-forms.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -25,15 +27,40 @@ export const load: PageServerLoad = async (event) => {
 	const secret = secretFor(event);
 	// Every read starts at once; suggestions never hold the form back (new-jump.ts).
 	const data = await loadNewJump(createRequestApi(), secret, event.url);
+	// "Log the next jump" starts from the last one; otherwise the next number after the
+	// highest recorded and the aircraft of the last jump at this place are proposed (editable).
+	// Gear: the previous jump's, else the usual rig. One key per rendered form; a refused or
+	// unconfirmed send reuses it.
+	const start: Partial<JumpFields> = {
+		...(data.prefill?.values ?? {
+			...(data.suggestion ? { jump_number: data.suggestion.number } : {}),
+			...(data.aircraft ? { aircraft: data.aircraft } : {})
+		}),
+		component_ids: data.prefill?.selected ?? data.usualRig?.ids ?? [],
+		client_key: crypto.randomUUID(),
+		new_component_key: crypto.randomUUID()
+	};
 	return {
 		...data,
+		saveForm: await superValidate(start, valibot(jumpForm), { id: 'save', errors: false }),
 		emailVerified: viewer.emailVerified,
 		// The account the form belongs to: its kept draft is stored under this (jump-draft.ts).
-		draftOwner: viewer.personId,
-		// One key per rendered form; a refused or unconfirmed send reuses it.
-		keys: { jump: crypto.randomUUID(), component: crypto.randomUUID() }
+		draftOwner: viewer.personId
 	};
 };
+
+/** A refused save: the form as sent, with the reason and, for a likely duplicate, the earlier jump. */
+function refuse(
+	status: number,
+	form: SuperValidated<JumpFields>,
+	reason: string,
+	duplicateOf: string | null = null
+) {
+	form.message = reason;
+	// A key already used for other details cannot be sent again: the form gets a new one.
+	if (reason === 'client_key_reused') form.data.client_key = crypto.randomUUID();
+	return fail(status, { saveForm: form, duplicateOf });
+}
 
 export const actions: Actions = {
 	place: async (event) => {
@@ -50,12 +77,13 @@ export const actions: Actions = {
 	save: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
-		const values = echo(data);
-		const parsed = jumpBody(data);
-		if ('error' in parsed) return fail(400, { form: 'save', error: parsed.error, values });
-		const clientKey = field(data, 'client_key', { max: 64 });
-		const extra = newComponent(data);
-		if (extra === 'invalid') return fail(400, { form: 'save', error: 'label_required', values });
+		const form = await superValidate(data, valibot(jumpForm), { id: 'save' });
+		if (!form.valid) return fail(400, { saveForm: form, duplicateOf: null });
+		const parsed = jumpBody(form.data);
+		if ('error' in parsed) return refuse(400, form, parsed.error);
+		const clientKey = form.data.client_key;
+		const extra = newComponent(form.data);
+		if (extra === 'invalid') return refuse(400, form, 'label_required');
 		const api = createRequestApi();
 		const body = parsed.body;
 		if (extra) {
@@ -64,9 +92,7 @@ export const actions: Actions = {
 				bearer: secret,
 				body: { client_key: extra.clientKey, kind: extra.kind, label: extra.label }
 			});
-			if (!component.ok) {
-				return fail(failStatus(component), { form: 'save', error: component.reason, values });
-			}
+			if (!component.ok) return refuse(failStatus(component), form, component.reason);
 			body.component_ids = [...(body.component_ids as string[]), component.value.component.id];
 		}
 		const created = await call<JumpDetailOut>(api, 'createJump', {
@@ -82,12 +108,7 @@ export const actions: Actions = {
 				created.reason === 'likely_duplicate' && typeof created.body?.duplicate_of === 'string'
 					? created.body.duplicate_of
 					: null;
-			return fail(failStatus(created), {
-				form: 'save',
-				error: created.reason,
-				duplicateOf,
-				values
-			});
+			return refuse(failStatus(created), form, created.reason, duplicateOf);
 		}
 		// Names the form that was saved, so the draft kept for it goes the next time a page
 		// reads it (jump-draft.ts), even if this one is left before it runs any script.

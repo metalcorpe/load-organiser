@@ -6,6 +6,7 @@
  * refusal carries the API's rule code (e.g. `provider_in_use`, `edit_conflict`) so
  * the tools can explain it; transport failures are reduced as elsewhere.
  */
+import type { ErrorStatus } from 'sveltekit-superforms';
 import type { ApiTransport, OperationId, RequestOptions } from './api/transport.ts';
 
 export type Refusal =
@@ -51,6 +52,7 @@ export const isPage = (v: unknown) =>
 
 export const isList = (v: unknown) => Array.isArray(v) && v.every(isRecord);
 
-export function failStatus(refusal: Refusal): number {
-	return refusal.status || 503;
+export function failStatus(refusal: Refusal): ErrorStatus {
+	const status = refusal.status;
+	return status >= 400 && status <= 599 ? (status as ErrorStatus) : 503;
 }

@@ -1,5 +1,5 @@
 import { isCountryCode } from '#lib/countries.ts';
-import { dzView } from '#lib/dz-map.ts';
+import { dzView } from '#lib/features/explore/dz-map.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { searchVenues } from '#lib/server/directory.ts';
 import type { PageServerLoad } from './$types';
@@ -12,7 +12,7 @@ export const load: PageServerLoad = async ({ url }) => {
 
 	if (view === 'map') {
 		// Nothing to load here: the map fetches its points from /dz/points, and only after the
-		// visitor chooses "Show map". Without JavaScript the Map view points to the list.
+		// visitor chooses "Show map".
 		return { q, country, view, paged: false, result: null };
 	}
 

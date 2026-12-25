@@ -8,5 +8,5 @@
 	Ends your session on this device. A jump you started entering and did not save is removed from it.
 </p>
 <form method="POST">
-	<button class="button" type="submit">Sign out</button>
+	<button class="btn preset-filled-primary-500" type="submit">Sign out</button>
 </form>

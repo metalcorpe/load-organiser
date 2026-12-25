@@ -1,9 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { exitWeightForm, licenceForm } from '#lib/features/gear/preference-forms.ts';
 import type { ExitWeightSettingOut, LicenceOut } from '#lib/contracts/index.ts';
 import { isLicence } from '#lib/currency.ts';
-import { parseWeight, type WeightUnit } from '#lib/wing-loading.ts';
+import { inUnit, parseWeight } from '#lib/features/gear/wing-loading.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
-import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isRecord } from '#lib/server/maintenance.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
@@ -12,7 +14,6 @@ import type { Actions, PageServerLoad } from './$types';
 const isLicenceOut = (body: unknown) => isRecord(body) && isLicence(body.licence);
 const isWeightOut = (body: unknown) =>
 	isRecord(body) && (body.unit === 'kg' || body.unit === 'lb') && 'exit_weight' in body;
-const isUnit = (value: string): value is WeightUnit => value === 'kg' || value === 'lb';
 
 export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	requireViewer(locals.viewer, url);
@@ -25,7 +26,22 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 				call<ExitWeightSettingOut>(api, 'getExitWeight', { bearer: secret }, isWeightOut)
 			])
 		: [null, null];
+	const saved = weight?.ok ? weight.value.exit_weight : null;
 	return {
+		// The forms start from what is saved (known good, so no errors on load).
+		licenceForm: await superValidate(
+			{ licence: licence?.ok ? licence.value.licence : 'none' },
+			valibot(licenceForm),
+			{ id: 'licence', errors: false }
+		),
+		exitWeightForm: await superValidate(
+			{
+				exit_weight: saved ? String(inUnit(saved.grams, saved.unit)) : '',
+				exit_weight_unit: weight?.ok ? weight.value.unit : 'kg'
+			},
+			valibot(exitWeightForm),
+			{ id: 'exitWeight', errors: false }
+		),
 		licence: licence?.ok ? licence.value.licence : null,
 		exitWeight: weight?.ok ? weight.value : null
 	};
@@ -42,29 +58,25 @@ function secretOrSignIn(locals: App.Locals, url: URL, cookies: Parameters<typeof
 export const actions: Actions = {
 	licence: async ({ locals, url, cookies, request }) => {
 		const secret = secretOrSignIn(locals, url, cookies);
-		const value = field(await request.formData(), 'licence', { max: 8 });
-		if (!isLicence(value)) return fail(400, { form: 'licence', error: 'missing' });
+		const form = await superValidate(request, valibot(licenceForm), { id: 'licence' });
+		if (!form.valid) return fail(400, { licenceForm: form });
 		const outcome = await call<LicenceOut>(
 			createRequestApi(),
 			'setLicence',
-			{ bearer: secret, body: { licence: value } },
+			{ bearer: secret, body: { licence: form.data.licence as LicenceOut['licence'] } },
 			isLicenceOut
 		);
-		if (!outcome.ok) return fail(failStatus(outcome), { form: 'licence', error: outcome.reason });
-		return { form: 'licence', done: true };
+		if (!outcome.ok) return message(form, outcome.reason, { status: failStatus(outcome) });
+		return message(form, 'saved');
 	},
 
 	exitWeight: async ({ locals, url, cookies, request }) => {
 		const secret = secretOrSignIn(locals, url, cookies);
-		const data = await request.formData();
-		const unit = field(data, 'exit_weight_unit', { max: 2 });
-		const raw = field(data, 'exit_weight', { max: 12, trim: true });
-		const values = { exit_weight: raw, exit_weight_unit: unit };
-		if (!isUnit(unit)) return fail(400, { form: 'exitWeight', error: 'missing', values });
+		const form = await superValidate(request, valibot(exitWeightForm), { id: 'exitWeight' });
+		if (!form.valid) return fail(400, { exitWeightForm: form });
+		const raw = form.data.exit_weight;
+		const unit = form.data.exit_weight_unit as 'kg' | 'lb';
 		const grams = parseWeight(raw, unit);
-		if (grams === 'invalid') {
-			return fail(400, { form: 'exitWeight', error: 'exit_weight_invalid', values });
-		}
 		const outcome = await call<ExitWeightSettingOut>(
 			createRequestApi(),
 			'setExitWeight',
@@ -74,9 +86,7 @@ export const actions: Actions = {
 			},
 			isWeightOut
 		);
-		if (!outcome.ok) {
-			return fail(failStatus(outcome), { form: 'exitWeight', error: outcome.reason, values });
-		}
-		return { form: 'exitWeight', done: true, cleared: grams === null };
+		if (!outcome.ok) return message(form, outcome.reason, { status: failStatus(outcome) });
+		return message(form, grams === null ? 'cleared' : 'saved');
 	}
 };

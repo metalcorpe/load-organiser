@@ -100,22 +100,4 @@ test.describe('logbook search and filters', () => {
 		await expect(page.getByRole('alert')).toContainText('on or before');
 		await expect(page.getByLabel('To date')).toHaveAttribute('aria-invalid', 'true');
 	});
-
-	test('filters work without JavaScript', async ({ page, browser }) => {
-		await signIn(page, await jumper('filternojs'));
-		const nojs = await browser.newContext({
-			storageState: await page.context().storageState(),
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true
-		});
-		const plain = await nojs.newPage();
-		await plain.goto(`${ORIGIN}/jumps`);
-		await plain.getByText('Filters', { exact: true }).click();
-		await plain.getByLabel('From jump number').fill('11');
-		await plain.getByLabel('To jump number').fill('12');
-		await plain.getByRole('button', { name: 'Show jumps' }).click();
-		await expect(plain).toHaveURL(/from_number=11/);
-		await expect(rows(plain)).toHaveCount(2);
-		await nojs.close();
-	});
 });

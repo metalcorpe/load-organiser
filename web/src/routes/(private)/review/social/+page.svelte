@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { formatDay } from '#lib/listings.ts';
-	import { DECISIONS, REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/social.ts';
+	import FormError from '#lib/ui/FormError.svelte';
+	import DecideReport from './DecideReport.svelte';
+	import ModerateProfile from './ModerateProfile.svelte';
+	import { formatDay } from '#lib/features/explore/listings.ts';
+	import { DECISIONS, REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageTitle from '#lib/ui/PageTitle.svelte';
 
-	let { data, form }: PageProps = $props();
-	const errorFor = (name: string, key: string) =>
-		form && form.form === name && 'error' in form && (('id' in form && form.id === key) || ('handle' in form && form.handle === key))
-			? socialMessage(form.error)
-			: undefined;
+	let { data }: PageProps = $props();
 	const day = (instant: string) => formatDay(instant.slice(0, 10));
 	const text = (value: unknown) =>
 		(typeof value === 'string' && value) || (typeof value === 'number' && String(value)) || '–';
@@ -15,6 +16,8 @@
 		(snapshot.post && typeof snapshot.post === 'object' ? snapshot.post : {}) as Record<string, unknown>;
 	const decisions = (isPost: boolean) =>
 		Object.entries(DECISIONS).filter(([value]) => isPost || value !== 'remove_post');
+	const TAB =
+		'inline-flex min-h-[44px] items-center font-semibold aria-[current=page]:text-fg aria-[current=page]:no-underline';
 </script>
 
 <svelte:head>
@@ -29,11 +32,11 @@
 	reported and the report, never anyone's logbook or gear. The reported person is not told who
 	reported them.
 </p>
-<nav class="tabs" aria-label="Reports">
-	<a href="/review/social" aria-current={data.status === 'open' && !data.paged ? 'page' : undefined}
+<nav class="mb-4 mt-3 flex flex-wrap gap-x-5 gap-y-2" aria-label="Reports">
+	<a class={TAB} href="/review/social" aria-current={data.status === 'open' && !data.paged ? 'page' : undefined}
 		>Open{data.reports.ok ? ` (${data.reports.open})` : ''}</a
 	>
-	<a href="/review/social?status=closed" aria-current={data.status === 'closed' && !data.paged ? 'page' : undefined}
+	<a class={TAB} href="/review/social?status=closed" aria-current={data.status === 'closed' && !data.paged ? 'page' : undefined}
 		>Decided</a
 	>
 </nav>
@@ -46,7 +49,7 @@
 {/if}
 
 {#if !data.reports.ok}
-	<p class="form-error" role="alert">{socialMessage(data.reports.reason)}</p>
+	<FormError id="form-error-1" message={socialMessage(data.reports.reason)} />
 {:else if data.reports.items.length === 0}
 	<p class="hint">
 		{data.paged
@@ -59,84 +62,62 @@
 	<ul class="results rows" aria-label="Reports">
 		{#each data.reports.items as report (report.id)}
 			<li>
-				<span class="title wrap-anywhere"
-					>{report.post_id ? 'Shared jump by ' : ''}@{report.target.handle} · {report.target.display_name}</span
+				<PageTitle class="wrap-anywhere"
+					>{report.post_id ? 'Shared jump by ' : ''}@{report.target.handle} · {report.target.display_name}</PageTitle
 				>
-				<span class="meta">
+				<Meta>
 					{REPORT_REASONS[report.reason] ?? report.reason} · reported {day(report.created_at)}
 					by {report.reporter ? `@${report.reporter.handle}` : 'an account without a profile'}
-				</span>
-				{#if report.note}<span class="meta">“{report.note}”</span>{/if}
+				</Meta>
+				{#if report.note}<Meta>“{report.note}”</Meta>{/if}
 				{#if report.post_id}
 					{@const post = reported(report.snapshot)}
-					<span class="meta">
+					<Meta>
 						As reported: jumped {text(post.jumped_on)}; type: {text(post.jump_type)}; dropzone:
 						{text(post.venue)}; exit altitude: {text(post.exit_altitude)}
 						{post.altitude_unit ? text(post.altitude_unit) : ''}; freefall: {text(post.freefall_seconds)};
 						audience: {text(post.audience)}
-					</span>
-					<span class="meta">Caption: {text(post.caption)}; link: {text(post.link)}</span>
-					<span class="meta">
+					</Meta>
+					<Meta>Caption: {text(post.caption)}; link: {text(post.link)}</Meta>
+					<Meta>
 						Now: post {report.post_live ? 'published' : 'no longer published'}; profile
 						{report.target_hidden ? 'hidden' : 'visible'}{report.target_publishing_restricted ? ', publishing restricted' : ''}
-					</span>
+					</Meta>
 				{:else}
-					<span class="meta">
+					<Meta>
 						As reported: {text(report.snapshot.display_name)}; bio: {text(report.snapshot.bio)}; disciplines:
 						{Array.isArray(report.snapshot.disciplines) && report.snapshot.disciplines.length
 							? report.snapshot.disciplines.map((d) => disciplineLabel(String(d))).join(', ')
 							: '–'}
-					</span>
-					<span class="meta">
+					</Meta>
+					<Meta>
 						Now: {report.target_hidden ? 'hidden' : 'visible'}{report.target_publishing_restricted ? ', publishing restricted' : ''}
-					</span>
+					</Meta>
 				{/if}
 
 				{#if report.status === 'open'}
-					<form method="POST" action="?/decide" class="form">
-						{#if errorFor('decide', report.id)}<p class="form-error" role="alert">{errorFor('decide', report.id)}</p>{/if}
-						<input type="hidden" name="id" value={report.id} />
-						<div class="field">
-							<label for="decision-{report.id}">Decision</label>
-							<select id="decision-{report.id}" name="decision">
-								{#each decisions(report.post_id !== null && report.post_id !== undefined) as [value, label] (value)}
-									<option {value}>{label}</option>
-								{/each}
-							</select>
-						</div>
-						<div class="field">
-							<label for="reason-{report.id}">Reason (shown to the profile owner; required unless no action)</label>
-							<input id="reason-{report.id}" name="reason" maxlength="280" />
-						</div>
-						<div class="form-actions"><button class="button" type="submit">Record decision</button></div>
-					</form>
+					<DecideReport reportId={report.id} decisions={decisions(report.post_id !== null && report.post_id !== undefined)} />
 				{:else}
-					<span class="meta">
+					<Meta>
 						Decided {report.decided_at ? day(report.decided_at) : ''}: {DECISIONS[report.decision ?? ''] ?? report.decision}{report.decision_reason
 							? ` (${report.decision_reason})`
 							: ''}
-					</span>
+					</Meta>
 					{#if report.target_hidden || report.target_publishing_restricted}
-						<form method="POST" action="?/moderate" class="form">
-							{#if errorFor('moderate', report.target.handle)}<p class="form-error" role="alert">{errorFor('moderate', report.target.handle)}</p>{/if}
-							{#if form && form.form === 'moderate' && 'done' in form && form.handle === report.target.handle}<p role="status" class="ok">Updated.</p>{/if}
-							<input type="hidden" name="handle" value={report.target.handle} />
-							<label class="choice"><input type="checkbox" name="hidden" checked={report.target_hidden} /> Keep hidden</label>
-							<label class="choice"><input type="checkbox" name="restricted" checked={report.target_publishing_restricted} /> Keep publishing restricted</label>
-							<div class="field">
-								<label for="mod-{report.id}">Reason for the change</label>
-								<input id="mod-{report.id}" name="reason" maxlength="280" />
-							</div>
-							<div class="form-actions"><button class="button secondary" type="submit">Update restrictions</button></div>
-						</form>
+						<ModerateProfile
+							reportId={report.id}
+							handle={report.target.handle}
+							hidden={report.target_hidden}
+							restricted={report.target_publishing_restricted}
+						/>
 					{/if}
 				{/if}
 			</li>
 		{/each}
 	</ul>
 	{#if data.reports.next}
-		<p class="more">
-			<a href="/review/social?{data.status === 'closed' ? 'status=closed&' : ''}cursor={data.reports.next}"
+		<p>
+			<a class={TAB} href="/review/social?{data.status === 'closed' ? 'status=closed&' : ''}cursor={data.reports.next}"
 				>{data.status === 'open' ? 'Next reports (newer)' : 'Next reports (older)'}</a
 			>
 		</p>
@@ -145,26 +126,3 @@
 {#if data.paged}
 	<p><a href="/review/social{data.status === 'closed' ? '?status=closed' : ''}">Back to the first page</a></p>
 {/if}
-
-<style>
-	.tabs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1.25rem;
-		margin: 0.75rem 0 1rem;
-	}
-
-	.tabs a,
-	.more a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		font-weight: 600;
-	}
-
-	.tabs a[aria-current='page'] {
-		color: var(--fg);
-		text-decoration: none;
-	}
-</style>
-

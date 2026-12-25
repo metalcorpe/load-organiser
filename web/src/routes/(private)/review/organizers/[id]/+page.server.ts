@@ -1,11 +1,14 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { mergeProviderForm, organizerForm } from '#lib/features/review/review-forms.ts';
 import type { ReviewerProviderOut, ReviewProviderPageOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isPage } from '#lib/server/maintenance.ts';
 import { requireReviewer } from '#lib/server/reviewer.ts';
-import { echo, text, version } from '#lib/server/review-forms.ts';
+import { text, version } from '#lib/server/review-forms.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -28,8 +31,25 @@ export const load: PageServerLoad = async (event) => {
 		if (provider.reason === 'not_found') error(404, 'Not found');
 		error(503, 'Reviewer tools are unavailable right now. Try again later.');
 	}
+	const p = provider ? provider.value : null;
 	return {
-		provider: provider ? provider.value : null,
+		// The editor starts from the record as saved (known good, so no errors on load).
+		saveForm: await superValidate(
+			{
+				version: p ? String(p.version) : '',
+				name: p?.name ?? '',
+				kind: p?.kind ?? 'organization',
+				country: p?.country ?? '',
+				website_url: p?.website_url ?? '',
+				source_url: p?.source_url ?? '',
+				internal_note: p?.internal_note ?? '',
+				checked_on: p?.checked_on ?? ''
+			},
+			valibot(organizerForm),
+			{ id: 'save', errors: false }
+		),
+		mergeForm: await superValidate(valibot(mergeProviderForm), { id: 'merge' }),
+		provider: p,
 		mergeTargets: others.ok ? others.value.items.filter((p) => p.id !== id) : []
 	};
 };
@@ -50,22 +70,16 @@ export const actions: Actions = {
 	save: async (event) => {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
+		const form = await superValidate(data, valibot(organizerForm), { id: 'save' });
+		if (!form.valid) return fail(400, { saveForm: form });
 		const body = fields(data);
-		if (!body.name || !body.kind)
-			return fail(400, { form: 'save', error: 'missing', values: echo(data) });
 		const api = createRequestApi();
 		if (event.params.id === 'new') {
 			const created = await call<ReviewerProviderOut>(api, 'createProvider', {
 				bearer: secret,
-				body: { ...body, publish: field(data, 'publish', { max: 4 }) === 'on' }
+				body: { ...body, publish: form.data.publish }
 			});
-			if (!created.ok) {
-				return fail(failStatus(created), {
-					form: 'save',
-					error: created.reason,
-					values: echo(data)
-				});
-			}
+			if (!created.ok) return message(form, created.reason, { status: failStatus(created) });
 			redirect(303, `/review/organizers/${created.value.id}?saved=1`);
 		}
 		const updated = await call<ReviewerProviderOut>(api, 'updateProvider', {
@@ -73,10 +87,8 @@ export const actions: Actions = {
 			id: event.params.id,
 			body: { ...body, version: version(data) }
 		});
-		if (!updated.ok) {
-			return fail(failStatus(updated), { form: 'save', error: updated.reason, values: echo(data) });
-		}
-		return { form: 'save', done: true };
+		if (!updated.ok) return message(form, updated.reason, { status: failStatus(updated) });
+		return message(form, 'saved');
 	},
 
 	status: async (event) => {
@@ -94,14 +106,15 @@ export const actions: Actions = {
 	merge: async (event) => {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
-		const into = field(data, 'into', { max: 64 });
-		if (!isUuid(into)) return fail(400, { form: 'merge', error: 'missing' });
+		const form = await superValidate(data, valibot(mergeProviderForm), { id: 'merge' });
+		if (!form.valid) return fail(400, { mergeForm: form });
+		const into = form.data.into;
 		const result = await call<ReviewerProviderOut>(createRequestApi(), 'mergeProvider', {
 			bearer: secret,
 			id: event.params.id,
 			body: { into, version: version(data) }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'merge', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, `/review/organizers/${into}?merged=1`);
 	}
 };

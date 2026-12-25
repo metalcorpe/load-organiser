@@ -1,4 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { duplicateForm, listingForm } from '#lib/features/review/review-forms.ts';
+import { PRICE_TIER_ROWS } from '#lib/features/explore/listings.ts';
 import type {
 	ReviewerOpportunityOut,
 	ReviewProviderPageOut,
@@ -9,7 +13,7 @@ import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isPage } from '#lib/server/maintenance.ts';
 import { requireReviewer } from '#lib/server/reviewer.ts';
-import { echo, list, priceTiers, text, version } from '#lib/server/review-forms.ts';
+import { list, priceTiers, text, version } from '#lib/server/review-forms.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -47,8 +51,52 @@ export const load: PageServerLoad = async (event) => {
 	} catch {
 		zones = [];
 	}
+	const l = listing ? listing.value : null;
+	const tiers: Record<string, string | boolean> = {};
+	for (let i = 0; i < PRICE_TIER_ROWS; i++) {
+		const tier = l?.price_tiers[i];
+		tiers[`tier_label_${i}`] = tier?.label ?? '';
+		tiers[`tier_amount_${i}`] = tier?.amount ?? '';
+		tiers[`tier_currency_${i}`] = tier?.currency ?? '';
+		tiers[`tier_basis_${i}`] = tier?.basis ?? '';
+		tiers[`tier_from_${i}`] = tier?.from_on ?? '';
+		tiers[`tier_until_${i}`] = tier?.until_on ?? '';
+		tiers[`tier_optional_${i}`] = Boolean(tier?.optional);
+	}
 	return {
-		listing: listing ? listing.value : null,
+		// The editor starts from the record as saved (known good, so no errors on load).
+		saveForm: await superValidate(
+			{
+				version: l ? String(l.version) : '',
+				title: l?.title ?? '',
+				category: l?.category ?? 'event',
+				provider_id: l?.provider_id ?? '',
+				venue_id: l?.venue_id ?? '',
+				country: l?.country ?? '',
+				location_note: l?.location_note ?? '',
+				starts_on: l?.starts_on ?? '',
+				ends_on: l?.ends_on ?? '',
+				time_zone: l?.time_zone ?? '',
+				disciplines: l?.disciplines ?? [],
+				audience: l?.audience ?? [],
+				languages: l?.languages.join(', ') ?? '',
+				summary: l?.summary ?? '',
+				prerequisites: l?.prerequisites ?? '',
+				price_amount: String(l?.price_amount ?? ''),
+				price_currency: l?.price_currency ?? '',
+				price_basis: l?.price_basis ?? '',
+				price_note: l?.price_note ?? '',
+				registration_url: l?.registration_url ?? '',
+				source_url: l?.source_url ?? '',
+				internal_note: l?.internal_note ?? '',
+				checked_on: l?.checked_on ?? '',
+				...tiers
+			},
+			valibot(listingForm),
+			{ id: 'save', errors: false }
+		),
+		duplicateForm: await superValidate(valibot(duplicateForm), { id: 'duplicate' }),
+		listing: l,
 		orgQ,
 		dzQ,
 		providers: providers.ok ? providers.value.items.filter((p) => p.status !== 'merged') : [],
@@ -94,23 +142,16 @@ export const actions: Actions = {
 	save: async (event) => {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
+		const form = await superValidate(data, valibot(listingForm), { id: 'save' });
+		if (!form.valid) return fail(400, { saveForm: form });
 		const values = body(data);
-		if (!values.title || !values.category || !isUuid(values.provider_id) || !values.country) {
-			return fail(400, { form: 'save', error: 'missing', values: echo(data) });
-		}
 		const api = createRequestApi();
 		if (event.params.id === 'new') {
 			const created = await call<ReviewerOpportunityOut>(api, 'createOpportunity', {
 				bearer: secret,
 				body: values
 			});
-			if (!created.ok) {
-				return fail(failStatus(created), {
-					form: 'save',
-					error: created.reason,
-					values: echo(data)
-				});
-			}
+			if (!created.ok) return message(form, created.reason, { status: failStatus(created) });
 			redirect(303, `/review/listings/${created.value.id}?saved=1`);
 		}
 		const updated = await call<ReviewerOpportunityOut>(api, 'updateOpportunity', {
@@ -118,10 +159,8 @@ export const actions: Actions = {
 			id: event.params.id,
 			body: { ...values, version: version(data) }
 		});
-		if (!updated.ok) {
-			return fail(failStatus(updated), { form: 'save', error: updated.reason, values: echo(data) });
-		}
-		return { form: 'save', done: true };
+		if (!updated.ok) return message(form, updated.reason, { status: failStatus(updated) });
+		return message(form, 'saved');
 	},
 
 	status: async (event) => {
@@ -139,14 +178,15 @@ export const actions: Actions = {
 	duplicate: async (event) => {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
-		const of = field(data, 'of', { max: 64, trim: true });
-		if (!isUuid(of)) return fail(400, { form: 'duplicate', error: 'missing' });
+		const form = await superValidate(data, valibot(duplicateForm), { id: 'duplicate' });
+		if (!form.valid) return fail(400, { duplicateForm: form });
+		const of = form.data.of;
 		const result = await call<ReviewerOpportunityOut>(
 			createRequestApi(),
 			'markOpportunityDuplicate',
 			{ bearer: secret, id: event.params.id, body: { of, version: version(data) } }
 		);
-		if (!result.ok) return fail(failStatus(result), { form: 'duplicate', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, `/review/listings/${of}?absorbed=1`);
 	}
 };

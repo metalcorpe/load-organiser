@@ -97,7 +97,7 @@ test.describe('profiles and follows', () => {
 	test('a search refusal never moves focus, then or on a later load', async ({ browser }) => {
 		const { context, page } = await newPerson(browser, 'searchfocus');
 		await page.goto('/people');
-		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1);
 		await page.getByLabel('Find people by handle or name').fill('a');
 		await page.getByRole('button', { name: 'Search' }).click();
 		const alert = page.getByRole('alert');
@@ -105,7 +105,7 @@ test.describe('profiles and follows', () => {
 		await expect(alert).not.toBeFocused();
 		// The same refusal is on the page again after a reload: still an ordinary visit.
 		await page.reload();
-		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1);
 		await expect(page.getByRole('alert')).toBeVisible();
 		await expect(page.getByRole('alert')).not.toBeFocused();
 		await context.close();
@@ -114,7 +114,7 @@ test.describe('profiles and follows', () => {
 	test('a refused field is marked invalid, described by the error and focused', async ({ browser }) => {
 		const { context, page } = await newPerson(browser, 'fielderror');
 		await page.goto('/profile/public');
-		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1);
 		await page.getByLabel('Handle').fill('Not valid!');
 		await page.getByLabel('Display name').fill('Field Error');
 		await page.getByRole('button', { name: 'Create profile' }).click();

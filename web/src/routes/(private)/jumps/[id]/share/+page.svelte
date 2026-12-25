@@ -1,10 +1,16 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
-	import TextArea from '#lib/components/TextArea.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { audienceForm, unpublishForm } from '#lib/features/social/social-forms.ts';
+	import { firstFieldError } from '#lib/forms/first-error.ts';
+	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
-	import JumpCard from '#lib/components/JumpCard.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
 	import type { PostOut } from '#lib/contracts/index.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import {
 		AUDIENCE_HINT,
 		AUDIENCE_LABEL,
@@ -13,7 +19,7 @@
 		shareBlock,
 		shareStart,
 		shareable
-	} from '#lib/posts.ts';
+	} from '#lib/features/social/posts.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -23,6 +29,16 @@
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? postMessage(form.error) : undefined;
 
+	// Audience and unpublish: one schema each for the action and the page; without script they
+	// are plain posts. superForm reads its initial data once, by design; it tracks updates itself.
+	// svelte-ignore state_referenced_locally
+	const audience = superForm(data.audienceForm, { validators: valibotClient(audienceForm), resetForm: false, onUpdated: ({ form }) => focusRefused('audience-error', form) });
+	const { form: audienceData, errors: audienceErrors, message: audienceMessage, enhance: audienceEnhance } = audience;
+	const audienceError = $derived(postMessage($audienceMessage ?? firstFieldError($audienceErrors, ['audience'])));
+	// svelte-ignore state_referenced_locally
+	const unpublish = superForm(data.unpublishForm, { validators: valibotClient(unpublishForm), onUpdated: ({ form }) => focusRefused('unpublish-error', form) });
+	const { form: unpublishData, errors: unpublishErrors, message: unpublishMessage, enhance: unpublishEnhance } = unpublish;
+	const unpublishError = $derived(postMessage($unpublishMessage ?? firstFieldError($unpublishErrors, ['confirm'])));
 	// The values of an earlier submit (a preview or a refused publish), else the remembered
 	// audience and parts of the latest share, limited to what this jump has.
 	const chosen = $derived(
@@ -88,39 +104,39 @@
 	</p>
 
 	<h3>Who can see it</h3>
-	<form method="POST" action="?/audience" class="form">
-		{#if errorFor('audience')}<p class="form-error" role="alert">{errorFor('audience')}</p>{/if}
+	<form method="POST" action="?/audience" class="form" novalidate use:audienceEnhance>
+		<FormError id="audience-error" message={audienceError} />
 		<input type="hidden" name="post" value={s.post.id} />
 		<input type="hidden" name="version" value={s.post.version} />
 		<fieldset>
 			<legend>Audience</legend>
 			{#each Object.entries(AUDIENCE_LABEL) as [value, label] (value)}
 				<label class="choice">
-					<input type="radio" name="audience" {value} checked={s.post.audience === value} aria-describedby="audience-{value}" />
+					<input type="radio" name="audience" {value} bind:group={$audienceData.audience} aria-describedby={audienceError ? `audience-error audience-${value}` : `audience-${value}`} />
 					{label}
 				</label>
-				<p class="hint level" id="audience-{value}">{AUDIENCE_HINT[value]}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="audience-{value}">{AUDIENCE_HINT[value]}</p>
 			{/each}
 		</fieldset>
 		<div class="form-actions">
-			<button class="button secondary" type="submit" disabled={!data.emailVerified}>
+			<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>
 				Change audience
 			</button>
 		</div>
 	</form>
 
 	<h3>Unpublish</h3>
-	<form method="POST" action="?/unpublish" class="form">
-		{#if errorFor('unpublish')}<p class="form-error" role="alert">{errorFor('unpublish')}</p>{/if}
+	<form method="POST" action="?/unpublish" class="form" novalidate use:unpublishEnhance>
+		<FormError id="unpublish-error" message={unpublishError} />
 		<input type="hidden" name="post" value={s.post.id} />
 		<input type="hidden" name="version" value={s.post.version} />
-		<label class="choice"><input type="checkbox" name="confirm" /> Unpublish this post</label>
+		<label class="choice"><input type="checkbox" name="confirm" bind:checked={$unpublishData.confirm} aria-describedby={unpublishError ? 'unpublish-error' : undefined} /> Unpublish this post</label>
 		<p class="hint">
 			It disappears from your profile and its link for everyone. The jump stays in your logbook.
 			Copies or screenshots others already made cannot be recalled.
 		</p>
 		<div class="form-actions">
-			<button class="button secondary" type="submit" disabled={!data.emailVerified}>Unpublish</button>
+			<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>Unpublish</button>
 		</div>
 	</form>
 {:else if blocked}
@@ -140,7 +156,7 @@
 		</p>
 		{#if blocked === 'profile_required'}
 			<!-- After saving the profile, back to this share. -->
-			<a class="button" href="/profile/public?returnTo={encodeURIComponent(`/jumps/${jump.id}/share`)}"
+			<a class="btn preset-filled-primary-500" href="/profile/public?returnTo={encodeURIComponent(`/jumps/${jump.id}/share`)}"
 				>Create your public profile</a
 			>
 		{/if}
@@ -149,7 +165,7 @@
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to publish.</p>
 	{/if}
-	{#if refused}<p class="form-error" role="alert">{refused}</p>{/if}
+	{#if refused}<FormError id="form-error-3" message={refused} />{/if}
 
 	{#if preview}
 		<h2>Preview</h2>
@@ -169,12 +185,12 @@
 			<input type="hidden" name="link" value={chosen.link} />
 			<input type="hidden" name="audience" value={chosen.audience} />
 			<div class="form-actions">
-				<button class="button" type="submit" disabled={!data.emailVerified}>Publish</button>
+				<button class="btn preset-filled-primary-500" type="submit" disabled={!data.emailVerified}>Publish</button>
 			</div>
 		</form>
 	{/if}
 
-	<details class="change" open={Boolean(refused)}>
+	<details class="mt-6" open={Boolean(refused)}>
 		<summary>Change what is shared</summary>
 		<form method="POST" action="?/preview" class="form">
 			<input type="hidden" name="version" value={based} />
@@ -215,7 +231,7 @@
 					<input type="radio" name="audience" value="followers" checked={chosen.audience !== 'public'} aria-describedby="share-followers" />
 					{AUDIENCE_LABEL.followers}
 				</label>
-				<p class="hint level" id="share-followers">{AUDIENCE_HINT.followers}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="share-followers">{AUDIENCE_HINT.followers}</p>
 				<label class="choice">
 					<input
 						type="radio"
@@ -227,21 +243,11 @@
 					/>
 					{AUDIENCE_LABEL.public}{profile?.discoverable ? '' : ' (needs a public profile)'}
 				</label>
-				<p class="hint level" id="share-public">{AUDIENCE_HINT.public}</p>
+				<p class="hint -mt-1 mb-2 ml-[1.65rem]" id="share-public">{AUDIENCE_HINT.public}</p>
 			</fieldset>
 			<div class="form-actions">
-				<button class="button secondary" type="submit">Update preview</button>
+				<button class="btn preset-tonal" type="submit">Update preview</button>
 			</div>
 		</form>
 	</details>
 {/if}
-
-<style>
-	.level {
-		margin: -0.25rem 0 0.5rem 1.65rem;
-	}
-
-	.change {
-		margin-block-start: 1.5rem;
-	}
-</style>

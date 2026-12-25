@@ -1,9 +1,11 @@
 <script lang="ts">
-	import ListingDetails from '#lib/components/ListingDetails.svelte';
-	import ListingItem from '#lib/components/ListingItem.svelte';
+	import ListingDetails from '#lib/features/explore/ListingDetails.svelte';
+	import ListingItem from '#lib/features/explore/ListingItem.svelte';
 	import { countryName } from '#lib/countries.ts';
-	import { hostOf, listingMessage } from '#lib/listings.ts';
+	import { hostOf, listingMessage } from '#lib/features/explore/listings.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data }: PageProps = $props();
 	const provider = $derived(data.provider);
@@ -28,17 +30,17 @@
 <p class="lede">{lede}</p>
 
 {#if provider.website_url}
-	<p class="contact">
-		<a class="button" href={provider.website_url} rel="external noopener noreferrer nofollow"
+	<Actions gap="loose">
+		<a class="btn preset-filled-primary-500" href={provider.website_url} rel="external noopener noreferrer nofollow"
 			>Visit website</a
 		>
 		<span class="hint">Opens <span class="wrap-anywhere">{hostOf(provider.website_url)}</span></span>
-	</p>
+	</Actions>
 {/if}
 
 <h2>Upcoming events</h2>
 {#if !data.listings.ok}
-	<p class="form-error" role="alert">{listingMessage(data.listings.reason)}</p>
+	<FormError id="listings-error" message={listingMessage(data.listings.reason)} />
 {:else if data.listings.items.length === 0}
 	<p>No upcoming events from this organizer are listed.</p>
 {:else}
@@ -62,12 +64,3 @@
 		)}">Suggest a correction</a
 	>
 </p>
-
-<style>
-	.contact {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-	}
-</style>

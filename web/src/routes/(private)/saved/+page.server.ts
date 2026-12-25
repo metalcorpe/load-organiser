@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { listingStatus } from '#lib/listings.ts';
+import { listingStatus } from '#lib/features/explore/listings.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
 import { field } from '#lib/server/forms.ts';

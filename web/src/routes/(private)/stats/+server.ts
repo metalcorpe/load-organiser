@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { yearParam } from '#lib/stats.ts';
+import { yearParam } from '#lib/features/records/stats.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
 import type { RequestHandler } from './$types';
 

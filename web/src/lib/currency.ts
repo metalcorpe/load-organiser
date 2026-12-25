@@ -1,6 +1,6 @@
 /** Jump currency guidance (USPA SIM 5-2) as shown to the jumper. Client-safe, no I/O. */
 import type { CurrencyOut } from './contracts/index.ts';
-import { formatDay } from './listings.ts';
+import { formatDay } from './features/explore/listings.ts';
 
 export const LICENCES = ['none', 'student', 'a', 'b', 'c', 'd'] as const;
 export type Licence = (typeof LICENCES)[number];

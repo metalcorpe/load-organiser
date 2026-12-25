@@ -1,3 +1,6 @@
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { decideForm, moderateForm } from '#lib/features/review/review-forms.ts';
 import { fail } from '@sveltejs/kit';
 import type { ReportPageOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
@@ -38,34 +41,38 @@ export const actions: Actions = {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
 		const id = field(data, 'id', { max: 64 });
-		if (!isUuid(id)) return fail(400, { form: 'decide', id, error: 'not_found' });
-		const reason = field(data, 'reason', { max: 1000, trim: true });
+		if (!isUuid(id)) return fail(404, { form: 'decide', id, error: 'not_found' });
+		const form = await superValidate(data, valibot(decideForm), { id: `decide-${id}` });
+		if (!form.valid) return fail(400, { decideForm: form });
 		const result = await call(createRequestApi(), 'decideSocialReport', {
 			bearer: secret,
 			id,
-			body: { decision: field(data, 'decision', { max: 24 }), reason: reason || null }
+			body: { decision: form.data.decision, reason: form.data.reason || null }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'decide', id, error: result.reason });
-		return { form: 'decide', id, done: true };
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
+		return message(form, 'decided');
 	},
 
 	moderate: async (event) => {
 		const secret = requireReviewer(event);
 		const data = await event.request.formData();
 		const handle = field(data, 'handle', { max: 40 });
-		if (!isHandle(handle)) return fail(400, { form: 'moderate', handle, error: 'not_found' });
+		if (!isHandle(handle)) return fail(404, { form: 'moderate', handle, error: 'not_found' });
+		// The report this action came from names the form on the page; it is an id, like `decide`'s.
+		const report = field(data, 'report', { max: 64 });
+		if (report && !isUuid(report)) return fail(404, { form: 'moderate', handle, error: 'not_found' });
+		const form = await superValidate(data, valibot(moderateForm), { id: `moderate-${report || handle}` });
+		if (!form.valid) return fail(400, { moderateForm: form });
 		const result = await call(createRequestApi(), 'moderateProfile', {
 			bearer: secret,
 			handle,
 			body: {
-				hidden: field(data, 'hidden', { max: 4 }) === 'on',
-				publishing_restricted: field(data, 'restricted', { max: 4 }) === 'on',
-				reason: field(data, 'reason', { max: 1000, trim: true })
+				hidden: form.data.hidden,
+				publishing_restricted: form.data.restricted,
+				reason: form.data.reason
 			}
 		});
-		if (!result.ok) {
-			return fail(failStatus(result), { form: 'moderate', handle, error: result.reason });
-		}
-		return { form: 'moderate', handle, done: true };
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
+		return message(form, 'updated');
 	}
 };

@@ -1,13 +1,14 @@
 <script lang="ts">
-	import BarTable from '#lib/components/BarTable.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import BarTable from '#lib/ui/BarTable.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
-	import CurrencyStatus from '#lib/components/CurrencyStatus.svelte';
-	import LicenceProgress from '#lib/components/LicenceProgress.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import { KIND_LABEL } from '#lib/gear.ts';
-	import { count, formatMonth, historyMessage, milestoneText } from '#lib/history.ts';
-	import { formatDay } from '#lib/listings.ts';
+	import CurrencyStatus from '#lib/features/logbook/CurrencyStatus.svelte';
+	import LicenceProgress from '#lib/features/logbook/LicenceProgress.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { KIND_LABEL } from '#lib/features/gear/gear.ts';
+	import { count, formatMonth, historyMessage, milestoneText } from '#lib/features/records/history.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import { scrollRegion } from '#lib/scroll-region.ts';
 	import {
 		aircraftRows,
@@ -17,8 +18,8 @@
 		totalText,
 		typeRows,
 		yearRows
-	} from '#lib/stats.ts';
-	import { formatLoading, formatWeight, missingHelp, missingText } from '#lib/wing-loading.ts';
+	} from '#lib/features/records/stats.ts';
+	import { formatLoading, formatWeight, missingHelp, missingText } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -65,12 +66,15 @@
 {/if}
 
 {#if !h.ok}
-	<p class="form-error" role="alert">{historyMessage(h.reason)}</p>
+	<FormError id="form-error-1" message={historyMessage(h.reason)} />
 {:else}
 	{@const t = h.totals}
-	<section class="hero" aria-labelledby="totals-heading">
+	<section
+		class="hero @container mb-4 mt-2 rounded-[22px] bg-brand p-[1.1rem] text-brand-fg [&_.hint]:text-brand-muted [&_.meta]:text-brand-muted [&_a]:text-brand-fg [&_dt]:text-brand-muted"
+		aria-labelledby="totals-heading"
+	>
 	<h2 id="totals-heading" class="visually-hidden">Totals</h2>
-	<p class="big" aria-hidden="true">{count(h.baseline && !t.inconsistent ? (t.lifetime ?? 0) : t.recorded).replace(/ jumps?$/, '')}</p>
+	<p class="mb-[0.35rem] mt-0 font-heading text-[length:min(3.4rem,26cqi)] font-bold leading-[0.95] text-highlight tabular-nums" aria-hidden="true">{count(h.baseline && !t.inconsistent ? (t.lifetime ?? 0) : t.recorded).replace(/ jumps?$/, '')}</p>
 	{#if !h.baseline}
 		<p role="status"><strong>{count(t.recorded)}</strong> recorded here.</p>
 		<p class="hint">
@@ -127,12 +131,12 @@
 				your logbook has jumps.
 			</p>
 			<p class="actions">
-				<a class="button" href="/jumps/new">Log your first jump</a>
-				<a class="button secondary" href="/records/import">Import existing logbook</a>
+				<a class="btn preset-filled-primary-500" href="/jumps/new">Log your first jump</a>
+				<a class="btn preset-tonal" href="/records/import">Import existing logbook</a>
 			</p>
 		</section>
 	{:else}
-		<section class="card" aria-labelledby="activity-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="activity-heading">
 		<h2 id="activity-heading">Recent activity</h2>
 		<p>
 			Last recorded jump: {h.last_jump_on ? formatDay(h.last_jump_on) : 'none'}. First recorded: {h.first_jump_on
@@ -148,9 +152,9 @@
 		<p><a href="/records/print">Print your logbook</a> (paper or PDF, with a signature column)</p>
 		</section>
 
-		<h2 id="statistics" class="section-heading">Statistics</h2>
+		<h2 id="statistics" class="mb-2 mt-6">Statistics</h2>
 		<!-- novalidate: the server checks the year and explains. -->
-		<form method="GET" action="/history#statistics" class="year-filter" novalidate>
+		<form method="GET" action="/history#statistics" class="mb-4 mt-0 flex flex-wrap items-end gap-3 [&_.field]:m-0" novalidate>
 			<div class="field">
 				<label for="year">Year</label>
 				<select id="year" name="year">
@@ -165,15 +169,13 @@
 					{/if}
 				</select>
 			</div>
-			<button class="button secondary" type="submit">Show</button>
+			<button class="btn preset-tonal" type="submit">Show</button>
 		</form>
 
 		{#if !s.ok}
-			<p class="form-error" role="alert">
-				{s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)}
-			</p>
+			<FormError id="form-error-2" message={s.reason === 'year_invalid' ? 'Choose a year from the list.' : historyMessage(s.reason)} />
 		{:else}
-			<section class="card" aria-labelledby="total-heading">
+			<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="total-heading">
 				<h2 id="total-heading">Jumps</h2>
 				<p role="status">{totalText(s)}</p>
 				<p class="hint">
@@ -192,7 +194,7 @@
 			{#if s.total.recorded === 0}
 				<p class="hint">No jumps recorded in {s.year}. <a href="/history#statistics">All years</a></p>
 			{:else}
-				<section class="card" aria-labelledby="kinds-heading">
+				<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="kinds-heading">
 					<h2 id="kinds-heading">Types, places and aircraft</h2>
 					<BarTable caption="Jumps by type" rowHeader="Type" valueHeader="Jumps" rows={typeRows(s)} />
 					<BarTable
@@ -218,7 +220,7 @@
 					{/if}
 				</section>
 
-				<section class="card" aria-labelledby="measures-heading">
+				<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="measures-heading">
 					<h2 id="measures-heading">Freefall, altitude and wing loading</h2>
 					<BarTable
 						caption="Freefall time per year"
@@ -231,7 +233,7 @@
 
 					{#if s.altitudes.length > 0}
 						<div class="table-scroll" {@attach scrollRegion}>
-							<table class="plain">
+							<table class="my-2 border-collapse [&_.num]:text-end [&_.num]:tabular-nums [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:py-1 [&_:is(th,td)]:pl-0 [&_:is(th,td)]:pr-4 [&_:is(th,td)]:text-start [&_caption]:pb-1 [&_caption]:text-start [&_caption]:font-semibold">
 								<caption>Exit altitude</caption>
 								<thead>
 									<tr>
@@ -272,7 +274,7 @@
 			{/if}
 		{/if}
 
-		<section class="card" aria-labelledby="loading-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="loading-heading">
 			<h2 id="loading-heading">Wing loading</h2>
 			{#if wl && wl.known > 0 && wl.lowest !== null && wl.highest !== null}
 				<p>
@@ -309,17 +311,17 @@
 			</details>
 		</section>
 
-		<section class="card" aria-labelledby="milestones-heading">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="milestones-heading">
 			<h2 id="milestones-heading">Milestones</h2>
 			{#if !ms.ok}
-				<p class="form-error" role="alert">{historyMessage(ms.reason)}</p>
+				<FormError id="form-error-3" message={historyMessage(ms.reason)} />
 			{:else if ms.items.length === 0}
 				<p class="hint">Milestones appear here as you log jumps.</p>
 			{:else}
-				<ul class="milestones" aria-label="Milestones">
+				<ul class="mb-2 mt-1 grid list-none gap-[0.3rem] p-0" aria-label="Milestones">
 					{#each ms.items as m, i (i)}
-						<li>
-							<span class="when">{m.on ? formatDay(m.on) : 'No date'}</span>
+						<li class="flex flex-wrap gap-x-3">
+							<span class="min-w-[min(11rem,100%)] text-muted tabular-nums">{m.on ? formatDay(m.on) : 'No date'}</span>
 							<span>{milestoneText(m)}{m.on ? '' : ', before you kept this logbook'}</span>
 						</li>
 					{/each}
@@ -339,7 +341,7 @@
 			{/if}
 		</section>
 
-		<section class="card">
+		<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 		<h2>Equipment used</h2>
 		{#if h.by_component.length === 0}
 			<p class="hint">No jump records a component yet.</p>
@@ -364,97 +366,3 @@
 		</section>
 	{/if}
 {/if}
-
-<style>
-	/* Totals: the screen's one brand card. Its width sizes the total (below). */
-	.hero {
-		container-type: inline-size;
-		margin: 0.5rem 0 1rem;
-		padding: 1.1rem;
-		border-radius: 22px;
-		background: var(--brand);
-		color: var(--brand-fg);
-	}
-
-	.hero :global(a) {
-		color: var(--brand-fg);
-	}
-
-	.hero :global(.hint),
-	.hero :global(.meta),
-	.hero :global(dt) {
-		color: var(--brand-muted);
-	}
-
-	/* At most about a quarter of the card's width, so six characters (12,345) still fit inside
-	   it with large text on a small phone; at ordinary sizes that limit is never reached. */
-	.big {
-		margin: 0 0 0.35rem;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: min(3.4rem, 26cqi);
-		line-height: 0.95;
-		color: var(--highlight);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.section-heading {
-		margin: 1.5rem 0 0.5rem;
-	}
-
-	.year-filter {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: 0.75rem;
-		margin: 0 0 1rem;
-	}
-
-	.year-filter .field {
-		margin: 0;
-	}
-
-	.plain {
-		border-collapse: collapse;
-		margin-block: 0.5rem;
-	}
-
-	.plain caption {
-		text-align: start;
-		font-weight: 600;
-		padding-block-end: 0.25rem;
-	}
-
-	.plain th,
-	.plain td {
-		padding: 0.25rem 1rem 0.25rem 0;
-		text-align: start;
-		border-block-end: 1px solid var(--border);
-	}
-
-	.plain .num {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.milestones {
-		list-style: none;
-		margin: 0.25rem 0 0.5rem;
-		padding: 0;
-		display: grid;
-		gap: 0.3rem;
-	}
-
-	.milestones li {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 0.75rem;
-	}
-
-	/* The dates line up in a column; with large text the column is no wider than the list. */
-	.milestones .when {
-		min-width: min(11rem, 100%);
-		color: var(--muted);
-		font-variant-numeric: tabular-nums;
-	}
-</style>

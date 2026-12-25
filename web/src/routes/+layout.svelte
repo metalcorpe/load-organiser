@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import ThemeToggle from '#lib/ui/ThemeToggle.svelte';
 	import '@fontsource/figtree/latin-400.css';
 	import '@fontsource/figtree/latin-ext-400.css';
 	import '@fontsource/figtree/latin-600.css';
@@ -11,19 +11,34 @@
 	import '#lib/design/tokens-light.css';
 	import '#lib/design/tokens-dark.css';
 	// A theme chosen in Preferences (data-theme on <html>) outranks the system one.
-	import '#lib/design/tokens-light-forced.css';
 	import '#lib/design/tokens-dark-forced.css';
+	import '#lib/design/layout.css';
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
-	import AppNav from '#lib/components/AppNav.svelte';
-	import NavigationStatus from '#lib/components/NavigationStatus.svelte';
-	import FormGuard from '#lib/components/FormGuard.svelte';
+	import AppNav from '#lib/ui/AppNav.svelte';
+	import NavigationStatus from '#lib/ui/NavigationStatus.svelte';
+	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
+	import { focusReturnedError, guardOffline } from '#lib/forms/page-forms.ts';
+	import { rememberChoices } from '#lib/forms/early-choices.ts';
 	import { pageLayout, tabSwitch } from '#lib/navigation.ts';
-	import TabSkeleton from '#lib/components/TabSkeleton.svelte';
+	import TabSkeleton from '#lib/ui/TabSkeleton.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+	// Before any page hydrates: selects chosen early get their choice back once mounted.
+	const restoreChoices = rememberChoices();
+	onMount(() => {
+		restoreChoices();
+		const unguard = guardOffline();
+		focusReturnedError(page.form);
+		// The app is interactive: tests wait for this before using a form.
+		document.documentElement.dataset.hydrated = 'ready';
+		return () => {
+			unguard();
+			delete document.documentElement.dataset.hydrated;
+		};
+	});
 	// Sign in from the header returns to this page, except from the account pages themselves.
 	const onAccountPage = $derived(
 		['/sign-in', '/sign-out', '/auth/'].some((p) =>
@@ -68,7 +83,6 @@
 
 <a class="skip-link" href="#main">Skip to content</a>
 <NavigationStatus />
-<FormGuard />
 
 {#if data.demoData}
 	<p class="demo-note">
@@ -90,7 +104,7 @@
 		{:else}
 			<!-- A full load: sign-in leaves for the provider (design 3.1). The first sign-in joins. -->
 			<a href={signInHref} data-sveltekit-reload>Sign in</a>
-			<a class="button secondary join" href={signInHref} data-sveltekit-reload>Join</a>
+			<a class="btn preset-tonal join" href={signInHref} data-sveltekit-reload>Join</a>
 		{/if}
 	</span>
 </header>
@@ -138,7 +152,7 @@
 		text-align: center;
 	}
 
-	/* The layout rule (navigation.ts, pageLayout; widths in app.css). The header spans the
+	/* The layout rule (navigation.ts, pageLayout; widths in lib/design/layout.css). The header spans the
 	   frame on every page. The primary pages fill the same frame, so their headings start at
 	   the header's edge; every other page is one narrow column, centred. With very large text,
 	   what does not fit beside the name of the app moves to a second row, not off the screen. */

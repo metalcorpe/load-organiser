@@ -95,7 +95,7 @@ test.describe('real API flow (isolated FastAPI + PostgreSQL)', () => {
 	test('client navigation shows a loading state, then the result', async ({ page }) => {
 		await page.goto('/');
 		// Hydrated: a click before then is a full page load, with no client navigation to show.
-		await page.locator('html[data-form-guard="ready"]').waitFor();
+		await page.locator('html[data-hydrated="ready"]').waitFor();
 		let release!: () => void;
 		const gate = new Promise<void>((resolve) => (release = resolve));
 		await page.route('**/status/__data.json**', async (route) => {

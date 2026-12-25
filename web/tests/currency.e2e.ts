@@ -138,7 +138,7 @@ test.describe('jump currency', () => {
 		const email = await createAccount({ label: 'save-view' });
 		await signIn(page, email, '/profile/preferences');
 		await page.setViewportSize({ width: 320, height: 640 });
-		await page.waitForFunction(() => document.documentElement.dataset.formGuard === 'ready');
+		await page.waitForFunction(() => document.documentElement.dataset.hydrated === 'ready');
 
 		await page.getByRole('combobox', { name: 'Licence' }).selectOption({ label: 'A licence' });
 		await page.getByRole('button', { name: 'Save licence' }).click();

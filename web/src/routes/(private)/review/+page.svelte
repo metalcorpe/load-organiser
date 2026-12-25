@@ -1,10 +1,15 @@
 <script lang="ts">
-	import { formatDay, formatRange } from '#lib/listings.ts';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { formatDay, formatRange } from '#lib/features/explore/listings.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageTitle from '#lib/ui/PageTitle.svelte';
 
 	let { data }: PageProps = $props();
 	const checked = (value: string | null) => (value ? `checked ${formatDay(value)}` : 'never checked');
+	const QUEUE = 'inline-flex min-h-[44px] items-center font-semibold';
 </script>
 
 <svelte:head>
@@ -18,14 +23,14 @@
 	starting within 30 days weekly, postponed listings weekly, dropzones and organizers every 60 days.
 </p>
 
-<p class="actions">
-	<a class="button" href="/review/listings/new">New listing</a>
-	<a class="button secondary" href="/review/organizers/new">New organizer</a>
-	<a class="button secondary" href="/review/dropzones/new">New dropzone</a>
-</p>
-<nav class="queues" aria-label="Review queues">
-	<a href="/review/submissions">Submissions</a>
-	<a href="/review/social"
+<Actions>
+	<a class="btn preset-filled-primary-500" href="/review/listings/new">New listing</a>
+	<a class="btn preset-tonal" href="/review/organizers/new">New organizer</a>
+	<a class="btn preset-tonal" href="/review/dropzones/new">New dropzone</a>
+</Actions>
+<nav class="mb-4 mt-3 flex flex-wrap gap-x-5 gap-y-2" aria-label="Review queues">
+	<a class={QUEUE} href="/review/submissions">Submissions</a>
+	<a class={QUEUE} href="/review/social"
 		>Reports{data.openReports === null ? '' : ` (${data.openReports} open)`}</a
 	>
 </nav>
@@ -35,11 +40,11 @@
 		<label for="q">Filter by name or title</label>
 		<input id="q" name="q" type="search" maxlength="80" defaultValue={data.q} />
 	</div>
-	<div class="form-actions"><button class="button secondary" type="submit">Filter</button></div>
+	<div class="form-actions"><button class="btn preset-tonal" type="submit">Filter</button></div>
 </form>
 
 {#snippet failed(reason: string)}
-	<p class="form-error" role="alert">{reviewMessage(reason)}</p>
+	<FormError id="form-error-1" message={reviewMessage(reason)} />
 {/snippet}
 
 {#if data.matches}
@@ -51,11 +56,11 @@
 			<ul class="results rows" aria-label="Matching {kind}">
 				{#each group.items as item (item.id)}
 					<li>
-						<a class="title" href="/review/{kind}/{item.id}">{'title' in item ? item.title : item.name}</a>
-						<span class="meta">{kind.slice(0, -1)} · {item.status}</span>
+						<PageTitle href="/review/{kind}/{item.id}">{'title' in item ? item.title : item.name}</PageTitle>
+						<Meta>{kind.slice(0, -1)} · {item.status}</Meta>
 					</li>
 				{:else}
-					<li><span class="meta">No {kind}.</span></li>
+					<li><Meta>No {kind}.</Meta></li>
 				{/each}
 			</ul>
 		{/if}
@@ -91,8 +96,8 @@
 	<ul class="results rows" aria-label="Listings due a check">
 		{#each data.dueListings.items as item (item.id)}
 			<li>
-				<a class="title" href="/review/listings/{item.id}">{item.title}</a>
-				<span class="meta">{item.status} · {formatRange(item.starts_on, item.ends_on)} · {checked(item.checked_on)}</span>
+				<PageTitle href="/review/listings/{item.id}">{item.title}</PageTitle>
+				<Meta>{item.status} · {formatRange(item.starts_on, item.ends_on)} · {checked(item.checked_on)}</Meta>
 			</li>
 		{/each}
 	</ul>
@@ -106,8 +111,8 @@
 		<ul class="results rows" aria-label={index === 0 ? 'In review' : 'Drafts'}>
 			{#each group.items as item (item.id)}
 				<li>
-					<a class="title" href="/review/listings/{item.id}">{item.title}</a>
-					<span class="meta">{item.status} · {formatRange(item.starts_on, item.ends_on)}</span>
+					<PageTitle href="/review/listings/{item.id}">{item.title}</PageTitle>
+					<Meta>{item.status} · {formatRange(item.starts_on, item.ends_on)}</Meta>
 				</li>
 			{/each}
 		</ul>
@@ -123,8 +128,8 @@
 	<ul class="results rows" aria-label="Organizers due a check">
 		{#each data.dueOrganizers.items as item (item.id)}
 			<li>
-				<a class="title" href="/review/organizers/{item.id}">{item.name}</a>
-				<span class="meta">{checked(item.checked_on)}</span>
+				<PageTitle href="/review/organizers/{item.id}">{item.name}</PageTitle>
+				<Meta>{checked(item.checked_on)}</Meta>
 			</li>
 		{/each}
 	</ul>
@@ -139,37 +144,9 @@
 	<ul class="results rows" aria-label="Dropzones due a check">
 		{#each data.dueDropzones.items as item (item.id)}
 			<li>
-				<a class="title" href="/review/dropzones/{item.id}">{item.name}</a>
-				<span class="meta">{checked(item.checked_on)}</span>
+				<PageTitle href="/review/dropzones/{item.id}">{item.name}</PageTitle>
+				<Meta>{checked(item.checked_on)}</Meta>
 			</li>
 		{/each}
 	</ul>
 {/if}
-
-<style>
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-		align-items: center;
-	}
-
-	.queues {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1.25rem;
-		margin: 0.75rem 0 1rem;
-	}
-
-	.queues a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		font-weight: 600;
-	}
-
-	.meta {
-		color: var(--muted);
-		flex-basis: 100%;
-	}
-</style>

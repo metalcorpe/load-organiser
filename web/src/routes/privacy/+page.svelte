@@ -12,22 +12,22 @@
 	work yet. This page describes the current beta and changes with it.
 </p>
 
-<nav aria-label="On this page" class="toc">
-	<ul>
-		<li><a href="#private">Private by default</a></li>
-		<li><a href="#sharing">What you can share</a></li>
-		<li><a href="#reviewers">Reports and moderation</a></li>
-		<li><a href="#account">Your account and sign-in</a></li>
-		<li><a href="#map">The dropzone map</a></li>
-		<li><a href="#data">Export and restore</a></li>
-		<li><a href="#deletion">Deleting your account</a></li>
-		<li><a href="#recovery">Backups and recovery</a></li>
-		<li><a href="#limits">Known limits</a></li>
-		<li><a href="#feedback">Feedback</a></li>
+<nav aria-label="On this page">
+	<ul class="pl-[1.2rem]">
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#private">Private by default</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#sharing">What you can share</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#reviewers">Reports and moderation</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#account">Your account and sign-in</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#map">The dropzone map</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#data">Export and restore</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#deletion">Deleting your account</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#recovery">Backups and recovery</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#limits">Known limits</a></li>
+		<li class="my-[0.35rem]"><a class="inline-block min-h-[44px] leading-[44px]" href="#feedback">Feedback</a></li>
 	</ul>
 </nav>
 
-<section aria-labelledby="private">
+<section class="mt-7" aria-labelledby="private">
 	<h2 id="private">Private by default</h2>
 	<p>
 		Your jumps and their notes, gear and serial numbers, service entries, private places, prior jump
@@ -40,31 +40,31 @@
 	</p>
 </section>
 
-<section aria-labelledby="sharing">
+<section class="mt-7" aria-labelledby="sharing">
 	<h2 id="sharing">What you can share</h2>
 	<ul>
-		<li>
+		<li class="my-[0.35rem]">
 			<strong>A public profile</strong> is optional and separate from your account: a handle, display
 			name and, if you add them, a short bio, disciplines and a home dropzone. Your email, the name you
 			registered with, your logbook and totals are never copied into it. You choose who can open it:
 			only followers you approved; also signed-in people you send your invite link to (the setting for
 			a new profile), who can then ask to follow; or anyone, in search and on the public web.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			<strong>Follows</strong> always need your approval.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			<strong>Shared jumps</strong> are published one at a time from a preview. Only the activity date
 			is always included; jump type, listed dropzone, exit altitude and freefall time are your choice,
 			with an optional caption and link. Notes, equipment, serial numbers, jump numbers and private
 			places are never shared.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			<strong>Audience:</strong> approved followers, including people you approve later, or public.
 			Public posts can be read by anyone, including people who are not signed in; blocking someone
 			cannot hide public content from them if they sign out.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			<strong>Taking it back:</strong> unpublishing, narrowing the audience, removing a follower,
 			blocking or deleting your account stops the service from showing the post on the next page
 			load. Nobody can recall screenshots or copies already made.
@@ -72,7 +72,7 @@
 	</ul>
 </section>
 
-<section aria-labelledby="reviewers">
+<section class="mt-7" aria-labelledby="reviewers">
 	<h2 id="reviewers">Reports and moderation</h2>
 	<p>
 		The people running the beta check reported profiles and posts, and suggestions about listings.
@@ -86,38 +86,38 @@
 	</p>
 </section>
 
-<section aria-labelledby="account">
+<section class="mt-7" aria-labelledby="account">
 	<h2 id="account">Your account and sign-in</h2>
 	<ul>
-		<li>
+		<li class="my-[0.35rem]">
 			There are no passwords. You sign in with Google or with a one-time code sent to your email
 			address. Sign-in runs on Neon Auth, the sign-in service of our database provider, Neon: it
 			holds your email address (and, with Google, your Google account's name and address) and sends
 			the code emails. It never sees your records.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			Your email address is used to sign in and for those codes, which also confirm sign out
 			everywhere, deleting your account and restoring records.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			Signing in sets one cookie that your browser cannot read from page scripts. A sign-in ends after
 			30 days without use, and at most 90 days after you signed in.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			You can sign out everywhere from <a href="/profile/account">Account and security</a>; that ends
 			every sign-in to your account, on every device.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			A jump you start entering and do not save stays in this browser, so you can finish it after a
 			reload or a lost connection. It is kept as plain text in the browser's own storage on this device,
 			notes included, until it is saved, you discard it, 14 days pass or you sign out here. A sign-in
 			that ends by itself, or signing out everywhere from another device, leaves it in place.
 		</li>
-		<li>No advertising or analytics scripts run on these pages.</li>
+		<li class="my-[0.35rem]">No advertising or analytics scripts run on these pages.</li>
 	</ul>
 </section>
 
-<section aria-labelledby="map">
+<section class="mt-7" aria-labelledby="map">
 	<h2 id="map">The dropzone map</h2>
 	<p>
 		The map loads only when you choose "Show map". Your browser then fetches map images from the
@@ -127,7 +127,7 @@
 	</p>
 </section>
 
-<section aria-labelledby="data">
+<section class="mt-7" aria-labelledby="data">
 	<h2 id="data">Export and restore</h2>
 	<p>
 		From <a href="/profile/data">Your data</a> you can download your records as one JSON file at any
@@ -142,7 +142,7 @@
 	</p>
 </section>
 
-<section aria-labelledby="deletion">
+<section class="mt-7" aria-labelledby="deletion">
 	<h2 id="deletion">Deleting your account</h2>
 	<p>
 		From <a href="/profile/account">Account and security</a>, with a code we email you. Deletion is immediate and cannot
@@ -163,7 +163,7 @@
 	</p>
 </section>
 
-<section aria-labelledby="recovery">
+<section class="mt-7" aria-labelledby="recovery">
 	<h2 id="recovery">Backups and recovery</h2>
 	<p>
 		The plan for the beta is one encrypted database backup a day, keeping at most seven. These are
@@ -172,13 +172,13 @@
 	</p>
 	<p>If the service ever has to be restored from a backup:</p>
 	<ul>
-		<li>
+		<li class="my-[0.35rem]">
 			Deleted records, unpublished posts, blocks, removed follows, visibility changes, hidden or
 			restricted profiles and removed posts are applied again before the service reopens, so they do
 			not come back. The most recent of these changes can still come back.
 		</li>
-		<li>Everyone has to sign in again.</li>
-		<li>Other edits and records created after the backup may be lost.</li>
+		<li class="my-[0.35rem]">Everyone has to sign in again.</li>
+		<li class="my-[0.35rem]">Other edits and records created after the backup may be lost.</li>
 	</ul>
 	<details>
 		<summary>How deletions are kept after a restore</summary>
@@ -195,25 +195,25 @@
 	</details>
 </section>
 
-<section aria-labelledby="limits">
+<section class="mt-7" aria-labelledby="limits">
 	<h2 id="limits">Known limits</h2>
 	<ul>
-		<li>
+		<li class="my-[0.35rem]">
 			Listings cover a limited set of dropzones and events. Registration is handled by the organizer:
 			saving a listing or planning a visit does not book a place.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			No notifications, comments or reactions. No app to install and no offline use: this is a website
 			for phones and computers.
 		</li>
-		<li>
+		<li class="my-[0.35rem]">
 			Text limits: jump notes 2,000 characters, gear notes 1,000, bio and captions 280. Storage and
 			rate limits are set for a small beta and may change.
 		</li>
 	</ul>
 </section>
 
-<section aria-labelledby="feedback">
+<section class="mt-7" aria-labelledby="feedback">
 	<h2 id="feedback">Feedback</h2>
 	<p>
 		Signed in, you can
@@ -222,24 +222,3 @@
 		its page.
 	</p>
 </section>
-
-<style>
-	section {
-		margin-top: 1.75rem;
-	}
-
-	.toc ul {
-		padding-left: 1.2rem;
-	}
-
-	.toc li,
-	li {
-		margin: 0.35rem 0;
-	}
-
-	.toc a {
-		display: inline-block;
-		min-height: 44px;
-		line-height: 44px;
-	}
-</style>

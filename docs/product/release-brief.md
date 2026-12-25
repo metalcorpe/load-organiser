@@ -185,7 +185,7 @@ The maintenance routine (item 4 below) and mobile journey 5 let the owner pause 
 
 - Paused: publishing a jump and widening a post to public answer 409 `publishing_paused`; a paused publish spends no rate-limit slot. Narrowing, unpublishing, reading posts, the feed, private logging and export are unaffected.
 - `GET /me/jumps/{id}/sharing` carries `publishing_open`; the share page shows "Sharing new jumps is paused for now" in place of the form, and keeps the narrow and unpublish controls for an existing post.
-- Tested: `test_posts.py` `test_a_publishing_pause_stops_new_disclosure_only`; the page's choice of notice is `shareBlock` in `web/src/lib/posts.ts` (unit tested, the pause first). Not tested in a browser: the rendered notice, because the end-to-end server runs with publishing open.
+- Tested: `test_posts.py` `test_a_publishing_pause_stops_new_disclosure_only`; the page's choice of notice is `shareBlock` in `web/src/lib/features/social/posts.ts` (unit tested, the pause first). Not tested in a browser: the rendered notice, because the end-to-end server runs with publishing open.
 - To pause on a host: set `SKYDIVER_PUBLISHING_OPEN=false` and restart the API. Hosting is not decided (#161).
 
 #### Erasure ledger (implemented, architecture A9)

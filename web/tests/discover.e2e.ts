@@ -148,19 +148,6 @@ test.describe('discover board', () => {
 		await expect(page.getByRole('link', { name: 'Suggest a correction' })).toBeVisible();
 	});
 
-	test('without JavaScript, sign in to save opens the sign-in page', async ({ browser }) => {
-		const listing = await publishListing(`${token()} Plain boogie`);
-		const plain = await browser.newContext({ javaScriptEnabled: false, ignoreHTTPSErrors: true });
-		const page = await plain.newPage();
-		await page.goto(`${ORIGIN}/events/${listing.id}`);
-		await page.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		// Through the provider's authorize step to our code page, with no script needed.
-		await expect(page).toHaveURL(/\/sign-in\/neon\?/);
-		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Email me a code' })).toBeVisible();
-		await plain.close();
-	});
-
 	test('sign in to save returns to the listing and saves only on request', async ({ page }) => {
 		const listing = await publishListing(`${token()} Canopy course`);
 		const email = uniqueEmail('saver');
@@ -310,7 +297,7 @@ test.describe('search context and the filter panel', () => {
 		await expect(page).toHaveURL(`${ORIGIN}${search}`);
 	});
 
-	test('a long search on its second page survives sign-in and saving', async ({ page, browser }) => {
+	test('a long search on its second page survives sign-in and saving', async ({ page }) => {
 		test.setTimeout(120_000);
 		const base = token();
 		// Accented text is encoded twice inside the sign-in return path: well past its limit.
@@ -342,22 +329,6 @@ test.describe('search context and the filter panel', () => {
 		await expect(page.getByLabel('Title or organizer')).toHaveValue(phrase);
 		await expect(page.getByLabel('Country')).toHaveValue('PT');
 		await expect(page.getByLabel('From', { exact: true })).toHaveValue('2027-07-01');
-
-		// The same without JavaScript: the full sign-in page, then back with the search.
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const nojs = await plain.newPage();
-		await nojs.goto(results);
-		await nojs.getByRole('link', { name: new RegExp(base) }).first().click();
-		await nojs.getByRole('link', { name: 'Sign in to save this privately' }).click();
-		await expect(nojs.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await signInHere(nojs, email);
-		await expect(nojs).toHaveURL(/\?save=1&ctx=/);
-		await expect(nojs.getByRole('link', { name: 'Back to results' })).toHaveAttribute('href', results);
-		await plain.close();
 	});
 
 	test('the search box has a visible name and a readable placeholder in both themes', async ({
@@ -461,27 +432,6 @@ test.describe('search context and the filter panel', () => {
 		);
 		await expect(page.getByText('could not be loaded')).toHaveCount(0);
 		await expect(page.getByRole('link', { name: 'Try again' })).toHaveCount(0);
-	});
-
-	test('without JavaScript, "To" before "From" is marked and focused the same way', async ({
-		browser
-	}) => {
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const nojs = await plain.newPage();
-		await nojs.goto('/?country=PT&from=2027-07-10&to=2027-07-01');
-		const to = nojs.getByRole('group', { name: 'When are you available?' }).getByLabel('To', {
-			exact: true
-		});
-		await expect(to).toBeVisible();
-		await expect(to).toHaveAttribute('aria-invalid', 'true');
-		await expect(to).toHaveAccessibleDescription(/“To” is before “From”/);
-		await expect(to).toBeFocused();
-		await expect(nojs.getByLabel('Country')).toHaveValue('PT');
-		await plain.close();
 	});
 
 	test('the highlight is an upcoming boogie or camp, dated in full and not listed twice', async ({
@@ -591,39 +541,4 @@ test('for a member, the sticky apply button sits above the tab bar', async ({ pa
 	const button = (await apply.boundingBox())!;
 	const nav = (await page.getByRole('navigation', { name: 'Primary' }).boundingBox())!;
 	expect(button.y + button.height).toBeLessThanOrEqual(nav.y + 1);
-});
-
-test.describe('without JavaScript', () => {
-	test('filters, results and Back to results are plain links and GET forms', async ({ browser }) => {
-		const base = token();
-		const listing = await publishListing(`${base} Nojs boogie`);
-		const plain = await browser.newContext({
-			javaScriptEnabled: false,
-			ignoreHTTPSErrors: true,
-			baseURL: ORIGIN
-		});
-		const page = await plain.newPage();
-		await page.goto('/');
-		await page.getByLabel('Title or organizer').fill(base);
-		await page.locator('summary', { hasText: 'Filters' }).click();
-		await page.getByLabel('Country').selectOption('PT');
-		await page.getByLabel('From', { exact: true }).fill('2027-07-01');
-		await page.getByLabel('To', { exact: true }).fill('2027-07-31');
-		await page.locator('summary', { hasText: 'Type, discipline and audience' }).click();
-		await page.getByLabel('Type', { exact: true }).selectOption('boogie');
-		await page.getByLabel('Discipline').selectOption('freefly');
-		await page.getByLabel('Intended for').selectOption('licensed');
-		await page.getByRole('button', { name: 'Show events' }).click();
-		// The form's own GET: parameters in the panel's order (country and dates first). Names,
-		// values and meaning are as before; only their order in the URL changed.
-		await expect(page).toHaveURL(
-			`${ORIGIN}/?q=${base}&country=PT&from=2027-07-01&to=2027-07-31&category=boogie&discipline=freefly&audience=licensed`
-		);
-		await page.getByRole('link', { name: listing.title }).click();
-		await page.getByRole('link', { name: 'Back to results' }).click();
-		await expect(page).toHaveURL(
-			`${ORIGIN}/?q=${base}&category=boogie&country=PT&discipline=freefly&audience=licensed&from=2027-07-01&to=2027-07-31`
-		);
-		await plain.close();
-	});
 });

@@ -1,8 +1,10 @@
 <script lang="ts">
-	import InviteLink from '#lib/components/InviteLink.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import BlockPerson from './BlockPerson.svelte';
+	import InviteLink from '#lib/features/social/InviteLink.svelte';
 	import { page } from '$app/state';
 	import type { PersonOut } from '#lib/contracts/index.ts';
-	import { inviteUrl, socialMessage, visibilityOf, visibilitySummary } from '#lib/social.ts';
+	import { inviteUrl, socialMessage, visibilityOf, visibilitySummary } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -25,32 +27,32 @@
 {/if}
 
 {#if !data.profileOk}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-1" message={socialMessage('unavailable')} />
 {:else if !data.profile}
-	<section class="card you">
-		<p>
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
+		<p class="mt-0">
 			Create a public profile so the people you jump with can ask to follow you, and you can ask
 			to follow them. It shows only what you enter.
 		</p>
 		<!-- After saving, back here to find people. -->
-		<a class="button" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
+		<a class="btn preset-filled-primary-500" href="/profile/public?returnTo=%2Fpeople">Create a profile</a>
 	</section>
 {:else}
-	<section class="card you">
-		<p>
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
+		<p class="mt-0">
 			You are <a class="wrap-anywhere" href="/people/{data.profile.handle}">@{data.profile.handle}</a>
 			({visibilitySummary(level)}).
 		</p>
 		{#if page.url.searchParams.get('renewed')}
-			<p role="status" class="ok">New invite link made. The old link no longer opens your profile.</p>
+			<p role="status" class="ok mt-0">New invite link made. The old link no longer opens your profile.</p>
 		{/if}
 		{#if level === 'private'}
-			<p class="hint">
+			<p class="hint mt-0">
 				Only followers you approved can open your profile, so an invite link would not work. To
 				invite people, choose "People with my link can ask to follow" on your profile.
 			</p>
 		{:else}
-			<p>
+			<p class="mt-0">
 				Send your invite link to the people you jump with, so they can ask to follow you{level === 'link'
 					? '. They need to be signed in; your profile stays out of search'
 					: ''}.
@@ -59,31 +61,31 @@
 				url={inviteUrl(page.url.origin, data.profile.handle, data.profile.invite_code)}
 				name={data.profile.display_name}
 			/>
-			<details class="renew">
+			<details class="mb-3">
 				<summary>Make a new invite link</summary>
 				<form method="POST" action="?/renew" class="form">
-					{#if errorFor('renew')}<p class="form-error" role="alert">{errorFor('renew')}</p>{/if}
-					<p class="hint">
+					{#if errorFor('renew')}<FormError id="form-error-2" message={errorFor('renew')} />{/if}
+					<p class="hint mt-0">
 						The current link stops opening your profile for people who are not your followers yet.
 						Followers you approved keep their access.
 					</p>
-					<button class="button secondary" disabled={!data.emailVerified}>Make a new link</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Make a new link</button>
 				</form>
 			</details>
 		{/if}
-		<a class="button secondary" href="/profile/public">Edit profile</a>
+		<a class="btn preset-tonal" href="/profile/public">Edit profile</a>
 	</section>
 {/if}
 
-<form method="GET" class="form search card" role="search">
+<form method="GET" class="form card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" role="search">
 	<div class="field">
 		<label for="q">Find people by handle or name</label>
 		<input id="q" name="q" type="search" maxlength="40" defaultValue={data.q} />
 	</div>
-	<div class="form-actions"><button class="button secondary" type="submit">Search</button></div>
+	<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 </form>
 {#if data.search && !data.search.ok}
-	<p class="form-error" role="alert">{socialMessage(data.search.reason)}</p>
+	<FormError id="form-error-3" message={socialMessage(data.search.reason)} />
 {:else if data.search}
 	{#if data.search.items.length === 0}
 		<p class="hint">No profile matches. Profiles that are not findable do not appear in search.</p>
@@ -102,27 +104,16 @@
 {/snippet}
 
 {#snippet block(person: PersonOut)}
-	<details>
-		<summary>Block @{person.handle}</summary>
-		<form method="POST" action="?/block" class="form">
-			<input type="hidden" name="handle" value={person.handle} />
-			<label class="choice"><input type="checkbox" name="confirm" /> Block @{person.handle}</label>
-			<p class="hint">
-				Removes follows both ways; while signed in, neither of you can see or find the other.
-				Anything shared publicly stays visible to people who are not signed in. They are not told.
-			</p>
-			<button class="button danger" disabled={!data.emailVerified}>Block</button>
-		</form>
-	</details>
+	<BlockPerson handle={person.handle} verified={data.emailVerified} />
 {/snippet}
 
-{#if errorFor('people')}<p class="form-error" role="alert">{errorFor('people')}</p>{/if}
+{#if errorFor('people')}<FormError id="form-error-4" message={errorFor('people')} />{/if}
 
-<section class="card" aria-labelledby="requests-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="requests-heading">
 <h2 id="requests-heading">Follow requests</h2>
-{#if errorFor('requests')}<p class="form-error" role="alert">{errorFor('requests')}</p>{/if}
+{#if errorFor('requests')}<FormError id="form-error-5" message={errorFor('requests')} />{/if}
 {#if data.requests === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-6" message={socialMessage('unavailable')} />
 {:else if data.requests.length === 0}
 	<p class="hint">No pending requests.</p>
 {:else}
@@ -133,10 +124,10 @@
 		{#each data.requests as person (person.handle)}
 			<li>
 				{@render who(person)}
-				<form method="POST" class="inline">
+				<form method="POST" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button" formaction="?/approve" disabled={!data.emailVerified}>Approve</button>
-					<button class="button secondary" formaction="?/reject" disabled={!data.emailVerified}>Decline</button>
+					<button class="btn preset-filled-primary-500" formaction="?/approve" disabled={!data.emailVerified}>Approve</button>
+					<button class="btn preset-tonal" formaction="?/reject" disabled={!data.emailVerified}>Decline</button>
 				</form>
 				{@render block(person)}
 			</li>
@@ -145,11 +136,11 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Followers</h2>
-{#if errorFor('followers')}<p class="form-error" role="alert">{errorFor('followers')}</p>{/if}
+{#if errorFor('followers')}<FormError id="form-error-7" message={errorFor('followers')} />{/if}
 {#if data.followers === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-8" message={socialMessage('unavailable')} />
 {:else if data.followers.length === 0}
 	<p class="hint">No followers yet.</p>
 {:else}
@@ -157,9 +148,9 @@
 		{#each data.followers as person (person.handle)}
 			<li>
 				{@render who(person)}
-				<form method="POST" action="?/remove" class="inline">
+				<form method="POST" action="?/remove" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button secondary" disabled={!data.emailVerified}>Remove follower</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Remove follower</button>
 				</form>
 				{@render block(person)}
 			</li>
@@ -168,10 +159,10 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Following</h2>
 {#if data.following === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-9" message={socialMessage('unavailable')} />
 {:else if data.following.length === 0}
 	<p class="hint">You follow no one yet.</p>
 {:else}
@@ -183,11 +174,11 @@
 {/if}
 </section>
 
-<section class="card">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Blocked</h2>
-{#if errorFor('blocked')}<p class="form-error" role="alert">{errorFor('blocked')}</p>{/if}
+{#if errorFor('blocked')}<FormError id="form-error-10" message={errorFor('blocked')} />{/if}
 {#if data.blocked === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-11" message={socialMessage('unavailable')} />
 {:else if data.blocked.length === 0}
 	<p class="hint">You have blocked no one.</p>
 {:else}
@@ -195,9 +186,9 @@
 		{#each data.blocked as person (person.handle)}
 			<li>
 				<span class="title">{person.display_name}</span> <span class="meta wrap-anywhere">@{person.handle}</span>
-				<form method="POST" action="?/unblock" class="inline">
+				<form method="POST" action="?/unblock" class="mt-2 flex gap-2">
 					<input type="hidden" name="handle" value={person.handle} />
-					<button class="button secondary" disabled={!data.emailVerified}>Unblock</button>
+					<button class="btn preset-tonal" disabled={!data.emailVerified}>Unblock</button>
 				</form>
 			</li>
 		{/each}
@@ -205,23 +196,3 @@
 	<p class="hint">Unblocking does not restore earlier follows.</p>
 {/if}
 </section>
-
-<style>
-	.you p {
-		margin-top: 0;
-	}
-
-	.search {
-		margin: 1rem 0;
-	}
-
-	.renew {
-		margin-block-end: 0.75rem;
-	}
-
-	.inline {
-		display: flex;
-		gap: 0.5rem;
-		margin-block-start: 0.5rem;
-	}
-</style>

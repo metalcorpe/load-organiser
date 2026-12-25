@@ -5,7 +5,7 @@ import { call, isRecord } from '#lib/server/maintenance.ts';
 import { listPlans, listSaved } from '#lib/server/opportunities.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
-import { visibilityOf } from '#lib/social.ts';
+import { visibilityOf } from '#lib/features/social/social.ts';
 import type { PageServerLoad } from './$types';
 
 const isLicenceOut = (body: unknown) => isRecord(body) && isLicence(body.licence);

@@ -1,5 +1,5 @@
 /** Form helpers for the reviewer editors (#151). Empty optional fields become null. */
-import { PRICE_TIER_ROWS } from '#lib/listings.ts';
+import { PRICE_TIER_ROWS } from '#lib/features/explore/listings.ts';
 import { field } from './forms.ts';
 
 export function text(data: FormData, name: string, max = 2048): string | null {

@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string, returnTo = '/jumps') {
 }
 
 const guardReady = (page: Page) =>
-	expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
+	expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1);
 
 /** A private place made through the API; returns its id. */
 async function place(secret: string, name: string): Promise<string> {

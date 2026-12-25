@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { blankJump, type JumpFields } from '../features/logbook/jump-form.ts';
 import { jumpBody, newComponent } from './jump-form.ts';
 
 const PLACE = '0b3e4f0c-1d2e-4f5a-8b6c-7d8e9f0a1b2c';
 const GEAR = '1b3e4f0c-1d2e-4f5a-8b6c-7d8e9f0a1b2c';
 
-function form(fields: Record<string, string | string[]>): FormData {
-	const data = new FormData();
-	for (const [key, value] of Object.entries(fields)) {
-		for (const item of Array.isArray(value) ? value : [value]) data.append(key, item);
-	}
-	return data;
+/** The form's fields as posted: the given ones, every other at its default. */
+function form(fields: Partial<JumpFields>): JumpFields {
+	return { ...blankJump(), altitude_datum: '', ...fields };
 }
 
 const BASE = { jumped_on: '2026-10-10', jump_type: 'belly', place_id: PLACE };
@@ -76,7 +74,7 @@ describe('jumpBody', () => {
 		expect(role({ jump_type: 'tandem', tandem_role: 'instructor' })).toBe('instructor');
 		expect(role({ jump_type: 'tandem', tandem_role: '' })).toBeNull();
 		expect(role({ jump_type: 'tandem', tandem_role: 'pilot' })).toBeNull();
-		// Hidden for another type, but sent without JavaScript: dropped.
+		// Sent for another type: dropped.
 		expect(role({ jump_type: 'belly', tandem_role: 'passenger' })).toBeNull();
 	});
 

@@ -14,11 +14,13 @@ export const AUTH_MESSAGES: Record<string, string> = {
 	unavailable: 'The service is unavailable right now. Try again later.'
 };
 
+import type { ErrorStatus } from 'sveltekit-superforms';
+
 export function authMessage(code: string | undefined): string | undefined {
 	return code ? (AUTH_MESSAGES[code] ?? AUTH_MESSAGES.unavailable) : undefined;
 }
 
-export function statusFor(reason: string): number {
+export function statusFor(reason: string): ErrorStatus {
 	switch (reason) {
 		case 'too_many_attempts':
 			return 429;

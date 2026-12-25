@@ -19,7 +19,7 @@
 	feature work the same whether or not you give.
 </p>
 
-<section aria-labelledby="costs">
+<section class="mt-7" aria-labelledby="costs">
 	<h2 id="costs">Running costs</h2>
 	{#if RUNNING_COSTS.length === 0}
 		<p data-testid="no-costs">
@@ -27,7 +27,7 @@
 			here, with its monthly amount, when it starts.
 		</p>
 	{:else}
-		<table>
+		<table class="border-collapse [&_:is(th,td)]:py-[0.35rem] [&_:is(th,td)]:pl-0 [&_:is(th,td)]:pr-4 [&_:is(th,td)]:text-left">
 			<thead>
 				<tr><th scope="col">Item</th><th scope="col">Per month</th><th scope="col">Since</th></tr>
 			</thead>
@@ -44,7 +44,7 @@
 	<p>Support is meant to cover these costs and a reserve for them, not to pay anyone.</p>
 </section>
 
-<section aria-labelledby="give">
+<section class="mt-7" aria-labelledby="give">
 	<h2 id="give">How to give</h2>
 	<p>
 		Through Ko-fi, an outside service:
@@ -53,19 +53,3 @@
 		whether you gave.
 	</p>
 </section>
-
-<style>
-	section {
-		margin-top: 1.75rem;
-	}
-
-	table {
-		border-collapse: collapse;
-	}
-
-	th,
-	td {
-		padding: 0.35rem 1rem 0.35rem 0;
-		text-align: left;
-	}
-</style>

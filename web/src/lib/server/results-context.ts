@@ -8,10 +8,10 @@
  * value is validated again as a board search (resultsPath), so a stale, foreign, malformed or
  * expired cookie just means no "Back to results". The cookie holds only the board query
  * (filters and page cursor) that was already in the page's own address; no account data.
- * Server-only, so it works without JavaScript.
+ * Server-only.
  */
 import type { Cookies } from '@sveltejs/kit';
-import { eventHref, resultsPath } from '#lib/listing-filters.ts';
+import { eventHref, resultsPath } from '#lib/features/explore/listing-filters.ts';
 
 const COOKIE = 'board_context';
 const MAX_AGE_SECONDS = 30 * 60;

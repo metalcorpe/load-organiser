@@ -1,13 +1,15 @@
 <script lang="ts">
-	import DropzoneLocation from '#lib/components/DropzoneLocation.svelte';
-	import JumpCard from '#lib/components/JumpCard.svelte';
-	import ListingDetails from '#lib/components/ListingDetails.svelte';
-	import ListingItem from '#lib/components/ListingItem.svelte';
-	import Notice from '#lib/components/Notice.svelte';
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import { formatDay, listingMessage } from '#lib/listings.ts';
+	import DropzoneLocation from '#lib/features/explore/DropzoneLocation.svelte';
+	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
+	import ListingDetails from '#lib/features/explore/ListingDetails.svelte';
+	import ListingItem from '#lib/features/explore/ListingItem.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import { formatDay, listingMessage } from '#lib/features/explore/listings.ts';
 	import { countryName } from '#lib/countries.ts';
+	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data }: PageProps = $props();
 	const venue = $derived(data.venue);
@@ -48,9 +50,9 @@
 
 {#if data.mine}
 	<!-- The signed-in reader's own logbook; never computed for guests. -->
-	<section class="mine" aria-label="Your jumps here">
+	<section class="panel mb-4 mt-3 px-4 py-[0.9rem]" aria-label="Your jumps here">
 		<PrivacyLabel text="Only you can see this" />
-		<p>
+		<p class="mb-3 mt-2">
 			{#if data.mine.count > 0}
 				You logged <a href="/jumps?at=venue:{venue.id}"
 					>{data.mine.count.toLocaleString('en-GB')} {data.mine.count === 1 ? 'jump' : 'jumps'}</a
@@ -60,11 +62,11 @@
 				You have not logged a jump here yet.
 			{/if}
 		</p>
-		<a class="button" href="/jumps/new?venue={venue.id}">Log a jump here</a>
+		<a class="btn preset-filled-primary-500" href="/jumps/new?venue={venue.id}">Log a jump here</a>
 	</section>
 {/if}
 
-<dl>
+<dl class="my-4 grid-cols-[max-content_1fr] gap-x-4 gap-y-[0.35rem] [&_dd]:m-0">
 	{#if venue.operators.length}
 		<dt>Run by</dt>
 		<dd>
@@ -89,24 +91,24 @@
 </dl>
 
 {#if venue.status !== 'closed'}
-	<section class="visit" aria-labelledby="visit-heading">
-		<h2 id="visit-heading">Planning a visit?</h2>
-		<p>Check opening dates and availability before travelling.</p>
-		<p class="actions">
+	<section class="panel my-5 px-4 py-[0.9rem]" aria-labelledby="visit-heading">
+		<h2 id="visit-heading" class="mb-1 mt-0 text-[1.1rem]">Planning a visit?</h2>
+		<p class="mb-2 mt-0">Check opening dates and availability before travelling.</p>
+		<Actions gap="loose" class="mb-2 mt-0">
 			{#if website}
-				<a class="button" href={website} rel="external noopener noreferrer nofollow">Visit website</a>
+				<a class="btn preset-filled-primary-500" href={website} rel="external noopener noreferrer nofollow">Visit website</a>
 			{/if}
 			{#if data.viewer}
-				<a class="button secondary" href="/plans?venue={venue.id}">Plan a visit</a>
+				<a class="btn preset-tonal" href="/plans?venue={venue.id}">Plan a visit</a>
 			{/if}
 			<a href={correctionHref}>Suggest a correction</a>
-		</p>
+		</Actions>
 	</section>
 {/if}
 
 <h2>Upcoming events here</h2>
 {#if !data.listings.ok}
-	<p class="form-error" role="alert">{listingMessage(data.listings.reason)}</p>
+	<FormError id="listings-error" message={listingMessage(data.listings.reason)} />
 {:else if data.listings.items.length === 0}
 	<p>No upcoming events listed here.</p>
 {:else}
@@ -150,59 +152,3 @@
 {#if venue.status === 'closed'}
 	<p class="correction"><a href={correctionHref}>Suggest a correction</a></p>
 {/if}
-
-<style>
-	.mine {
-		margin: 0.75rem 0 1rem;
-		padding: 0.9rem 1rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.visit {
-		margin: 1.25rem 0;
-		padding: 0.9rem 1rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-	}
-
-	.visit h2 {
-		margin: 0 0 0.25rem;
-		font-size: 1.1rem;
-	}
-
-	.visit p {
-		margin: 0 0 0.5rem;
-	}
-
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-	}
-
-	.mine p {
-		margin: 0.5rem 0 0.75rem;
-	}
-
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.35rem 1rem;
-		margin: 1rem 0;
-	}
-
-	dt {
-		color: var(--muted);
-	}
-
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
-</style>

@@ -1,6 +1,8 @@
 <script lang="ts">
-	import PrivacyLabel from '#lib/components/PrivacyLabel.svelte';
-	import Notice from '#lib/components/Notice.svelte';
+	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import ImportUndo from './ImportUndo.svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import {
 		DATE_ORDER_LABEL,
@@ -16,9 +18,9 @@
 		importMessage,
 		importWhen,
 		rowProblem
-	} from '#lib/imports.ts';
-	import { JUMP_TYPE_LABEL } from '#lib/jumps.ts';
-	import { formatDay } from '#lib/listings.ts';
+	} from '#lib/features/records/imports.ts';
+	import { JUMP_TYPE_LABEL } from '#lib/features/logbook/jumps.ts';
+	import { formatDay } from '#lib/features/explore/listings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -100,7 +102,7 @@
 	</Notice>
 {/if}
 
-<section class="card" aria-labelledby="file-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="file-heading">
 	<h2 id="file-heading">1. Choose your file</h2>
 	<p>
 		Save your spreadsheet as CSV (comma, semicolon or tab separated) with the column headings in the
@@ -120,7 +122,7 @@
 	</p>
 	<form method="POST" action="?/check" class="form" enctype="multipart/form-data" novalidate>
 		{#if errorFor('check')}
-			<p class="form-error" role="alert">{errorFor('check')}</p>
+			<FormError id="check-error" message={errorFor('check')} />
 			{#if names.length > 0}
 				<p class="hint">Not in the directory: {names.join('; ')}.</p>
 			{/if}
@@ -171,13 +173,13 @@
 			</p>
 		</div>
 		<div class="form-actions">
-			<button class="button secondary" type="submit">Check file</button>
+			<button class="btn preset-tonal" type="submit">Check file</button>
 		</div>
 	</form>
 </section>
 
 {#if check || (form && form.form === 'import' && 'error' in form)}
-	<section class="card" aria-labelledby="preview-heading">
+	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="preview-heading">
 		<h2 id="preview-heading">2. Check what will be saved</h2>
 		{#if check && fit}
 			<Notice
@@ -228,18 +230,18 @@
 			</Notice>
 
 			{#if check.new_places.length > 0}
-				<h3>New private places ({n(check.new_places.length)})</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">New private places ({n(check.new_places.length)})</h3>
 				<p class="hint">
 					Created in {countryName(choices.country)} and seen only by you. You can rename them or
 					link them to a listed dropzone later under Private places.
 				</p>
-				<ul class="places">
+				<ul class="mb-3 mt-1 pl-5">
 					{#each check.new_places as name, i (i)}<li>{name}</li>{/each}
 				</ul>
 			{/if}
 
 			{#if check.sample.length > 0}
-				<h3>First rows as they will be saved</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">First rows as they will be saved</h3>
 				<ul class="results rows" aria-label="First rows to import">
 					{#each check.sample as row (row.row)}
 						<li>
@@ -267,16 +269,16 @@
 									>Deployment {n(row.deployment_altitude)} {row.altitude_unit}</span
 								>{/if}
 							{#if row.other_gear}<span class="meta">Gear: {row.other_gear}</span>{/if}
-							{#if row.notes}<span class="meta notes">{row.notes}</span>{/if}
+							{#if row.notes}<span class="meta">{row.notes}</span>{/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
 
 			{#if check.problems_total > 0}
-				<h3>Skipped rows ({n(check.problems_total)})</h3>
+				<h3 class="mb-[0.35rem] mt-4 text-[1.05rem]">Skipped rows ({n(check.problems_total)})</h3>
 				<p class="hint">Row 1 is the first row under the headings.</p>
-				<ul class="problems" aria-label="Skipped rows">
+				<ul class="mb-3 mt-1 pl-5" aria-label="Skipped rows">
 					{#each check.problems as problem (problem.row)}
 						<li>Row {problem.row}: {rowProblem(problem.code)}.</li>
 					{/each}
@@ -292,7 +294,7 @@
 
 		<form method="POST" action="?/import" class="form" enctype="multipart/form-data" novalidate>
 			{#if errorFor('import')}
-				<p class="form-error" role="alert">{errorFor('import')}</p>
+				<FormError id="import-error" message={errorFor('import')} />
 				{#if names.length > 0}
 					<p class="hint">Not in the directory: {names.join('; ')}.</p>
 				{/if}
@@ -320,7 +322,7 @@
 						Rows in this file by year. Choose the dates to import (both are included), then check
 						again to see what will be saved. Leave both empty for every row.
 					</p>
-					<ul class="years" aria-label="Rows by year">
+					<ul class="mb-3 mt-1 pl-5" aria-label="Rows by year">
 						{#each check.years as entry (entry.year)}
 							<li>{entry.year}: {rows(entry.rows)}</li>
 						{/each}
@@ -371,16 +373,16 @@
 				</p>
 			</div>
 			<div class="form-actions">
-				<button class="button secondary" type="submit" formaction="?/check">Check again</button>
+				<button class="btn preset-tonal" type="submit" formaction="?/check">Check again</button>
 				{#if check}
-					<button class="button" type="submit" disabled={blocked}>Import {jumps(check.rows_ok)}</button>
+					<button class="btn preset-filled-primary-500" type="submit" disabled={blocked}>Import {jumps(check.rows_ok)}</button>
 				{/if}
 			</div>
 		</form>
 	</section>
 {/if}
 
-<section class="card" aria-labelledby="past-heading">
+<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="past-heading">
 	<h2 id="past-heading">Your imports</h2>
 	{#if undone}
 		<Notice title="Import undone" tone="ok">
@@ -388,7 +390,7 @@
 		</Notice>
 	{/if}
 	{#if !data.imports.ok}
-		<p class="form-error" role="alert">{importMessage(data.imports.reason)}</p>
+		<FormError id="imports-error" message={importMessage(data.imports.reason)} />
 	{:else if data.imports.items.length === 0}
 		<p class="hint">No imports yet.</p>
 	{:else}
@@ -402,53 +404,16 @@
 							>Undone on {importWhen(item.undone_at)}. {describeUndo(item.counts)}.</span
 						>
 					{:else}
-						<form method="POST" action="?/undo" class="form undo">
-							{#if errorFor('undo', item.id)}
-								<p class="form-error" role="alert">{errorFor('undo', item.id)}</p>
-							{/if}
-							<input type="hidden" name="id" value={item.id} />
-							<label class="choice"
-								><input type="checkbox" name="confirm" aria-describedby="undo_hint_{item.id}" />
-								Delete the {jumps(item.counts.jumps ?? 0)} from the import of {importWhen(
-									item.created_at
-								)}</label
-							>
-							<p class="hint" id="undo_hint_{item.id}">
-								Every jump this import added is deleted, even if you edited it since, with the new
-								private places nothing else uses. This cannot be reversed.
-							</p>
-							<div class="form-actions">
-								<button class="button danger" type="submit" disabled={!data.emailVerified}
-									>Undo the import of {importWhen(item.created_at)}</button
-								>
-							</div>
-						</form>
+						<ImportUndo
+							importId={item.id}
+							initial={data.undoForms[item.id]}
+							deleting={jumps(item.counts.jumps ?? 0)}
+							when={importWhen(item.created_at)}
+							verified={data.emailVerified}
+						/>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 	{/if}
 </section>
-
-<style>
-	h3 {
-		font-size: 1.05rem;
-		margin: 1rem 0 0.35rem;
-	}
-
-	.places,
-	.problems,
-	.years {
-		margin: 0.25rem 0 0.75rem;
-		padding-left: 1.25rem;
-	}
-
-	.notes {
-		overflow-wrap: anywhere;
-	}
-
-	.undo {
-		margin: 0.5rem 0 0;
-		gap: 0.5rem;
-	}
-</style>

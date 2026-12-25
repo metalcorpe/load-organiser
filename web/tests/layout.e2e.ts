@@ -91,6 +91,41 @@ test.describe('graphite surfaces (design H)', () => {
 	});
 });
 
+test.describe('Skeleton buttons and fields', () => {
+	const edgeOf = (el: Element) => {
+		const s = getComputedStyle(el);
+		return { color: s.borderTopColor, width: s.borderTopWidth, style: s.borderTopStyle };
+	};
+
+	test('in forced colours a .btn keeps a drawn edge', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', 'forced-colours emulation is Chromium-only');
+		await signInTo(page, '/gear', 'btn-edge');
+		await page.emulateMedia({ forcedColors: 'active' });
+		const edge = await page.getByRole('link', { name: 'Add a component' }).evaluate(edgeOf);
+		expect(edge.style).toBe('solid');
+		expect(edge.width).toBe('1px');
+		expect(edge.color).not.toBe(TRANSPARENT);
+	});
+
+	test('in forced colours a field keeps a drawn edge', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', 'forced-colours emulation is Chromium-only');
+		await signInTo(page, '/places', 'field-edge');
+		await page.emulateMedia({ forcedColors: 'active' });
+		const edge = await page.locator('#new-name').evaluate(edgeOf);
+		expect(edge.style).toBe('solid');
+		expect(edge.width).toBe('1px');
+		expect(edge.color).not.toBe(TRANSPARENT);
+	});
+
+	test('buttons and fields are 44px targets', async ({ page }) => {
+		await signInTo(page, '/places', 'targets');
+		for (const target of [page.locator('.btn').first(), page.locator('#new-name')]) {
+			const box = (await target.boundingBox())!;
+			expect(box.height).toBeGreaterThanOrEqual(44);
+		}
+	});
+});
+
 test.describe('floating tab bar (design H, phones)', () => {
 	const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import Notice from '#lib/components/Notice.svelte';
-	import { clearAllDrafts, deviceStorage } from '#lib/jump-draft.ts';
+	import Notice from '#lib/ui/Notice.svelte';
+	import { clearAllDrafts, deviceStorage } from '#lib/features/logbook/jump-draft.ts';
 	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 
@@ -58,7 +58,7 @@
 {/if}
 
 <p>
-	<a class="button" href={data.start} data-sveltekit-reload>Sign in with Google or an email code</a>
+	<a class="btn preset-filled-primary-500" href={data.start} data-sveltekit-reload>Sign in with Google or an email code</a>
 </p>
 <p class="hint">
 	The first sign-in creates your account. A sign-in ends after 30 days without use, and at most
