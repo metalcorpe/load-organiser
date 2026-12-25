@@ -1,11 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { submissionForm } from '#lib/features/review/review-forms.ts';
 import type {
 	OwnSubmissionOut as OwnSubmission,
 	SubmissionIntakeOut as Intake
 } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
-import { field } from '#lib/server/forms.ts';
 import { call, failStatus, isList, isRecord } from '#lib/server/maintenance.ts';
 import { readSessionSecret } from '#lib/server/session.ts';
 import { requireViewer } from '#lib/server/viewer.ts';
@@ -42,14 +44,30 @@ export const load: PageServerLoad = async (event) => {
 			(v) => isRecord(v) && typeof v.open === 'boolean'
 		)
 	]);
+	const target = targetKind && isUuid(targetId) ? { kind: targetKind, id: targetId } : null;
+	const kind = pick(params.get('kind'), KINDS) ?? 'suggest_listing';
+	// What the radios offer: a form about an item is a correction or a report, else a suggestion.
+	const kinds: readonly (typeof KINDS)[number][] = target
+		? ['correction', 'report']
+		: ['suggest_listing', 'suggest_venue', 'feedback'];
 	return {
+		// One key per rendered form: resubmitting the same form is not a duplicate.
+		submitForm: await superValidate(
+			{
+				client_key: crypto.randomUUID(),
+				kind: kinds.includes(kind) ? kind : kinds[0],
+				target_kind: target?.kind ?? '',
+				target_id: target?.id ?? ''
+			},
+			valibot(submissionForm),
+			{ errors: false }
+		),
 		emailVerified: viewer.emailVerified,
 		paused: intakePaused(intake),
-		kind: pick(params.get('kind'), KINDS) ?? 'suggest_listing',
-		target: targetKind && isUuid(targetId) ? { kind: targetKind, id: targetId } : null,
+		kind,
+		kinds,
+		target,
 		title: (params.get('title') ?? '').slice(0, 160),
-		// One key per rendered form: resubmitting the same form is not a duplicate.
-		clientKey: crypto.randomUUID(),
 		mine: mine.ok
 			? { ok: true as const, items: mine.value }
 			: { ok: false as const, reason: mine.reason }
@@ -59,28 +77,25 @@ export const load: PageServerLoad = async (event) => {
 export const actions: Actions = {
 	default: async (event) => {
 		const secret = secretFor(event);
-		const data = await event.request.formData();
-		const kind = pick(field(data, 'kind', { max: 24 }), KINDS);
-		const message = field(data, 'message', { max: 4000, trim: true });
-		const sourceUrl = field(data, 'source_url', { max: 2048, trim: true });
-		const clientKey = field(data, 'client_key', { max: 64 });
-		const targetKind = pick(field(data, 'target_kind', { max: 16 }), TARGETS);
-		const targetId = field(data, 'target_id', { max: 64 });
-		const values = { message, source_url: sourceUrl, client_key: clientKey };
-		if (!kind || !isUuid(clientKey)) return fail(400, { error: 'invalid_input', values });
-		if (!message) return fail(400, { error: 'message_required', values });
+		const form = await superValidate(event.request, valibot(submissionForm));
+		if (!form.valid) return fail(400, { submitForm: form });
+		const f = form.data;
+		const kind = pick(f.kind, KINDS);
+		if (!kind) return message(form, 'invalid_input', { status: 400 });
+		const targetKind = pick(f.target_kind, TARGETS);
+		const targetId = f.target_id;
 		const outcome = await call<OwnSubmission>(createRequestApi(), 'createSubmission', {
 			bearer: secret,
 			body: {
-				client_key: clientKey,
+				client_key: f.client_key,
 				kind,
-				message,
-				source_url: sourceUrl || null,
+				message: f.message,
+				source_url: f.source_url || null,
 				target_kind: targetKind && isUuid(targetId) ? targetKind : null,
 				target_id: targetKind && isUuid(targetId) ? targetId : null
 			}
 		});
-		if (!outcome.ok) return fail(failStatus(outcome), { error: outcome.reason, values });
+		if (!outcome.ok) return message(form, outcome.reason, { status: failStatus(outcome) });
 		redirect(303, '/submit?sent=1');
 	}
 };

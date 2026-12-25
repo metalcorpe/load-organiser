@@ -7,6 +7,7 @@ import {
 	vProviderCreateIn,
 	vProviderMergeIn,
 	vResolveIn,
+	vSubmissionIn,
 	vVenueCreateIn
 } from '#lib/contracts/generated/valibot.gen.ts';
 import { contractRule } from '#lib/forms/contract-rule.ts';
@@ -174,3 +175,21 @@ export const moderateForm = v.object({
 	restricted: v.optional(v.boolean(), false),
 	reason: v.pipe(text(1000), contractRule(vModerationIn, 'reason'))
 });
+
+// -- a member's submission ----------------------------------------------------------
+
+export const submissionForm = v.object({
+	client_key: v.pipe(v.string(), v.maxLength(64, 'invalid_input'), contractRule(vSubmissionIn, 'client_key')),
+	kind: required(24, contractRule(vSubmissionIn, 'kind')),
+	message: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(4000, 'invalid_input'),
+		v.trim(),
+		v.nonEmpty('message_required'),
+		contractRule(vSubmissionIn, 'message')
+	),
+	source_url: v.pipe(text(2048), contractRule(vSubmissionIn, 'source_url')),
+	target_kind: orEmpty(16, contractRule(vSubmissionIn, 'target_kind')),
+	target_id: orEmpty(64, contractRule(vSubmissionIn, 'target_id'))
+});
+export const SUBMISSION_ORDER = ['kind', 'message', 'source_url', 'client_key'] as const;

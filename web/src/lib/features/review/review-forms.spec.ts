@@ -56,3 +56,12 @@ describe('reviewer forms', () => {
 		expect(errors(moderateForm, { handle: 'ana', hidden: true, restricted: false, reason: '' })).toEqual({});
 	});
 });
+
+describe('submissionForm', () => {
+	it('needs a message and caps it', async () => {
+		const { submissionForm } = await import('./review-forms.ts');
+		const base = { client_key: 'k', kind: 'correction', message: 'hello', source_url: '', target_kind: '', target_id: '' };
+		expect(v.safeParse(submissionForm, { ...base, message: '   ' }).success).toBe(false);
+		expect(v.safeParse(submissionForm, { ...base, message: 'x'.repeat(4001) }).success).toBe(false);
+	});
+});
