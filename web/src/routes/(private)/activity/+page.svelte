@@ -3,6 +3,8 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
+	import Meta from '#lib/ui/Meta.svelte';
+	import PageHead from '#lib/ui/PageHead.svelte';
 
 	let { data }: PageProps = $props();
 	// The tab is Friends, but following is one way: the copy says "people you follow" and never
@@ -15,6 +17,8 @@
 	const setup = $derived(
 		!data.hasProfile ? 'profile' : followsNoOne && requested.length === 0 ? 'find' : null
 	);
+	const CHANGE_LINK = 'inline-flex min-h-[44px] items-center font-semibold wrap-anywhere';
+	const FOLLOW_ROW = 'flex min-h-[44px] flex-wrap items-center gap-x-2';
 	const profileFromHere = `/profile/public?returnTo=${encodeURIComponent('/people')}`;
 </script>
 
@@ -23,14 +27,11 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="head">
-	<h1>Friends</h1>
-	<!-- In reach on every state, above the feed; requests come with a profile. -->
-	<nav class="links" aria-label="People">
-		<a href="/people">Find people</a>
-		{#if data.hasProfile}<a href="/people#requests-heading">Requests, followers and blocking</a>{/if}
-	</nav>
-</div>
+<!-- In reach on every state, above the feed; requests come with a profile. -->
+<PageHead title="Friends" linksLabel="People">
+	<a href="/people">Find people</a>
+	{#if data.hasProfile}<a href="/people#requests-heading">Requests, followers and blocking</a>{/if}
+</PageHead>
 <p class="lede">
 	Jumps the people you follow share with you. You share a jump only when you choose to.
 </p>
@@ -41,21 +42,21 @@
 		<!-- On every screen, before the feed: someone is waiting for an answer, or an event you
 		     planned changed (#4.5). As things stand now: no chat, nothing to mark as read. -->
 		{#if data.requests > 0 || data.planChanges.length > 0}
-			<section class="changes" aria-labelledby="changes-heading">
-				<h2 id="changes-heading">Changes and requests</h2>
-				<ul>
+			<section class="mb-3" aria-labelledby="changes-heading">
+				<h2 id="changes-heading" class="mb-1 mt-0 text-[1rem]">Changes and requests</h2>
+				<ul class="m-0 list-none p-0">
 					{#if data.requests > 0}
-						<li class="requests">
-							<a href="/people#requests-heading"
+						<li class="flex flex-wrap items-baseline gap-x-2">
+							<a class={CHANGE_LINK} href="/people#requests-heading"
 								>{data.requests}
 								{data.requests === 1 ? 'follow request' : 'follow requests'} waiting</a
 							>
 						</li>
 					{/if}
 					{#each data.planChanges as change (change.planId)}
-						<li>
-							<a href="/plans#plan-{change.planId}">Your plan: {change.title}</a>
-							<span class="meta">{change.text}</span>
+						<li class="flex flex-wrap items-baseline gap-x-2">
+							<a class={CHANGE_LINK} href="/plans#plan-{change.planId}">Your plan: {change.title}</a>
+							<Meta small class="mb-1 basis-full">{change.text}</Meta>
 						</li>
 					{/each}
 				</ul>
@@ -72,7 +73,7 @@
 			</Notice>
 		{:else if data.feed.items.length > 0}
 			<section aria-labelledby="feed-heading">
-				<h2 id="feed-heading" class="feed-heading">Shared jumps</h2>
+				<h2 id="feed-heading" class="mb-1 mt-0 text-[1.15rem]">Shared jumps</h2>
 				<ul class="results" aria-label="Shared jumps">
 					{#each data.feed.items as post (post.id)}
 						<li><JumpCard {post} /></li>
@@ -134,164 +135,39 @@
 
 	<!-- On a phone this comes after the feed. Following no one, a phone shows only the link to
 	     followers and blocking: the empty state above already says it. -->
-	<section class="col-side people" class:none={followsNoOne} aria-labelledby="following-heading">
-		<h2 id="following-heading" class:wide-only={followsNoOne}>People you follow</h2>
+	<section
+		class="col-side panel mb-4 mt-6 px-[0.9rem] py-3 text-[0.95rem] wide:mt-0 {followsNoOne ? 'max-wide:border-0 max-wide:bg-transparent max-wide:p-0 max-wide:shadow-none' : ''}"
+		aria-labelledby="following-heading"
+	>
+		<h2 id="following-heading" class="mb-[0.35rem] mt-0 text-[1rem]" class:wide-only={followsNoOne}>People you follow</h2>
 		{#if data.following === null}
-			<p class="hint">The people you follow could not be loaded right now. Reload to try again.</p>
+			<p class="hint mt-[0.4rem]">The people you follow could not be loaded right now. Reload to try again.</p>
 		{:else if following.length === 0}
-			<p class="hint wide-only">No one yet. The jumps they share will show here once they approve you.</p>
+			<p class="hint wide-only mt-[0.4rem]">No one yet. The jumps they share will show here once they approve you.</p>
 		{:else}
-			<ul class="following" aria-labelledby="following-heading">
+			<ul class="m-0 grid list-none p-0" aria-labelledby="following-heading">
 				{#each following.slice(0, SHOWN) as person (person.handle)}
-					<li>
-						<a href="/people/{person.handle}">{person.display_name}</a>
-						<span class="meta wrap-anywhere">@{person.handle}</span>
+					<li class={FOLLOW_ROW}>
+						<a class="font-semibold" href="/people/{person.handle}">{person.display_name}</a>
+						<Meta small class="wrap-anywhere">@{person.handle}</Meta>
 					</li>
 				{/each}
 			</ul>
 			{#if following.length > SHOWN}
-				<p class="hint">and {following.length - SHOWN} more</p>
+				<p class="hint mt-[0.4rem]">and {following.length - SHOWN} more</p>
 			{/if}
 		{/if}
 		{#if requested.length > 0}
-			<h3 class="waiting-heading" id="requested-heading">Waiting for approval</h3>
-			<ul class="following" aria-labelledby="requested-heading">
+			<h3 class="mb-[0.35rem] mt-3 text-[0.95rem]" id="requested-heading">Waiting for approval</h3>
+			<ul class="m-0 grid list-none p-0" aria-labelledby="requested-heading">
 				{#each requested.slice(0, SHOWN) as person (person.handle)}
-					<li>
-						<a href="/people/{person.handle}">{person.display_name}</a>
-						<span class="meta wrap-anywhere">@{person.handle} · asked</span>
+					<li class={FOLLOW_ROW}>
+						<a class="font-semibold" href="/people/{person.handle}">{person.display_name}</a>
+						<Meta small class="wrap-anywhere">@{person.handle} · asked</Meta>
 					</li>
 				{/each}
 			</ul>
-			{#if requested.length > SHOWN}<p class="hint">and {requested.length - SHOWN} more</p>{/if}
+			{#if requested.length > SHOWN}<p class="hint mt-[0.4rem]">and {requested.length - SHOWN} more</p>{/if}
 		{/if}
 	</section>
 </div>
-
-<style>
-	/* With very large text the link moves under the heading, which never breaks inside its word. */
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		align-items: baseline;
-		column-gap: 1rem;
-	}
-
-	.head .links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 1.25rem;
-	}
-
-	.waiting-heading {
-		margin: 0.75rem 0 0.35rem;
-		font-size: 0.95rem;
-	}
-
-	.head a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		font-weight: 600;
-	}
-
-	.feed-heading {
-		font-size: 1.15rem;
-		margin: 0 0 0.25rem;
-	}
-
-	.people {
-		margin: 1.5rem 0 1rem;
-		padding: 0.75rem 0.9rem;
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-		font-size: 0.95rem;
-	}
-
-	.people h2 {
-		font-size: 1rem;
-		margin: 0 0 0.35rem;
-	}
-
-	.people p {
-		margin: 0.4rem 0 0;
-	}
-
-	.following {
-		display: grid;
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	.following li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		column-gap: 0.5rem;
-		min-height: 44px;
-	}
-
-	.following a {
-		font-weight: 600;
-	}
-
-	.meta {
-		color: var(--muted);
-		font-size: 0.9rem;
-	}
-
-	.changes {
-		margin: 0 0 0.75rem;
-	}
-
-	.changes h2 {
-		font-size: 1rem;
-		margin: 0 0 0.25rem;
-	}
-
-	.changes ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-
-	.changes li {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 0.5rem;
-		align-items: baseline;
-	}
-
-	.changes a {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-
-	.changes .meta {
-		flex-basis: 100%;
-		color: var(--muted);
-		margin-bottom: 0.25rem;
-	}
-
-	/* Following no one, on a phone: just the link, no card. */
-	@media (max-width: 59.99rem) {
-		.people.none {
-			padding: 0;
-			border: 0;
-			background: none;
-		}
-	}
-
-	@media (min-width: 60rem) {
-		.people {
-			margin-top: 0;
-		}
-	}
-</style>
