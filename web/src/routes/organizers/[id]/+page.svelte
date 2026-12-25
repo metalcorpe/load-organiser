@@ -5,6 +5,7 @@
 	import { hostOf, listingMessage } from '#lib/features/explore/listings.ts';
 	import FormError from '#lib/ui/FormError.svelte';
 	import type { PageProps } from './$types';
+	import Actions from '#lib/ui/Actions.svelte';
 
 	let { data }: PageProps = $props();
 	const provider = $derived(data.provider);
@@ -29,12 +30,12 @@
 <p class="lede">{lede}</p>
 
 {#if provider.website_url}
-	<p class="contact">
+	<Actions gap="loose">
 		<a class="btn preset-filled-primary-500" href={provider.website_url} rel="external noopener noreferrer nofollow"
 			>Visit website</a
 		>
 		<span class="hint">Opens <span class="wrap-anywhere">{hostOf(provider.website_url)}</span></span>
-	</p>
+	</Actions>
 {/if}
 
 <h2>Upcoming events</h2>
@@ -63,12 +64,3 @@
 		)}">Suggest a correction</a
 	>
 </p>
-
-<style>
-	.contact {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.5rem 1rem;
-	}
-</style>
