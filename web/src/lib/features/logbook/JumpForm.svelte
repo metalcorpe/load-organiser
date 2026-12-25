@@ -3,6 +3,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import TextArea from '#lib/ui/TextArea.svelte';
 	import { onMount, tick } from 'svelte';
+	import type { Action } from 'svelte/action';
 	import { fieldsFor } from '#lib/field-errors.ts';
 	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/features/gear/gear.ts';
 	import {
@@ -14,6 +15,7 @@
 		writeDraft,
 		type JumpDraft
 	} from '#lib/features/logbook/jump-draft.ts';
+	import type { JumpFields } from '#lib/features/logbook/jump-form.ts';
 	import { DATUM_LABEL, JUMP_TYPE_LABEL, TANDEM_ROLE_LABEL } from '#lib/features/logbook/jumps.ts';
 	import {
 		UNIT_LABEL,
@@ -35,19 +37,17 @@
 	};
 
 	/**
-	 * The private jump form (#153), for both a new entry and an edit. Values come
-	 * from the saved jump or from the refused submission (`echoed`), so nothing
-	 * typed is lost on a refusal. Gear is optional: nothing is preselected, and an
-	 * unknown answer is simply no selection.
+	 * The private jump form (#153), for both a new entry and an edit. Its fields are the page's
+	 * form store (`fields`, bound): the saved jump, or the refused submission as sent, so nothing
+	 * typed is lost on a refusal. Every field is a plain named input, so the form also posts
+	 * without JavaScript. Gear is optional: nothing is preselected, and an unknown answer is
+	 * simply no selection.
 	 */
 	let {
 		action,
-		values,
+		fields = $bindable(),
 		location,
 		gear,
-		selected,
-		keys,
-		version = null,
 		submitLabel,
 		confirmDistinct = false,
 		disabled = false,
@@ -55,17 +55,16 @@
 		aircraftHint = null,
 		loading = null,
 		error = null,
+		errorId = undefined,
 		openFilled = true,
 		draft = null,
-		usualRig = null
+		usualRig = null,
+		enhance = () => {}
 	}: {
 		action: string;
-		values: Record<string, string>;
+		fields: JumpFields;
 		location: { name: string; detail: string; venueId: string | null; placeId: string | null; changeHref: string };
 		gear: Gear[];
-		selected: string[];
-		keys: { jump?: string; component: string };
-		version?: number | null;
 		submitLabel: string;
 		confirmDistinct?: boolean;
 		disabled?: boolean;
@@ -77,6 +76,8 @@
 		loading?: LoadingContext | null;
 		/** The refusal shown for this form, if any: its section opens so the field can take focus. */
 		error?: string | null;
+		/** The id of the page's message for this form: the field it is about is described by it. */
+		errorId?: string;
 		/**
 		 * Open the optional sections that hold values (an edit). A new jump passes false: its
 		 * proposed number, aircraft or copied details stay folded, named in each summary.
@@ -90,21 +91,19 @@
 		draft?: { owner: string; restore: boolean } | null;
 		/** The jumper's usual rig: named in the equipment summary while exactly it is ticked. */
 		usualRig?: UsualRig | null;
+		/** Sends the form without a page load when JavaScript runs (the page's form library). */
+		enhance?: Action<HTMLFormElement>;
 	} = $props();
 
-	let dateInput: HTMLInputElement | undefined = $state();
-	let zoneInput: HTMLInputElement | undefined = $state();
 	const pad = (n: number) => String(n).padStart(2, '0');
 
 	onMount(() => {
 		// The jumper's own local day; set in the browser, never from the server clock.
-		if (dateInput && !dateInput.value) {
+		if (!fields.jumped_on) {
 			const now = new Date();
-			dateInput.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+			fields.jumped_on = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 		}
-		if (zoneInput && !zoneInput.value) {
-			zoneInput.value = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
-		}
+		if (!fields.time_zone) fields.time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
 		if (!draft) return;
 		const storage = deviceStorage();
 		const kept = storage ? unsavedDraft(storage, draft.owner, savedKey(document.cookie)) : null;
@@ -112,7 +111,7 @@
 			void restore(kept);
 			restoredAt = kept.savedAt;
 		} else if (!draft.restore) {
-			keep();
+			void tick().then(keep);
 		}
 	});
 
@@ -130,39 +129,31 @@
 		});
 	}
 
-	/** Put a kept draft back into the form; the place stays the one this form is for. */
+	/** Fields a draft fills only when it names a value: absent there means none chosen. */
+	const CHOICES = new Set(['tandem_role', 'altitude_unit']);
+
+	/**
+	 * Put a kept draft back into the form store; the place stays the one this form is for.
+	 * Only fields the form has are filled (the draft never holds the place or the version).
+	 */
 	async function restore(kept: JumpDraft) {
-		if (!formElement) return;
-		restoring = true;
 		const byName = new Map<string, string[]>();
 		for (const [name, value] of kept.fields) byName.set(name, [...(byName.get(name) ?? []), value]);
-		// Fields shown only for a type (the tandem role) must exist before they can be filled.
-		typeChosen = byName.get('jump_type')?.[0] ?? null;
-		carried = (byName.get('component_ids') ?? []).filter((id) => !listed(id));
+		// Fields shown only for a type (the tandem role) must exist before they are filled, and
+		// ticked gear the list does not show is carried along unseen (one hidden field each).
+		const type = byName.get('jump_type')?.[0];
+		if (type !== undefined) fields.jump_type = type;
+		fields.component_ids = byName.get('component_ids') ?? [];
 		await tick();
-		for (const field of Array.from(formElement.elements)) {
-			if (
-				!(field instanceof HTMLInputElement) &&
-				!(field instanceof HTMLSelectElement) &&
-				!(field instanceof HTMLTextAreaElement)
-			) {
-				continue;
-			}
-			// Carried gear already holds its ids (one hidden field each).
-			if (field instanceof HTMLInputElement && field.type === 'hidden' && field.name === 'component_ids') continue;
-			const saved = byName.get(field.name);
-			if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) {
-				field.checked = saved?.includes(field.value) ?? false;
-			} else if (saved !== undefined) {
-				field.value = saved[0];
-			} else {
-				continue;
-			}
-			// Bound fields (the notes) follow their value from this event.
-			field.dispatchEvent(new Event('input', { bubbles: true }));
+		const next: Record<string, unknown> = { ...fields };
+		for (const name of Object.keys(next)) {
+			// The gear ids (ticked and carried) are already in place.
+			if (name === 'component_ids' || name === 'version') continue;
+			const saved = byName.get(name);
+			if (saved !== undefined) next[name] = saved[0];
+			else if (CHOICES.has(name)) next[name] = '';
 		}
-		restoring = false;
-		follow();
+		fields = next as JumpFields;
 	}
 
 	function discard() {
@@ -178,58 +169,37 @@
 		return new Intl.DateTimeFormat(undefined, sameDay ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 	};
 
-	/** Any change keeps the draft, except the form's own (a restore). */
-	let restoring = false;
+	/** Any change by the jumper keeps the draft (a restore fills the store, not the fields). */
 	function edited() {
-		follow();
-		if (!restoring) keep();
+		keep();
 	}
 
-	const v = (name: string) => values[name] ?? '';
 	// A tandem asks whether you were the instructor or the passenger (a passenger tandem adds no
-	// currency). Shown for a saved or echoed tandem without JS; `typeChosen` follows the select.
-	let typeChosen = $state<string | null>(null);
-	const tandem = $derived((typeChosen ?? v('jump_type')) === 'tandem');
-	const chosen = $derived(new Set(selected));
+	// currency). Shown for a saved or echoed tandem without JS, and follows the select with it.
+	const tandem = $derived(fields.jump_type === 'tandem');
 	// Gear ticked before (a refused save's echo, or a kept draft) that the list does not show
 	// now because it was slow to load: carried along unseen, so saving or keeping the draft
 	// does not drop it.
 	const listed = (id: string) => gear.some((item) => item.id === id);
-	// svelte-ignore state_referenced_locally
-	let carried = $state<string[]>(selected.filter((id) => !listed(id)));
+	const carried = $derived(fields.component_ids.filter((id) => !listed(id)));
+	function tick_(id: string, on: boolean) {
+		const rest = fields.component_ids.filter((other) => other !== id);
+		fields.component_ids = on ? [...rest, id] : rest;
+	}
 	// A refused form keeps the unit its number was typed in.
 	const unit = $derived<WeightUnit>(
-		v('exit_weight_unit') === 'lb' || v('exit_weight_unit') === 'kg'
-			? (v('exit_weight_unit') as WeightUnit)
+		fields.exit_weight_unit === 'lb' || fields.exit_weight_unit === 'kg'
+			? fields.exit_weight_unit
 			: (loading?.unit ?? 'kg')
 	);
 
-	// The wing loading note follows the ticked gear and the weight typed, read from the
-	// form itself (the inputs stay uncontrolled, so nothing typed before hydration is lost).
-	// svelte-ignore state_referenced_locally
-	let ticked = $state<string[]>(selected);
-	// svelte-ignore state_referenced_locally
-	let weightText = $state(values.exit_weight ?? '');
 	let formElement: HTMLFormElement | undefined = $state();
-	// The optional fields as they stand in the form, for the sections' "Filled in" line:
-	// null until the first change, then read the same way as the gear and the weight.
-	let current = $state<Record<string, string> | null>(null);
-	function follow() {
-		if (!formElement) return;
-		const data = new FormData(formElement);
-		ticked = data.getAll('component_ids').map(String);
-		weightText = String(data.get('exit_weight') ?? '');
-		current = Object.fromEntries(
-			Object.values(SECTIONS).flatMap((section) =>
-				Object.keys(section.named).map((name) => [name, String(data.get(name) ?? '')])
-			)
-		);
-	}
+	// The wing loading note follows the ticked gear and the weight typed.
 	const candidate = $derived.by(() => {
 		if (!loading) return null;
-		const mains = gear.filter((g) => g.kind === 'main' && ticked.includes(g.id));
+		const mains = gear.filter((g) => g.kind === 'main' && fields.component_ids.includes(g.id));
 		const size = mains.length === 1 ? (mains[0].canopySize ?? null) : null;
-		const typed = parseWeight(weightText, unit);
+		const typed = parseWeight(fields.exit_weight, unit);
 		const grams = typed === 'invalid' ? null : (typed ?? loading.usualGrams);
 		return wingLoading(grams, size);
 	});
@@ -259,12 +229,12 @@
 	} as const;
 	type Section = keyof typeof SECTIONS;
 
-	// What a section holds now: what was typed since the page loaded, else what it came with.
+	// What a section holds now.
 	const filled = (section: Section): string[] => {
 		const names: string[] = Object.entries(SECTIONS[section].named)
-			.filter(([field]) => (current ? (current[field] ?? '') : v(field)).trim() !== '')
+			.filter(([field]) => String(fields[field as keyof JumpFields] ?? '').trim() !== '')
 			.map(([, name]) => name);
-		const gearNamed = section === 'equipment' ? equipmentFilled(ticked, usualRig) : null;
+		const gearNamed = section === 'equipment' ? equipmentFilled(fields.component_ids, usualRig) : null;
 		if (gearNamed) names.unshift(gearNamed);
 		return [...new Set(names)];
 	};
@@ -281,8 +251,13 @@
 		equipment: isOpen('equipment'),
 		notes: isOpen('notes'),
 		// Open when re-shown with a label, so nothing hidden is sent again.
-		component: v('new_component_label') !== '' || fieldsFor(error).includes('new_component_label')
+		component: fields.new_component_label !== '' || fieldsFor(error).includes('new_component_label')
 	};
+	// The field a refusal is about is marked invalid and described by the form's message, also
+	// when the page was rendered by the server (no JavaScript).
+	const invalid = (name: string) => (errorId && errorFields[0] === name ? true : undefined);
+	const describedBy = (name: string, ...hints: (string | false | null | undefined)[]) =>
+		[...hints, invalid(name) && errorId].filter(Boolean).join(' ') || undefined;
 </script>
 
 {#if restoredAt}
@@ -303,9 +278,10 @@
 	onchange={edited}
 	oninput={edited}
 	onsubmit={keep}
+	use:enhance
 >
-	{#if keys.jump}<input type="hidden" name="client_key" value={keys.jump} />{/if}
-	{#if version}<input type="hidden" name="version" value={version} />{/if}
+	{#if fields.client_key}<input type="hidden" name="client_key" value={fields.client_key} />{/if}
+	{#if fields.version}<input type="hidden" name="version" value={fields.version} />{/if}
 	{#if confirmDistinct}<input type="hidden" name="confirm_distinct" value="1" />{/if}
 	{#if location.venueId}<input type="hidden" name="venue_id" value={location.venueId} />{/if}
 	{#if location.placeId}<input type="hidden" name="place_id" value={location.placeId} />{/if}
@@ -318,7 +294,15 @@
 	<div class="pair">
 		<div class="field">
 			<label for="jumped_on">Date</label>
-			<input id="jumped_on" name="jumped_on" type="date" required bind:this={dateInput} defaultValue={v('jumped_on')} />
+			<input
+				id="jumped_on"
+				name="jumped_on"
+				type="date"
+				required
+				bind:value={fields.jumped_on}
+				aria-invalid={invalid('jumped_on')}
+				aria-describedby={describedBy('jumped_on')}
+			/>
 		</div>
 		<div class="field">
 			<label for="jump_type">Type</label>
@@ -326,10 +310,12 @@
 				id="jump_type"
 				name="jump_type"
 				required
-				onchange={(event) => (typeChosen = event.currentTarget.value)}
+				bind:value={fields.jump_type}
+				aria-invalid={invalid('jump_type')}
+				aria-describedby={describedBy('jump_type')}
 			>
 				{#each Object.entries(JUMP_TYPE_LABEL) as [value, label] (value)}
-					<option {value} selected={(v('jump_type') || 'unspecified') === value}>{label}</option>
+					<option {value}>{label}</option>
 				{/each}
 			</select>
 		</div>
@@ -339,7 +325,7 @@
 			<legend>On this tandem you were</legend>
 			{#each Object.entries(TANDEM_ROLE_LABEL) as [value, label] (value)}
 				<label class="choice"
-					><input type="radio" name="tandem_role" {value} checked={v('tandem_role') === value} />
+					><input type="radio" name="tandem_role" {value} bind:group={fields.tandem_role} />
 					{label}</label
 				>
 			{/each}
@@ -368,47 +354,88 @@
 						name="jump_number"
 						inputmode="numeric"
 						maxlength="8"
-						defaultValue={v('jump_number')}
-						aria-describedby={numberHint ? 'jump_number_hint' : undefined}
+						bind:value={fields.jump_number}
+						aria-invalid={invalid('jump_number')}
+						aria-describedby={describedBy('jump_number', numberHint && 'jump_number_hint')}
 					/>
 					{#if numberHint}<p class="hint" id="jump_number_hint">{numberHint} Change it if needed.</p>{/if}
 				</div>
 				<div class="field">
 					<label for="freefall_seconds">Freefall (seconds)</label>
-					<input id="freefall_seconds" name="freefall_seconds" inputmode="numeric" maxlength="4" defaultValue={v('freefall_seconds')} />
+					<input
+						id="freefall_seconds"
+						name="freefall_seconds"
+						inputmode="numeric"
+						maxlength="4"
+						bind:value={fields.freefall_seconds}
+						aria-invalid={invalid('freefall_seconds')}
+						aria-describedby={describedBy('freefall_seconds')}
+					/>
 				</div>
 			</div>
 			<div class="pair">
 				<div class="field">
 					<label for="exit_time">Exit time (local)</label>
-					<input id="exit_time" name="exit_time" type="time" defaultValue={v('exit_time')} />
+					<input
+						id="exit_time"
+						name="exit_time"
+						type="time"
+						bind:value={fields.exit_time}
+						aria-invalid={invalid('exit_time')}
+						aria-describedby={describedBy('exit_time')}
+					/>
 				</div>
 				<div class="field">
 					<label for="time_zone">Time zone</label>
-					<input id="time_zone" name="time_zone" maxlength="64" placeholder="Europe/Madrid" autocomplete="off" bind:this={zoneInput} defaultValue={v('time_zone')} />
+					<input
+						id="time_zone"
+						name="time_zone"
+						maxlength="64"
+						placeholder="Europe/Madrid"
+						autocomplete="off"
+						bind:value={fields.time_zone}
+						aria-invalid={invalid('time_zone')}
+						aria-describedby={describedBy('time_zone')}
+					/>
 				</div>
 			</div>
 			<p class="hint">Leave the time empty if you don't know it; it is never filled in for you.</p>
 			<div class="pair">
 				<div class="field">
 					<label for="exit_altitude">Exit altitude</label>
-					<input id="exit_altitude" name="exit_altitude" inputmode="numeric" maxlength="7" defaultValue={v('exit_altitude')} />
+					<input
+						id="exit_altitude"
+						name="exit_altitude"
+						inputmode="numeric"
+						maxlength="7"
+						bind:value={fields.exit_altitude}
+						aria-invalid={invalid('exit_altitude')}
+						aria-describedby={describedBy('exit_altitude')}
+					/>
 				</div>
 				<div class="field">
 					<label for="deployment_altitude">Deployment altitude</label>
-					<input id="deployment_altitude" name="deployment_altitude" inputmode="numeric" maxlength="7" defaultValue={v('deployment_altitude')} />
+					<input
+						id="deployment_altitude"
+						name="deployment_altitude"
+						inputmode="numeric"
+						maxlength="7"
+						bind:value={fields.deployment_altitude}
+						aria-invalid={invalid('deployment_altitude')}
+						aria-describedby={describedBy('deployment_altitude')}
+					/>
 				</div>
 			</div>
 			<fieldset class="field">
 				<legend>Altitude unit</legend>
-				<label class="choice"><input type="radio" name="altitude_unit" value="ft" checked={v('altitude_unit') === 'ft'} /> Feet</label>
-				<label class="choice"><input type="radio" name="altitude_unit" value="m" checked={v('altitude_unit') === 'm'} /> Metres</label>
+				<label class="choice"><input type="radio" name="altitude_unit" value="ft" bind:group={fields.altitude_unit} /> Feet</label>
+				<label class="choice"><input type="radio" name="altitude_unit" value="m" bind:group={fields.altitude_unit} /> Metres</label>
 			</fieldset>
 			<div class="field">
 				<label for="altitude_datum">Measured from</label>
-				<select id="altitude_datum" name="altitude_datum">
+				<select id="altitude_datum" name="altitude_datum" bind:value={fields.altitude_datum}>
 					{#each Object.entries(DATUM_LABEL) as [value, label] (value)}
-						<option {value} selected={(v('altitude_datum') || 'unspecified') === value}>{label}</option>
+						<option {value}>{label}</option>
 					{/each}
 				</select>
 			</div>
@@ -421,8 +448,9 @@
 					maxlength="60"
 					autocomplete="off"
 					placeholder="e.g. Cessna 208 SX-ABC"
-					defaultValue={v('aircraft')}
-					aria-describedby={aircraftHint ? 'aircraft_hint' : undefined}
+					bind:value={fields.aircraft}
+					aria-invalid={invalid('aircraft')}
+					aria-describedby={describedBy('aircraft', aircraftHint && 'aircraft_hint')}
 				/>
 				{#if aircraftHint}<p class="hint" id="aircraft_hint">{aircraftHint} Change it if needed.</p>{/if}
 			</div>
@@ -439,7 +467,7 @@
 			<fieldset class="field">
 				<legend>Equipment used (optional)</legend>
 				<p class="hint">
-					{#if usualRig && isUsualSelection(ticked, usualRig)}
+					{#if usualRig && isUsualSelection(fields.component_ids, usualRig)}
 						Your usual rig, {usualRig.label}, is ticked. Untick anything you did not jump; leave everything
 						empty if you don't know.
 					{:else}
@@ -455,7 +483,13 @@
 				{/if}
 				{#each gear as item (item.id)}
 					<label class="choice">
-						<input type="checkbox" name="component_ids" value={item.id} checked={chosen.has(item.id)} />
+						<input
+							type="checkbox"
+							name="component_ids"
+							value={item.id}
+							checked={fields.component_ids.includes(item.id)}
+							onchange={(event) => tick_(item.id, event.currentTarget.checked)}
+						/>
 						<!-- One flex item, so the name and its detail wrap as one line of text. -->
 						<span
 							>{item.label}
@@ -469,23 +503,38 @@
 				{/each}
 				<div class="field">
 					<label for="other_gear">Borrowed, rented or other equipment</label>
-					<input id="other_gear" name="other_gear" maxlength="200" placeholder="e.g. rented student rig" defaultValue={v('other_gear')} />
+					<input
+						id="other_gear"
+						name="other_gear"
+						maxlength="200"
+						placeholder="e.g. rented student rig"
+						bind:value={fields.other_gear}
+						aria-invalid={invalid('other_gear')}
+						aria-describedby={describedBy('other_gear')}
+					/>
 				</div>
 				<Disclosure open={opened.component}>
 					{#snippet summary()}Add a new component used on this jump{/snippet}
-					<input type="hidden" name="new_component_key" value={keys.component} />
+					<input type="hidden" name="new_component_key" value={fields.new_component_key} />
 					<div class="pair">
 						<div class="field">
 							<label for="new_component_kind">Component type</label>
-							<select id="new_component_kind" name="new_component_kind">
+							<select id="new_component_kind" name="new_component_kind" bind:value={fields.new_component_kind}>
 								{#each Object.entries(KIND_LABEL) as [value, label] (value)}
-									<option {value} selected={(v('new_component_kind') || 'main') === value}>{label}</option>
+									<option {value}>{label}</option>
 								{/each}
 							</select>
 						</div>
 						<div class="field">
 							<label for="new_component_label">Component label</label>
-							<input id="new_component_label" name="new_component_label" maxlength="80" defaultValue={v('new_component_label')} />
+							<input
+								id="new_component_label"
+								name="new_component_label"
+								maxlength="80"
+								bind:value={fields.new_component_label}
+								aria-invalid={invalid('new_component_label')}
+								aria-describedby={describedBy('new_component_label')}
+							/>
 						</div>
 					</div>
 					<p class="hint">
@@ -498,11 +547,11 @@
 			<div class="field">
 				<label for="exit_weight">Exit weight on this jump in {UNIT_LABEL[unit]} (optional)</label>
 				<input type="hidden" name="exit_weight_unit" value={unit} />
-				{#if v('exit_weight_saved')}
+				{#if fields.exit_weight_saved}
 					<!-- The saved weight and how it was shown: an untouched field is not sent again,
 					     so a conversion to and from the unit never changes it. -->
-					<input type="hidden" name="exit_weight_saved" value={v('exit_weight_saved')} />
-					<input type="hidden" name="exit_weight_shown" value={v('exit_weight_shown')} />
+					<input type="hidden" name="exit_weight_saved" value={fields.exit_weight_saved} />
+					<input type="hidden" name="exit_weight_shown" value={fields.exit_weight_shown} />
 				{/if}
 				<input
 					id="exit_weight"
@@ -510,8 +559,9 @@
 					inputmode="decimal"
 					maxlength="6"
 					autocomplete="off"
-					defaultValue={v('exit_weight')}
-					aria-describedby="exit_weight_hint"
+					bind:value={fields.exit_weight}
+					aria-invalid={invalid('exit_weight')}
+					aria-describedby={describedBy('exit_weight', 'exit_weight_hint')}
 				/>
 				<p class="hint" id="exit_weight_hint">
 					Your weight with your gear on, for the wing loading.
@@ -532,11 +582,27 @@
 		<div class="section-body">
 			<div class="field">
 				<label for="notes">Notes (optional, private)</label>
-				<TextArea id="notes" name="notes" maxlength={2000} rows={3} initial={v('notes')} />
+				<TextArea
+					id="notes"
+					name="notes"
+					maxlength={2000}
+					rows={3}
+					bind:value={fields.notes}
+					aria-invalid={invalid('notes')}
+					aria-describedby={describedBy('notes')}
+				/>
 			</div>
 			<div class="field">
 				<label for="links">Links (optional, private; one per line, at most five)</label>
-				<TextArea id="links" name="links" rows={2} spellcheck="false" initial={v('links')} />
+				<TextArea
+					id="links"
+					name="links"
+					rows={2}
+					spellcheck="false"
+					bind:value={fields.links}
+					aria-invalid={invalid('links')}
+					aria-describedby={describedBy('links')}
+				/>
 			</div>
 		</div>
 	</Disclosure>

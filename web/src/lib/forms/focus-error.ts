@@ -20,8 +20,19 @@ function codeOf(form: { message?: unknown; errors?: object }): string | undefine
 export async function focusRefused(errorId: string, form: { message?: unknown; errors?: object }) {
 	await tick();
 	const error = document.getElementById(errorId);
-	const host = error?.closest('form');
-	if (!error || !host) return;
+	if (!error) return;
+	// The message sits in its form, or just before it with the fields it is about pointing at
+	// it (the jump form); a message with neither is focused itself.
+	const host =
+		error.closest('form') ??
+		document.querySelector(`form [aria-describedby~="${CSS.escape(errorId)}"]`)?.closest('form') ??
+		null;
+	if (!host) {
+		if (!error.hasAttribute('tabindex')) error.setAttribute('tabindex', '-1');
+		error.focus({ preventScroll: true });
+		error.scrollIntoView({ block: 'center' });
+		return;
+	}
 	const code = codeOf(form);
 	for (const name of fieldsFor(code)) {
 		const field = host.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]:not([type="hidden"])`);

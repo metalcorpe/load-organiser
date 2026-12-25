@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { superForm } from 'sveltekit-superforms';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import JumpForm from '#lib/features/logbook/JumpForm.svelte';
 	import LocationPicker from '#lib/features/logbook/LocationPicker.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -12,38 +15,33 @@
 		unsavedDraft,
 		type JumpDraft
 	} from '#lib/features/logbook/jump-draft.ts';
-	import { jumpMessage } from '#lib/features/logbook/jumps.ts';
+	import { JUMP_MESSAGES, jumpMessage } from '#lib/features/logbook/jumps.ts';
+	import { jumpFormError } from '#lib/features/logbook/jump-form-error.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const saveForm = $derived(form && form.form === 'save' ? form : null);
-	const echoed = $derived(saveForm && 'values' in saveForm ? saveForm.values : null);
-	// A refusal re-shows what was sent; otherwise "Log the next jump" starts from the last one.
-	// With neither, the next number after the highest recorded is proposed, with a hint.
-	// The aircraft of the last jump at this place starts the field too (editable).
-	const values = $derived(
-		echoed ??
-			data.prefill?.values ?? {
-				...(data.suggestion ? { jump_number: data.suggestion.number } : {}),
-				...(data.aircraft ? { aircraft: data.aircraft } : {})
-			}
-	);
-	const numberHint = $derived(!echoed && !data.prefill ? (data.suggestion?.hint ?? null) : null);
+	// The form starts from the load (the last jump for "Log the next jump", or a proposed
+	// number and aircraft); a refusal re-shows what was sent, with its retry keys. Without
+	// script it is a plain post. Validation is the server's alone, with or without script.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const save = superForm(data.saveForm, {
+		resetForm: false,
+		onUpdated: ({ form }) => focusRefused('save-error', form)
+	});
+	const { form: fields, errors, message, enhance } = save;
+	const errorKey = $derived($message ?? jumpFormError($errors, JUMP_MESSAGES) ?? null);
+	const refused = $derived(errorKey !== null);
+	const numberHint = $derived(!refused && !data.prefill ? (data.suggestion?.hint ?? null) : null);
 	const aircraftHint = $derived(
-		!echoed && !data.prefill && data.aircraft ? 'From your last jump here.' : null
+		!refused && !data.prefill && data.aircraft ? 'From your last jump here.' : null
 	);
 	// Without jump numbers, the next load at the same place, day, type and altitude matches
 	// the duplicate check exactly. Choosing "Log the next jump" already says it is another
 	// jump; a resend of the same form is still recognised by its key.
-	const nextWithoutNumber = $derived(Boolean(data.prefill) && !values.jump_number);
-	// Gear: what was sent, else the previous jump's ("Log the next jump"), else the usual rig.
-	const selected = $derived(
-		echoed
-			? (echoed.component_ids ?? '').split(',').filter(Boolean)
-			: (data.prefill?.selected ?? data.usualRig?.ids ?? [])
+	const nextWithoutNumber = $derived(
+		Boolean(data.prefill) && !(refused ? $fields.jump_number : data.prefill?.values.jump_number)
 	);
-	// A key already used for other details cannot be sent again: this form gets a new one.
-	const freshKey = $derived(saveForm && 'error' in saveForm && saveForm.error === 'client_key_reused');
 
 	// The picker: a jump kept on this device and not sent yet can be continued from here.
 	// An effect, not onMount: "Change place" comes back here without a new page.
@@ -60,7 +58,9 @@
 		if (storage) clearDraft(storage, data.draftOwner);
 		kept = null;
 	}
-	const duplicateOf = $derived(saveForm && 'duplicateOf' in saveForm ? saveForm.duplicateOf : null);
+	const duplicateOf = $derived(
+		errorKey === 'likely_duplicate' && form && 'duplicateOf' in form ? (form.duplicateOf ?? null) : null
+	);
 	// Keep the search and chosen place in the action URL so a refusal re-renders here.
 	const query = $derived(
 		[...page.url.searchParams].filter(([k]) => k === 'venue' || k === 'place' || k === 'from' || k === 'day').map(([k, val]) => `${k}=${encodeURIComponent(val)}`).join('&')
@@ -79,41 +79,36 @@
 	<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save jumps.</p>
 {/if}
 {#if !data.placesOk}
-	<p class="form-error" role="alert">Your private places could not be loaded right now.</p>
+	<FormError id="places-error" message="Your private places could not be loaded right now." />
 {/if}
 
 {#if data.chosen}
-	{#if saveForm && 'error' in saveForm}
-		{#if saveForm.error === 'likely_duplicate' && duplicateOf}
-			<Notice title="This looks like a jump you already logged" tone="warn">
-				<p role="alert">
-					Two jumps on the same day are fine. Check the earlier entry, or save this one as a distinct jump.
-				</p>
-				<p><a href="/jumps/{duplicateOf}">View the earlier entry</a></p>
-			</Notice>
-		{:else}
-			<p class="form-error" role="alert">{jumpMessage(saveForm.error)}</p>
-		{/if}
+	{#if duplicateOf}
+		<Notice title="This looks like a jump you already logged" tone="warn">
+			<p role="alert" id="save-error">
+				Two jumps on the same day are fine. Check the earlier entry, or save this one as a distinct jump.
+			</p>
+			<p><a href="/jumps/{duplicateOf}">View the earlier entry</a></p>
+		</Notice>
+	{:else}
+		<FormError id="save-error" message={jumpMessage(errorKey ?? undefined)} />
 	{/if}
 	<JumpForm
 		action="?{query}&/save"
-		{values}
+		bind:fields={$fields}
 		location={{ ...data.chosen, changeHref: '/jumps/new' }}
 		gear={data.gear.items}
-		{selected}
-		keys={{
-			jump: (!freshKey && values.client_key) || data.keys.jump,
-			component: values.new_component_key || data.keys.component
-		}}
 		submitLabel={duplicateOf ? 'Save as a distinct jump' : 'Save private jump'}
 		confirmDistinct={Boolean(duplicateOf) || nextWithoutNumber}
 		{numberHint}
 		{aircraftHint}
 		loading={data.loading}
-		error={saveForm && 'error' in saveForm ? saveForm.error : null}
+		error={errorKey}
+		errorId="save-error"
 		openFilled={false}
-		draft={{ owner: data.draftOwner, restore: !saveForm }}
+		draft={{ owner: data.draftOwner, restore: !refused }}
 		usualRig={data.usualRig}
+		{enhance}
 	/>
 	{#if !data.gear.ok}<p class="hint">Your gear could not be loaded; you can still save the jump.</p>{/if}
 {:else}

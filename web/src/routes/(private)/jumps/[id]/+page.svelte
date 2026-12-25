@@ -1,16 +1,19 @@
 <script lang="ts">
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
+	import { superForm } from 'sveltekit-superforms';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { jumpFormError } from '#lib/features/logbook/jump-form-error.ts';
 	import JumpForm from '#lib/features/logbook/JumpForm.svelte';
 	import LocationPicker from '#lib/features/logbook/LocationPicker.svelte';
 	import { countryName } from '#lib/countries.ts';
 	import { directoryMessage } from '#lib/features/explore/directory-messages.ts';
-	import { altitudeText, jumpMessage, jumpTypeText } from '#lib/features/logbook/jumps.ts';
+	import { JUMP_MESSAGES, altitudeText, jumpMessage, jumpTypeText } from '#lib/features/logbook/jumps.ts';
 	import {
 		formLoading,
 		formatLoading,
 		formatWeight,
-		inUnit,
 		missingHelp,
 		missingText
 	} from '#lib/features/gear/wing-loading.ts';
@@ -21,41 +24,19 @@
 	let { data, form }: PageProps = $props();
 	const jump = $derived(data.detail.jump);
 	const base = $derived(`/jumps/${jump.id}`);
-	const echoed = $derived(
-		form && form.form === 'save' && 'values' in form && form.values ? form.values : null
-	);
+	// The form starts from the jump as saved (the load); a refusal re-shows what was sent,
+	// with the version it was based on. A save reloads the page data, which the form follows.
+	// Without script it is a plain post; validation is the server's alone.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const save = superForm(data.saveForm, {
+		resetForm: false,
+		onUpdated: ({ form }) => focusRefused('save-error', form)
+	});
+	const { form: fields, errors, message, enhance } = save;
+	const saveError = $derived($message ?? jumpFormError($errors, JUMP_MESSAGES) ?? null);
 	// The form's unit, also when the context could not be read: the jump's own unit.
 	const context = $derived(formLoading(data.loading, jump.wing_loading.unit));
-	const shownWeight = $derived(
-		jump.exit_weight_grams === null ? '' : String(inUnit(jump.exit_weight_grams, context.unit))
-	);
-	const saved = $derived<Record<string, string>>({
-		jumped_on: jump.jumped_on,
-		jump_type: jump.jump_type,
-		tandem_role: jump.tandem_role ?? '',
-		jump_number: jump.jump_number?.toString() ?? '',
-		exit_time: jump.exit_time?.slice(0, 5) ?? '',
-		time_zone: jump.time_zone ?? '',
-		exit_altitude: jump.exit_altitude?.toString() ?? '',
-		deployment_altitude: jump.deployment_altitude?.toString() ?? '',
-		altitude_unit: jump.altitude_unit ?? '',
-		altitude_datum: jump.altitude_datum,
-		freefall_seconds: jump.freefall_seconds?.toString() ?? '',
-		other_gear: jump.other_gear ?? '',
-		aircraft: jump.aircraft ?? '',
-		exit_weight: shownWeight,
-		exit_weight_unit: context.unit,
-		exit_weight_saved: jump.exit_weight_grams?.toString() ?? '',
-		exit_weight_shown: shownWeight,
-		notes: jump.notes ?? '',
-		links: jump.links.join('\n')
-	});
-	const values = $derived(echoed ?? saved);
-	const selected = $derived(
-		echoed
-			? (echoed.component_ids ?? '').split(',').filter(Boolean)
-			: jump.components.map((c) => c.id)
-	);
 	const current = $derived({
 		name: jump.location.name ?? 'Dropzone no longer listed',
 		detail:
@@ -211,21 +192,20 @@
 	<p><a href={base}>Keep the current place</a></p>
 {:else}
 	{#if data.override}<p class="hint" role="status">New place chosen; save to apply it.</p>{/if}
-	{#if errorFor('save')}<p class="form-error" role="alert">{errorFor('save')}</p>{/if}
+	<FormError id="save-error" message={jumpMessage(saveError ?? undefined)} />
 	<!-- Keyed by jump: moving to another jump starts its form afresh (open sections,
 	     typed state), as a full page load would. -->
 	{#key jump.id}
 		<JumpForm
 			action="?{query}&/save"
-			{values}
+			bind:fields={$fields}
 			{location}
 			gear={data.gear.items}
-			{selected}
-			keys={{ component: echoed?.new_component_key || data.componentKey }}
-			version={(echoed && form && 'based' in form && form.based) || jump.version}
 			submitLabel="Save changes"
 			loading={context}
-			error={form && form.form === 'save' && 'error' in form ? form.error : null}
+			error={saveError}
+			errorId="save-error"
+			{enhance}
 		/>
 	{/key}
 {/if}
@@ -269,7 +249,7 @@
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] danger" aria-labelledby="delete-heading">
 <h2 id="delete-heading">Delete</h2>
 <form method="POST" action="?/delete" class="form">
-	{#if errorFor('delete')}<p class="form-error" role="alert">{errorFor('delete')}</p>{/if}
+	<FormError id="delete-error" message={errorFor('delete')} />
 	<input type="hidden" name="version" value={jump.version} />
 	<label class="choice"><input type="checkbox" name="confirm" /> Delete this jump and its history</label>
 	<p class="hint">This cannot be undone. Your gear and places are kept.</p>
