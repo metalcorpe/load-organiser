@@ -5,7 +5,7 @@
 	import FormError from '#lib/ui/FormError.svelte';
 	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { VENUE_ORDER, aliasForm, mergeVenueForm, reviewFormError, venueForm } from '#lib/features/review/review-forms.ts';
-	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
+	import ReviewHistory from '#lib/features/review/ReviewHistory.svelte';
 	import { COUNTRY_OPTIONS } from '#lib/countries.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import { OPERATOR_ROWS } from '#lib/features/explore/venue-details.ts';

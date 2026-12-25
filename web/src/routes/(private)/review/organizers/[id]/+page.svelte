@@ -5,7 +5,7 @@
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { ORGANIZER_ORDER, mergeProviderForm, organizerForm, reviewFormError } from '#lib/features/review/review-forms.ts';
-	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
+	import ReviewHistory from '#lib/features/review/ReviewHistory.svelte';
 	import { COUNTRY_OPTIONS } from '#lib/countries.ts';
 	import { reviewMessage } from '#lib/review-messages.ts';
 	import type { PageProps } from './$types';

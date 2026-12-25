@@ -42,7 +42,7 @@
 	<label class="choice"><input type="checkbox" name="restricted" bind:checked={$values.restricted} /> Keep publishing restricted</label>
 	<div class="field">
 		<label for="mod-{reportId}">Reason for the change</label>
-		<input id="mod-{reportId}" name="reason" maxlength="280" bind:value={$values.reason} aria-describedby={error ? errorId : undefined} />
+		<input id="mod-{reportId}" name="reason" maxlength="1000" bind:value={$values.reason} aria-describedby={error ? errorId : undefined} />
 	</div>
 	<div class="form-actions"><button class="btn preset-tonal" type="submit">Update restrictions</button></div>
 </form>

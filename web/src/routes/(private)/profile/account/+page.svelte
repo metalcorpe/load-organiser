@@ -6,8 +6,8 @@
 	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { revokeAllForm } from '#lib/features/account/revoke-all.ts';
 	import { deleteAccountError, deleteAccountForm } from '#lib/features/account/delete-account.ts';
-	import CodeRequestForm from '#lib/components/CodeRequestForm.svelte';
-	import FreshConfirmation from '#lib/components/FreshConfirmation.svelte';
+	import CodeRequestForm from '#lib/features/account/CodeRequestForm.svelte';
+	import FreshConfirmation from '#lib/features/account/FreshConfirmation.svelte';
 	import { authMessage } from '#lib/auth-messages.ts';
 	import type { PageProps } from './$types';
 

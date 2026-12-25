@@ -4,7 +4,7 @@
 	import TextArea from '#lib/ui/TextArea.svelte';
 	import { onMount, tick } from 'svelte';
 	import type { Action } from 'svelte/action';
-	import { fieldsFor } from '#lib/field-errors.ts';
+	import { fieldsFor } from '#lib/forms/field-errors.ts';
 	import { KIND_LABEL, equipmentFilled, isUsualSelection, type UsualRig } from '#lib/features/gear/gear.ts';
 	import {
 		clearDraft,

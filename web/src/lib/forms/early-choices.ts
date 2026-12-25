@@ -9,6 +9,9 @@
  * hydrates) and the returned function once everything has mounted: each such field still in
  * the page whose value or tick changed since the server rendered it gets it back, with a
  * `change` event so its binding (and any form store) follows.
+ *
+ * A value the browser restores after a reload, as Firefox does, is also re-applied to the store.
+ * Display and store stay consistent; this is accepted.
  */
 export function rememberChoices(): () => void {
 	if (typeof document === 'undefined') return () => {};

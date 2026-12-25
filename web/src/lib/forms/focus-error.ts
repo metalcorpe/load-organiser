@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { fieldsFor } from '#lib/field-errors.ts';
+import { fieldsFor } from '#lib/forms/field-errors.ts';
 
 /** The error key a refused form came back with: the server's message, else the first field error. */
 function codeOf(form: { message?: unknown; errors?: object }): string | undefined {

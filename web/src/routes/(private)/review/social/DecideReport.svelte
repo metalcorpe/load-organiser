@@ -38,7 +38,7 @@
 	</div>
 	<div class="field">
 		<label for="reason-{reportId}">Reason (shown to the profile owner; required unless no action)</label>
-		<input id="reason-{reportId}" name="reason" maxlength="280" bind:value={$values.reason} aria-describedby={error ? errorId : undefined} />
+		<input id="reason-{reportId}" name="reason" maxlength="1000" bind:value={$values.reason} aria-describedby={error ? errorId : undefined} />
 	</div>
 	<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Record decision</button></div>
 </form>

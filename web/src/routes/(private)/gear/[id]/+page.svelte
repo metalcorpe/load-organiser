@@ -10,7 +10,7 @@
 	import ServiceSection from '#lib/features/gear/ServiceSection.svelte';
 	import ArchiveDelete from '#lib/features/gear/ArchiveDelete.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import ReviewHistory from '#lib/components/ReviewHistory.svelte';
+	import ReviewHistory from '#lib/features/review/ReviewHistory.svelte';
 	import { localToday } from '#lib/currency.ts';
 	import {
 		CANOPY_KINDS,

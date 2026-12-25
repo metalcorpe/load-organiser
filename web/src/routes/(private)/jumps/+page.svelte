@@ -14,7 +14,7 @@
 	import PageHead from '#lib/ui/PageHead.svelte';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { localToday } from '#lib/currency.ts';
-	import { fieldsFor } from '#lib/field-errors.ts';
+	import { fieldsFor } from '#lib/forms/field-errors.ts';
 	import { dueSoon } from '#lib/features/gear/gear.ts';
 	import { appliedText, batchMessage, undoneText } from '#lib/features/logbook/jump-batch.ts';
 	import { freefallText, jumpsHref } from '#lib/features/logbook/jump-filters.ts';
