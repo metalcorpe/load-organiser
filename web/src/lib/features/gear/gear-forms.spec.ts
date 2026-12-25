@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
+import { parseCanopySize, parseInterval, parseJumpLimit } from './gear.ts';
 import { COMPONENT_ORDER, SERVICE_ORDER, componentForm, deleteComponentForm, gearFormError, placeForm, rigForm, serviceForm } from './gear-forms.ts';
 
 const errors = (schema: v.GenericSchema, input: unknown) => {
@@ -40,5 +41,20 @@ describe('gear forms', () => {
 	it('deleting needs the box ticked', () => {
 		expect(gearFormError(errors(deleteComponentForm, {}), ['confirm'])).toBe('confirm_delete');
 		expect(errors(deleteComponentForm, { confirm: true })).toEqual({});
+	});
+
+	it('rejects a huge whitespace input quickly (no regex backtracking, caps kept)', () => {
+		const huge = '1' + ' '.repeat(100_000);
+		const started = performance.now();
+		const order = COMPONENT_ORDER;
+		for (const field of ['canopy_size_sqft', 'jump_limit', 'repack_interval_days', 'label', 'notes', 'serial']) {
+			const bad = errors(componentForm, { kind: 'main', label: 'x', [field]: huge });
+			expect(bad, field).toHaveProperty(field);
+			expect(gearFormError(bad, order)).toBeDefined();
+		}
+		expect(parseCanopySize(huge)).toBe('invalid');
+		expect(parseJumpLimit(huge)).toBe('invalid');
+		expect(parseInterval(huge)).toBe('invalid');
+		expect(performance.now() - started).toBeLessThan(500);
 	});
 });

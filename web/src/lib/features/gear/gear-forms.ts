@@ -38,9 +38,10 @@ export function gearFormError(errors: object, order: readonly string[]): string 
 // -- new rig ------------------------------------------------------------------------
 
 export const rigForm = v.object({
-	client_key: contractRule(vRigIn, 'client_key'),
+	client_key: v.pipe(v.string(), v.maxLength(64, 'invalid_input'), contractRule(vRigIn, 'client_key')),
 	label: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(200, 'label_too_long'),
 		v.trim(),
 		v.nonEmpty('label_required'),
 		contractRule(vRigIn, 'label')
@@ -50,46 +51,56 @@ export const rigForm = v.object({
 // -- a component (new and edit) -----------------------------------------------------
 
 export const componentForm = v.object({
-	version: v.optional(v.string(), ''),
-	client_key: v.optional(v.string(), ''),
-	kind: v.pipe(v.optional(v.string(), ''), v.nonEmpty('missing'), contractRule(vComponentIn, 'kind')),
+	version: v.pipe(v.optional(v.string(), ''), v.maxLength(12, 'invalid_input')),
+	client_key: v.pipe(v.optional(v.string(), ''), v.maxLength(64, 'invalid_input')),
+	kind: v.pipe(v.optional(v.string(), ''), v.maxLength(16, 'missing'), v.nonEmpty('missing'), contractRule(vComponentIn, 'kind')),
 	label: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(200, 'label_too_long'),
 		v.trim(),
 		v.nonEmpty('label_required'),
 		contractRule(vComponentIn, 'label')
 	),
 	canopy_size_sqft: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(12, 'canopy_size_invalid'),
 		v.check((size) => parseCanopySize(size) !== 'invalid', 'canopy_size_invalid')
 	),
-	manufacturer: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'manufacturer')),
-	model: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'model')),
+	manufacturer: v.pipe(v.optional(v.string(), ''), v.maxLength(200, 'manufacturer_too_long'), v.trim(), contractRule(vComponentIn, 'manufacturer')),
+	model: v.pipe(v.optional(v.string(), ''), v.maxLength(200, 'model_too_long'), v.trim(), contractRule(vComponentIn, 'model')),
 	// Serial whitespace inside the value is kept; the API trims only the edges.
-	serial: v.pipe(v.optional(v.string(), ''), contractRule(vComponentIn, 'serial')),
-	manufactured: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'manufactured')),
-	relation: v.pipe(v.optional(v.string(), 'owned'), contractRule(vComponentIn, 'relation')),
-	acquisition_method: v.optional(
-		v.union([v.literal(''), contractRule(vComponentIn, 'acquisition_method')], 'invalid_input'),
-		''
+	serial: v.pipe(v.optional(v.string(), ''), v.maxLength(400, 'serial_too_long'), contractRule(vComponentIn, 'serial')),
+	manufactured: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'manufactured_invalid'), v.trim(), contractRule(vComponentIn, 'manufactured')),
+	relation: v.pipe(v.optional(v.string(), 'owned'), v.maxLength(16, 'invalid_input'), contractRule(vComponentIn, 'relation')),
+	acquisition_method: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(16, 'invalid_input'),
+		v.union([v.literal(''), contractRule(vComponentIn, 'acquisition_method')], 'invalid_input')
 	),
-	acquired: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'acquired')),
+	acquired: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'acquired_invalid'), v.trim(), contractRule(vComponentIn, 'acquired')),
 	repack_interval: v.optional(v.picklist(['unset', 'uspa', 'own']), 'unset'),
-	repack_interval_days: v.pipe(v.optional(v.string(), ''), v.trim()),
-	end_of_life_on: v.optional(
-		v.union([v.literal(''), contractRule(vComponentIn, 'end_of_life_on')], 'end_of_life_invalid'),
-		''
+	repack_interval_days: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(8, 'repack_interval_invalid'),
+		v.trim()
+	),
+	end_of_life_on: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(10, 'end_of_life_invalid'),
+		v.union([v.literal(''), contractRule(vComponentIn, 'end_of_life_on')], 'end_of_life_invalid')
 	),
 	jump_limit: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(12, 'jump_limit_invalid'),
 		v.check((limit) => parseJumpLimit(limit) !== 'invalid', 'jump_limit_invalid')
 	),
-	jump_limit_label: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'jump_limit_label')),
-	jump_limit_service_kind: v.optional(
-		v.union([v.literal(''), contractRule(vComponentIn, 'jump_limit_service_kind')], 'jump_limit_service_kind_invalid'),
-		'maintenance'
+	jump_limit_label: v.pipe(v.optional(v.string(), ''), v.maxLength(200, 'jump_limit_label_too_long'), v.trim(), contractRule(vComponentIn, 'jump_limit_label')),
+	jump_limit_service_kind: v.pipe(
+		v.optional(v.string(), 'maintenance'),
+		v.maxLength(16, 'jump_limit_service_kind_invalid'),
+		v.union([v.literal(''), contractRule(vComponentIn, 'jump_limit_service_kind')], 'jump_limit_service_kind_invalid')
 	),
-	notes: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vComponentIn, 'notes'))
+	notes: v.pipe(v.optional(v.string(), ''), v.maxLength(2000, 'notes_too_long'), v.trim(), contractRule(vComponentIn, 'notes'))
 });
 
 export const COMPONENT_ORDER = [
@@ -115,19 +126,27 @@ export const COMPONENT_ORDER = [
 
 export const placeForm = v.object({
 	// A rig's id, or `none` to take it out of its rig; nothing chosen is not sent.
-	rig_id: v.union([v.literal('none'), contractRule(vRigPlacementIn, 'rig_id')], 'invalid_input'),
-	on: v.pipe(v.optional(v.string(), ''), v.nonEmpty('invalid_input'), contractRule(vRigPlacementIn, 'on'))
+	rig_id: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(64, 'invalid_input'),
+		v.union([v.literal('none'), contractRule(vRigPlacementIn, 'rig_id')], 'invalid_input')
+	),
+	on: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'invalid_input'), v.nonEmpty('invalid_input'), contractRule(vRigPlacementIn, 'on'))
 });
 
 // -- a service entry ----------------------------------------------------------------
 
 export const serviceForm = v.object({
-	client_key: contractRule(vServiceIn, 'client_key'),
-	kind: v.pipe(v.optional(v.string(), 'repack'), contractRule(vServiceIn, 'kind')),
-	done_on: v.pipe(v.optional(v.string(), ''), v.nonEmpty('service_incomplete'), contractRule(vServiceIn, 'done_on')),
-	due_on: v.optional(v.union([v.literal(''), contractRule(vServiceIn, 'due_on')], 'service_incomplete'), ''),
-	performed_by: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vServiceIn, 'performed_by')),
-	notes: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vServiceIn, 'notes'))
+	client_key: v.pipe(v.string(), v.maxLength(64, 'invalid_input'), contractRule(vServiceIn, 'client_key')),
+	kind: v.pipe(v.optional(v.string(), 'repack'), v.maxLength(16, 'invalid_input'), contractRule(vServiceIn, 'kind')),
+	done_on: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'service_incomplete'), v.nonEmpty('service_incomplete'), contractRule(vServiceIn, 'done_on')),
+	due_on: v.pipe(
+		v.optional(v.string(), ''),
+		v.maxLength(10, 'service_incomplete'),
+		v.union([v.literal(''), contractRule(vServiceIn, 'due_on')], 'service_incomplete')
+	),
+	performed_by: v.pipe(v.optional(v.string(), ''), v.maxLength(200, 'performed_by_too_long'), v.trim(), contractRule(vServiceIn, 'performed_by')),
+	notes: v.pipe(v.optional(v.string(), ''), v.maxLength(2000, 'notes_too_long'), v.trim(), contractRule(vServiceIn, 'notes'))
 });
 
 export const SERVICE_ORDER = ['kind', 'done_on', 'due_on', 'performed_by', 'notes'] as const;

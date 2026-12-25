@@ -12,15 +12,17 @@ import { DIRECTORY_MESSAGES } from './directory-messages.ts';
  * `DIRECTORY_MESSAGES` keys.
  */
 export const placeForm = v.object({
-	id: v.optional(v.string(), ''),
+	id: v.pipe(v.optional(v.string(), ''), v.maxLength(64, 'invalid_input')),
 	name: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(200, 'name_too_long'),
 		v.trim(),
 		v.nonEmpty('name_required'),
 		contractRule(vPlaceCreateIn, 'name')
 	),
 	country: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(2, 'country_invalid'),
 		v.nonEmpty('country_invalid'),
 		v.check(isCountryCode, 'country_invalid'),
 		contractRule(vPlaceCreateIn, 'country')

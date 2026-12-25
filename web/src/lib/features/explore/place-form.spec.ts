@@ -16,7 +16,7 @@ describe('placeForm', () => {
 
 	it('only takes a country from the list, and the contract name length', () => {
 		expect(placeError(errors({ name: 'Farm strip', country: 'ZZ' }))).toBe('country_invalid');
-		expect(placeError(errors({ name: 'x'.repeat(201), country: 'PT' }))).toBe('invalid_input');
+		expect(placeError(errors({ name: 'x'.repeat(201), country: 'PT' }))).toBe('name_too_long');
 		expect(v.parse(placeForm, { name: ' Farm strip ', country: 'PT' })).toMatchObject({
 			name: 'Farm strip',
 			country: 'PT'

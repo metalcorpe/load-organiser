@@ -4,7 +4,11 @@ import { contractRule } from '#lib/forms/contract-rule.ts';
 import { firstErrorKey } from '#lib/forms/first-error.ts';
 import { LISTING_MESSAGES } from './listings.ts';
 
-const optionalId = v.union([v.literal(''), contractRule(vPlanIn, 'place_id')], 'invalid_input');
+const optionalId = v.pipe(
+	v.string(),
+	v.maxLength(64, 'invalid_input'),
+	v.union([v.literal(''), contractRule(vPlanIn, 'place_id')], 'invalid_input')
+);
 
 /**
  * The visit-plan form (new plan and edit plan), shared by the actions and the page. The title,
@@ -13,16 +17,17 @@ const optionalId = v.union([v.literal(''), contractRule(vPlanIn, 'place_id')], '
  * `LISTING_MESSAGES` keys.
  */
 export const planForm = v.object({
-	id: v.optional(v.string(), ''),
+	id: v.pipe(v.optional(v.string(), ''), v.maxLength(64, 'invalid_input')),
 	title: v.pipe(
 		v.optional(v.string(), ''),
+		v.maxLength(400, 'title_too_long'),
 		v.trim(),
 		v.nonEmpty('title_required'),
 		contractRule(vPlanIn, 'title')
 	),
-	starts_on: v.pipe(v.optional(v.string(), ''), v.nonEmpty('dates_required'), contractRule(vPlanIn, 'starts_on')),
-	ends_on: v.pipe(v.optional(v.string(), ''), v.nonEmpty('dates_required'), contractRule(vPlanIn, 'ends_on')),
-	note: v.pipe(v.optional(v.string(), ''), v.trim(), contractRule(vPlanIn, 'note')),
+	starts_on: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'dates_required'), v.nonEmpty('dates_required'), contractRule(vPlanIn, 'starts_on')),
+	ends_on: v.pipe(v.optional(v.string(), ''), v.maxLength(10, 'dates_required'), v.nonEmpty('dates_required'), contractRule(vPlanIn, 'ends_on')),
+	note: v.pipe(v.optional(v.string(), ''), v.maxLength(2000, 'note_too_long'), v.trim(), contractRule(vPlanIn, 'note')),
 	opportunity_id: v.optional(optionalId, ''),
 	venue_id: v.optional(optionalId, ''),
 	place_id: v.optional(optionalId, '')

@@ -17,7 +17,7 @@ describe('planForm', () => {
 
 	it("applies the contract's rules and falls back to a general message for them", () => {
 		expect(planError(errors({ ...good, starts_on: '11/07/2027' }))).toBe('invalid_input');
-		expect(planError(errors({ ...good, title: 'x'.repeat(401) }))).toBe('invalid_input');
+		expect(planError(errors({ ...good, title: 'x'.repeat(401) }))).toBe('title_too_long');
 		expect(planError(errors({ ...good, place_id: 'not-an-id' }))).toBe('invalid_input');
 	});
 

@@ -280,6 +280,8 @@ export function dueSoon<T extends DueIn>(items: T[], today: string): T[] {
 
 /** The optional jump limit: empty, or whole jumps from 1 to 100,000. */
 export function parseJumpLimit(raw: string): number | null | 'invalid' {
+	// Longer than any valid entry (and the regexes below must never see a long run of spaces).
+	if (raw.length > 32) return 'invalid';
 	const text = raw.trim().replace(/[\s,]/g, '');
 	if (!text) return null;
 	if (!/^\d{1,6}$/.test(text)) return 'invalid';
@@ -292,6 +294,8 @@ export const CANOPY_KINDS: readonly string[] = ['main', 'reserve'];
 
 /** The optional canopy size field: empty, or whole square feet from 20 to 400. */
 export function parseCanopySize(raw: string): number | null | 'invalid' {
+	// Longer than any valid entry (and the regexes below must never see a long run of spaces).
+	if (raw.length > 32) return 'invalid';
 	const text = raw.trim().replace(/\s*(sq\.?\s*ft|ft2|ft²)$/i, '');
 	if (!text) return null;
 	if (!/^\d{1,3}$/.test(text)) return 'invalid';
@@ -301,6 +305,8 @@ export function parseCanopySize(raw: string): number | null | 'invalid' {
 
 /** The optional repack interval field: empty, or whole days from 1 to 730. */
 export function parseInterval(raw: string): number | null | 'invalid' {
+	// Longer than any valid entry (and the regexes below must never see a long run of spaces).
+	if (raw.length > 32) return 'invalid';
 	const text = raw.trim();
 	if (!text) return null;
 	if (!/^\d{1,3}$/.test(text)) return 'invalid';
