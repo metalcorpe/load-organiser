@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import FormError from '#lib/ui/FormError.svelte';
@@ -24,7 +25,7 @@
 	// New rig: one schema for the action and the page; without script it is a plain post.
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const rig = superForm(data.rigForm, { validators: valibotClient(rigForm), resetForm: false });
+	const rig = superForm(data.rigForm, { validators: valibotClient(rigForm), resetForm: false, onUpdated: ({ form }) => focusRefused('rig-error', form) });
 	const { form: rigData, errors: rigErrors, message: rigMessage, enhance: rigEnhance } = rig;
 	const rigError = $derived(gearMessage($rigMessage ?? gearFormError($rigErrors, ['label'])));
 	// Reserves with no repack recorded: said on their row too, not only in the due list.

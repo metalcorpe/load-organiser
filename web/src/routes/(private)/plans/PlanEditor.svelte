@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import FormError from '#lib/ui/FormError.svelte';
@@ -20,7 +21,7 @@
 
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const edit = superForm(initial, { validators: valibotClient(planForm), resetForm: false });
+	const edit = superForm(initial, { validators: valibotClient(planForm), resetForm: false, onUpdated: ({ form }) => focusRefused(errorId, form) });
 	const { form: values, errors, message, enhance } = edit;
 	const error = $derived.by(() => {
 		const key = $message && $message !== 'saved' ? $message : planError($errors);

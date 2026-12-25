@@ -3,6 +3,7 @@
 	component of its own; the page hands it the import's id and the dates the label needs.
 -->
 <script lang="ts">
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import FormError from '#lib/ui/FormError.svelte';
@@ -26,7 +27,7 @@
 
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const undo = superForm(initial, { validators: valibotClient(undoImportForm), resetForm: false });
+	const undo = superForm(initial, { validators: valibotClient(undoImportForm), resetForm: false, onUpdated: ({ form }) => focusRefused(errorId, form) });
 	const { form: values, errors, message, enhance } = undo;
 	const error = $derived(importMessage($message ?? $errors.confirm?.[0]));
 	const errorId = $derived(`undo-error-${importId}`);

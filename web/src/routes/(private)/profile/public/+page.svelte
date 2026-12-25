@@ -1,28 +1,24 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import { PROFILE_ORDER, profileForm } from '#lib/features/social/social-forms.ts';
+	import { firstFieldError } from '#lib/forms/first-error.ts';
 	import TextArea from '#lib/ui/TextArea.svelte';
 	import { page } from '$app/state';
 	import { countryName } from '#lib/countries.ts';
 	import { DISCIPLINES, VISIBILITY, disciplineLabel, socialMessage, visibilityOf } from '#lib/features/social/social.ts';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 	const own = $derived(data.profile);
-	const echoed = $derived(
-		form && form.form === 'save' && 'values' in form && form.values ? form.values : null
-	);
-	const v = (name: string, saved: string) => (echoed ? (echoed[name] ?? '') : saved);
-	const chosen = $derived(
-		new Set(echoed ? (echoed.disciplines ?? '').split(',').filter(Boolean) : (own?.disciplines ?? []))
-	);
-	const level = $derived(echoed?.visibility ?? visibilityOf(own));
-	const home = $derived(echoed ? (echoed.home ?? '') : (own?.home_venue?.id ?? ''));
-	// A refused edit keeps the version it was based on (a stale tab conflicts again).
-	const based = $derived(
-		(echoed && form && 'based' in form && form.based) || own?.version || null
-	);
-	const error = $derived(
-		form && form.form === 'save' && 'error' in form ? socialMessage(form.error) : undefined
-	);
+	// One schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const profile = superForm(data.profileForm, { validators: valibotClient(profileForm), resetForm: false, onUpdated: ({ form }) => focusRefused('profile-error', form) });
+	const { form: values, errors, message, enhance } = profile;
+	const error = $derived(socialMessage($message ?? firstFieldError($errors, PROFILE_ORDER)));
 	// From someone's profile: saving goes back there (the server checks it is a local path).
 	const returnTo = $derived(page.url.searchParams.get('returnTo'));
 </script>
@@ -41,12 +37,10 @@
 
 {#if page.url.searchParams.get('saved')}<p role="status" class="ok">Saved.</p>{/if}
 {#if !data.profileOk}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-1" message={socialMessage('unavailable')} />
 {:else}
 	{#if own?.hidden}
-		<p class="form-error" role="alert">
-			A reviewer has hidden your profile; no one else can see it. Reason: {own.moderation_reason}
-		</p>
+		<FormError id="form-error-2" message={`A reviewer has hidden your profile; no one else can see it. Reason: ${own.moderation_reason}`} />
 	{:else if own?.publishing_restricted}
 		<p class="hint" role="note">A reviewer has restricted publishing for your profile. Reason: {own.moderation_reason}</p>
 	{/if}
@@ -61,46 +55,46 @@
 		<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 	</form>
 
-	<form method="POST" action={returnTo ? `?returnTo=${encodeURIComponent(returnTo)}&/save` : '?/save'} class="form" novalidate>
-		{#if error}<p class="form-error" role="alert">{error}</p>{/if}
-		{#if based}<input type="hidden" name="version" value={based} />{/if}
+	<form method="POST" action={returnTo ? `?returnTo=${encodeURIComponent(returnTo)}&/save` : '?/save'} class="form" novalidate use:enhance>
+		<FormError id="profile-error" message={error} />
+		<input type="hidden" name="version" bind:value={$values.version} />
 		<div class="field">
 			<label for="handle">Handle</label>
 			{#if own}
 				<input id="handle" value="@{own.handle}" disabled />
 				<p class="hint">Your handle is fixed, so links to your profile keep working.</p>
 			{:else}
-				<input id="handle" name="handle" maxlength="30" autocomplete="off" autocapitalize="none" required defaultValue={v('handle', '')} />
+				<input id="handle" name="handle" maxlength="30" autocomplete="off" autocapitalize="none" required bind:value={$values.handle} aria-describedby={error ? 'profile-error' : undefined} />
 				<p class="hint">3 to 30 lowercase letters, digits or underscores. It cannot be changed later.</p>
 			{/if}
 		</div>
 		<div class="field">
 			<label for="display_name">Display name</label>
-			<input id="display_name" name="display_name" maxlength="60" required defaultValue={v('display_name', own?.display_name ?? '')} />
+			<input id="display_name" name="display_name" maxlength="60" required bind:value={$values.display_name} aria-describedby={error ? 'profile-error' : undefined} />
 		</div>
 		<div class="field">
 			<label for="bio">Bio (optional)</label>
-			<TextArea id="bio" name="bio" rows={3} maxlength={280} initial={v('bio', own?.bio ?? '')} />
+			<TextArea id="bio" name="bio" rows={3} maxlength={280} bind:value={$values.bio} />
 		</div>
 		<fieldset class="field">
 			<legend>Disciplines (optional, up to five)</legend>
 			{#each DISCIPLINES as value (value)}
-				<label class="choice"><input type="checkbox" name="disciplines" {value} checked={chosen.has(value)} /> {disciplineLabel(value)}</label>
+				<label class="choice"><input type="checkbox" name="disciplines" {value} bind:group={$values.disciplines} /> {disciplineLabel(value)}</label>
 			{/each}
 		</fieldset>
 		<fieldset class="field">
 			<legend>Home dropzone (optional)</legend>
-			<label class="choice"><input type="radio" name="home" value="" checked={home === ''} /> None shown</label>
+			<label class="choice"><input type="radio" name="home" value="" bind:group={$values.home} /> None shown</label>
 			{#if own?.home_venue}
 				<label class="choice">
-					<input type="radio" name="home" value={own.home_venue.id} checked={home === own.home_venue.id} />
+					<input type="radio" name="home" value={own.home_venue.id} bind:group={$values.home} />
 					{own.home_venue.name}, {countryName(own.home_venue.country)}
 				</label>
 			{/if}
 			{#each data.venues ?? [] as venue (venue.id)}
 				{#if venue.id !== own?.home_venue?.id}
 					<label class="choice">
-						<input type="radio" name="home" value={venue.id} checked={home === venue.id} />
+						<input type="radio" name="home" value={venue.id} bind:group={$values.home} />
 						{venue.name}, {countryName(venue.country)}
 					</label>
 				{/if}
@@ -111,7 +105,7 @@
 			<legend>Who can see your profile</legend>
 			{#each VISIBILITY as option (option.value)}
 				<label class="choice">
-					<input type="radio" name="visibility" value={option.value} checked={level === option.value} aria-describedby="visibility-{option.value}" />
+					<input type="radio" name="visibility" value={option.value} bind:group={$values.visibility} aria-describedby="visibility-{option.value}" />
 					{option.label}
 				</label>
 				<p class="hint level" id="visibility-{option.value}">{option.hint}</p>

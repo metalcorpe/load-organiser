@@ -1,4 +1,6 @@
 <script lang="ts">
+	import FormError from '#lib/ui/FormError.svelte';
+	import BlockPerson from './BlockPerson.svelte';
 	import InviteLink from '#lib/features/social/InviteLink.svelte';
 	import { page } from '$app/state';
 	import type { PersonOut } from '#lib/contracts/index.ts';
@@ -25,7 +27,7 @@
 {/if}
 
 {#if !data.profileOk}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-1" message={socialMessage('unavailable')} />
 {:else if !data.profile}
 	<section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)] you">
 		<p>
@@ -62,7 +64,7 @@
 			<details class="renew">
 				<summary>Make a new invite link</summary>
 				<form method="POST" action="?/renew" class="form">
-					{#if errorFor('renew')}<p class="form-error" role="alert">{errorFor('renew')}</p>{/if}
+					{#if errorFor('renew')}<FormError id="form-error-2" message={errorFor('renew')} />{/if}
 					<p class="hint">
 						The current link stops opening your profile for people who are not your followers yet.
 						Followers you approved keep their access.
@@ -83,7 +85,7 @@
 	<div class="form-actions"><button class="btn preset-tonal" type="submit">Search</button></div>
 </form>
 {#if data.search && !data.search.ok}
-	<p class="form-error" role="alert">{socialMessage(data.search.reason)}</p>
+	<FormError id="form-error-3" message={socialMessage(data.search.reason)} />
 {:else if data.search}
 	{#if data.search.items.length === 0}
 		<p class="hint">No profile matches. Profiles that are not findable do not appear in search.</p>
@@ -102,27 +104,16 @@
 {/snippet}
 
 {#snippet block(person: PersonOut)}
-	<details>
-		<summary>Block @{person.handle}</summary>
-		<form method="POST" action="?/block" class="form">
-			<input type="hidden" name="handle" value={person.handle} />
-			<label class="choice"><input type="checkbox" name="confirm" /> Block @{person.handle}</label>
-			<p class="hint">
-				Removes follows both ways; while signed in, neither of you can see or find the other.
-				Anything shared publicly stays visible to people who are not signed in. They are not told.
-			</p>
-			<button class="btn preset-filled-error-500" disabled={!data.emailVerified}>Block</button>
-		</form>
-	</details>
+	<BlockPerson handle={person.handle} verified={data.emailVerified} />
 {/snippet}
 
-{#if errorFor('people')}<p class="form-error" role="alert">{errorFor('people')}</p>{/if}
+{#if errorFor('people')}<FormError id="form-error-4" message={errorFor('people')} />{/if}
 
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="requests-heading">
 <h2 id="requests-heading">Follow requests</h2>
-{#if errorFor('requests')}<p class="form-error" role="alert">{errorFor('requests')}</p>{/if}
+{#if errorFor('requests')}<FormError id="form-error-5" message={errorFor('requests')} />{/if}
 {#if data.requests === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-6" message={socialMessage('unavailable')} />
 {:else if data.requests.length === 0}
 	<p class="hint">No pending requests.</p>
 {:else}
@@ -147,9 +138,9 @@
 
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Followers</h2>
-{#if errorFor('followers')}<p class="form-error" role="alert">{errorFor('followers')}</p>{/if}
+{#if errorFor('followers')}<FormError id="form-error-7" message={errorFor('followers')} />{/if}
 {#if data.followers === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-8" message={socialMessage('unavailable')} />
 {:else if data.followers.length === 0}
 	<p class="hint">No followers yet.</p>
 {:else}
@@ -171,7 +162,7 @@
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Following</h2>
 {#if data.following === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-9" message={socialMessage('unavailable')} />
 {:else if data.following.length === 0}
 	<p class="hint">You follow no one yet.</p>
 {:else}
@@ -185,9 +176,9 @@
 
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]">
 <h2>Blocked</h2>
-{#if errorFor('blocked')}<p class="form-error" role="alert">{errorFor('blocked')}</p>{/if}
+{#if errorFor('blocked')}<FormError id="form-error-10" message={errorFor('blocked')} />{/if}
 {#if data.blocked === null}
-	<p class="form-error" role="alert">{socialMessage('unavailable')}</p>
+	<FormError id="form-error-11" message={socialMessage('unavailable')} />
 {:else if data.blocked.length === 0}
 	<p class="hint">You have blocked no one.</p>
 {:else}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import FormError from '#lib/ui/FormError.svelte';
@@ -38,19 +39,19 @@
 	// Each form: one schema for the action and the page; without script it is a plain post.
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const save = superForm(data.saveForm, { validators: valibotClient(componentForm), resetForm: false });
+	const save = superForm(data.saveForm, { validators: valibotClient(componentForm), resetForm: false, onUpdated: ({ form }) => focusRefused('save-error', form) });
 	const { form: saveData, errors: saveErrors, message: saveMessage, enhance: saveEnhance } = save;
 	const saveError = $derived(
 		gearMessage($saveMessage && $saveMessage !== 'saved' ? $saveMessage : gearFormError($saveErrors, COMPONENT_ORDER))
 	);
 	// svelte-ignore state_referenced_locally
-	const place = superForm(data.placeForm, { validators: valibotClient(placeForm) });
+	const place = superForm(data.placeForm, { validators: valibotClient(placeForm), onUpdated: ({ form }) => focusRefused('place-error', form) });
 	const { form: placeData, errors: placeErrors, message: placeMessage, enhance: placeEnhance } = place;
 	const placeError = $derived(
 		gearMessage($placeMessage && $placeMessage !== 'saved' ? $placeMessage : gearFormError($placeErrors, ['rig_id', 'on']))
 	);
 	// svelte-ignore state_referenced_locally
-	const service = superForm(data.serviceForm, { validators: valibotClient(serviceForm), resetForm: false });
+	const service = superForm(data.serviceForm, { validators: valibotClient(serviceForm), resetForm: false, onUpdated: ({ form }) => focusRefused('service-error', form) });
 	const { form: serviceData, errors: serviceErrors, message: serviceMessage, enhance: serviceEnhance } = service;
 	const serviceError = $derived(
 		gearMessage($serviceMessage ?? gearFormError($serviceErrors, SERVICE_ORDER))
@@ -60,7 +61,7 @@
 		$serviceData.client_key = data.serviceForm.data.client_key;
 	});
 	// svelte-ignore state_referenced_locally
-	const del = superForm(data.deleteForm, { validators: valibotClient(deleteComponentForm) });
+	const del = superForm(data.deleteForm, { validators: valibotClient(deleteComponentForm), onUpdated: ({ form }) => focusRefused('delete-error', form) });
 	const { form: deleteData, errors: deleteErrors, message: deleteMessage, enhance: deleteEnhance } = del;
 	const deleteError = $derived(
 		gearMessage($deleteMessage ?? gearFormError($deleteErrors, ['confirm']))

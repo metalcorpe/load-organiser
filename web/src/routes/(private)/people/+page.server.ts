@@ -1,4 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { blockForm } from '#lib/features/social/social-forms.ts';
 import type { OwnProfileOut, PersonOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isHandle, type OperationId } from '#lib/server/api/transport.ts';
@@ -64,21 +67,17 @@ function act(form: string, operation: OperationId) {
 	};
 }
 
-const blockFollower = act('people', 'blockPerson');
-
 export const actions: Actions = {
 	block: async (event) => {
-		const data = await event.request.clone().formData();
-		if (field(data, 'confirm', { max: 4 }) !== 'on') {
-			return fail(400, {
-				form: 'people',
-				error: 'confirm_block',
-				handle: field(data, 'handle', { max: 40 })
-			});
-		}
-		const outcome = await blockFollower(event);
-		if ('done' in outcome) redirect(303, '/people?blocked=1');
-		return outcome;
+		const secret = secretFor(event);
+		const data = await event.request.formData();
+		const handle = field(data, 'handle', { max: 40 });
+		const form = await superValidate(data, valibot(blockForm), { id: `block-${handle}` });
+		if (!form.valid) return fail(400, { blockForm: form });
+		if (!isHandle(handle)) return message(form, 'not_found', { status: 400 });
+		const result = await call(createRequestApi(), 'blockPerson', { bearer: secret, handle });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
+		redirect(303, '/people?blocked=1');
 	},
 	renew: async (event) => {
 		const secret = secretFor(event);

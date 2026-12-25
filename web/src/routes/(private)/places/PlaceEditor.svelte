@@ -4,6 +4,7 @@
 	change is refused.
 -->
 <script lang="ts">
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import FormError from '#lib/ui/FormError.svelte';
@@ -16,7 +17,7 @@
 
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const edit = superForm(initial, { validators: valibotClient(placeForm), resetForm: false });
+	const edit = superForm(initial, { validators: valibotClient(placeForm), resetForm: false, onUpdated: ({ form }) => focusRefused(errorId, form) });
 	const { form: values, errors, message, enhance } = edit;
 	const error = $derived(
 		directoryMessage($message && $message !== 'saved' ? $message : placeError($errors))

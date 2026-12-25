@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { REPORT_ORDER, blockForm, reportForm } from '#lib/features/social/social-forms.ts';
+	import { firstFieldError } from '#lib/forms/first-error.ts';
 	import JumpCard from '#lib/features/logbook/JumpCard.svelte';
 	import { countryName } from '#lib/countries.ts';
 	import { REPORT_REASONS, disciplineLabel, socialMessage } from '#lib/features/social/social.ts';
@@ -9,7 +15,18 @@
 	const p = $derived(data.person);
 	const errorFor = (name: string) =>
 		form && form.form === name && 'error' in form ? socialMessage(form.error) : undefined;
-	const doneFor = (name: string) => form && form.form === name && 'done' in form;
+	// Block and report: one schema each for the action and the page; without script they are
+	// plain posts. superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const block = superForm(data.blockForm, { validators: valibotClient(blockForm), onUpdated: ({ form }) => focusRefused('block-error', form) });
+	const { form: blockData, errors: blockErrors, message: blockMessage, enhance: blockEnhance } = block;
+	const blockError = $derived(socialMessage($blockMessage ?? firstFieldError($blockErrors, ['confirm'])));
+	// svelte-ignore state_referenced_locally
+	const report = superForm(data.reportForm, { validators: valibotClient(reportForm), onUpdated: ({ form }) => focusRefused('report-error', form) });
+	const { form: reportData, errors: reportErrors, message: reportMessage, enhance: reportEnhance } = report;
+	const reportError = $derived(
+		socialMessage($reportMessage && $reportMessage !== 'reported' ? $reportMessage : firstFieldError($reportErrors, REPORT_ORDER))
+	);
 	// Back to this address after signing in or joining, invite code included.
 	const here = $derived(encodeURIComponent(page.url.pathname + page.url.search));
 	const signIn = $derived(`/sign-in?returnTo=${here}`);
@@ -72,7 +89,8 @@
 		{#if p.follows_you === 'requested'}
 			<p class="meta">Asked to follow you. <a href="/people">Review requests</a></p>
 		{/if}
-		{#if errorFor('follow')}<p class="form-error" role="alert">{errorFor('follow')}</p>{/if}
+		<!-- Follow and unfollow are one-button posts with no fields: plain form actions. -->
+		<FormError id="follow-error" message={errorFor('follow')} />
 		{#if p.follow_state === 'none'}
 			<form method="POST" action={action('follow')} class="form">
 				<div class="form-actions">
@@ -139,9 +157,9 @@
 {#if data.signedIn && data.hasProfile && !p.is_self}
 	<section aria-labelledby="safety-heading">
 		<h2 id="safety-heading">Block or report</h2>
-		<form method="POST" action={action('block')} class="form">
-			{#if errorFor('block')}<p class="form-error" role="alert">{errorFor('block')}</p>{/if}
-			<label class="choice"><input type="checkbox" name="confirm" /> Block @{p.handle}</label>
+		<form method="POST" action={action('block')} class="form" novalidate use:blockEnhance>
+			<FormError id="block-error" message={blockError} />
+			<label class="choice"><input type="checkbox" name="confirm" bind:checked={$blockData.confirm} aria-describedby={blockError ? 'block-error' : undefined} /> Block @{p.handle}</label>
 			<p class="hint">
 				Removes follows both ways. While signed in, neither of you can see or find the other's
 				profile or posts. Anything shared publicly stays visible to people who are not signed in.
@@ -152,16 +170,16 @@
 			</div>
 		</form>
 
-		<form method="POST" action={action('report')} class="form">
-			{#if doneFor('report')}
+		<form method="POST" action={action('report')} class="form" novalidate use:reportEnhance>
+			{#if $reportMessage === 'reported'}
 				<p role="status" class="ok">
 					Report received. A reviewer will look at it. The person is not told who reported them.
 				</p>
 			{/if}
-			{#if errorFor('report')}<p class="form-error" role="alert">{errorFor('report')}</p>{/if}
+			<FormError id="report-error" message={reportError} />
 			<div class="field">
 				<label for="reason">Report this profile</label>
-				<select id="reason" name="reason">
+				<select id="reason" name="reason" bind:value={$reportData.reason} aria-describedby={reportError ? 'report-error' : undefined}>
 					<option value="">Choose a reason…</option>
 					{#each Object.entries(REPORT_REASONS) as [value, label] (value)}
 						<option {value}>{label}</option>
@@ -170,7 +188,7 @@
 			</div>
 			<div class="field">
 				<label for="note">What is wrong (optional)</label>
-				<textarea id="note" name="note" rows="2" maxlength="1000"></textarea>
+				<textarea id="note" name="note" rows="2" maxlength="1000" bind:value={$reportData.note}></textarea>
 			</div>
 			<div class="form-actions">
 				<button class="btn preset-tonal" type="submit" disabled={!data.emailVerified}>Send report</button>

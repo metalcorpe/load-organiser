@@ -1,0 +1,42 @@
+import { tick } from 'svelte';
+import { fieldsFor } from '#lib/field-errors.ts';
+
+/** The error key a refused form came back with: the server's message, else the first field error. */
+function codeOf(form: { message?: unknown; errors?: object }): string | undefined {
+	if (typeof form.message === 'string') return form.message;
+	for (const list of Object.values(form.errors ?? {})) {
+		if (Array.isArray(list) && typeof list[0] === 'string') return list[0];
+	}
+	return undefined;
+}
+
+/**
+ * After a refused post that stayed on the page (enhanced forms, where FormGuard sees no page
+ * load): mark the field the error is about as invalid, tie it to the form's error message for
+ * screen readers and focus it; an error about the whole form is focused itself. Call it from
+ * superForm's `onUpdated` with the id of the form's `FormError`. Does nothing when the form
+ * shows no error (a saved form, a form that only had a status message).
+ */
+export async function focusRefused(errorId: string, form: { message?: unknown; errors?: object }) {
+	await tick();
+	const error = document.getElementById(errorId);
+	const host = error?.closest('form');
+	if (!error || !host) return;
+	const code = codeOf(form);
+	for (const name of fieldsFor(code)) {
+		const field = host.querySelector<HTMLElement>(`[name="${CSS.escape(name)}"]:not([type="hidden"])`);
+		if (!field) continue;
+		const described = (field.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+		if (!described.includes(errorId)) field.setAttribute('aria-describedby', [...described, errorId].join(' '));
+		field.setAttribute('aria-invalid', 'true');
+		// Typing a new value clears the mark; the message stays until the next save.
+		field.addEventListener('input', () => field.removeAttribute('aria-invalid'), { once: true });
+		for (let d = field.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+		field.focus({ preventScroll: true });
+		field.scrollIntoView({ block: 'center' });
+		return;
+	}
+	if (!error.hasAttribute('tabindex')) error.setAttribute('tabindex', '-1');
+	error.focus({ preventScroll: true });
+	error.scrollIntoView({ block: 'center' });
+}

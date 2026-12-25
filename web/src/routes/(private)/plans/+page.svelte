@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -20,7 +21,7 @@
 	// New plan: one schema for the action and the page; without script it is a plain post.
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const create = superForm(data.createForm, { validators: valibotClient(planForm), resetForm: false });
+	const create = superForm(data.createForm, { validators: valibotClient(planForm), resetForm: false, onUpdated: ({ form }) => focusRefused('create-error', form) });
 	const { form: createData, errors: createErrors, message: createMessage, enhance: createEnhance } = create;
 	const createError = $derived(listingMessage($createMessage ?? planError($createErrors)));
 	const createDescribedBy = $derived(createError ? 'create-error' : undefined);

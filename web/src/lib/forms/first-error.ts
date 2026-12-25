@@ -17,3 +17,22 @@ export function firstErrorKey(
 	}
 	return undefined;
 }
+
+/** The first error key of the first field in `order` that has one (the page maps the key to text). */
+export function firstFieldError(errors: object, order: readonly string[]): string | undefined {
+	const bag = errors as Record<string, unknown>;
+	for (const name of order) {
+		const raw = bag[name];
+		if (Array.isArray(raw)) {
+			if (typeof raw[0] === 'string') return raw[0];
+			continue;
+		}
+		// A list field keeps its own errors under `_errors`, and each item's under its index.
+		if (raw && typeof raw === 'object') {
+			for (const list of Object.values(raw as Record<string, unknown>)) {
+				if (Array.isArray(list) && typeof list[0] === 'string') return list[0];
+			}
+		}
+	}
+	return undefined;
+}

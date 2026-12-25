@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
@@ -19,7 +20,7 @@
 	// Add a place: one schema for the action and the page; without script it is a plain post.
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const add = superForm(data.addForm, { validators: valibotClient(placeForm) });
+	const add = superForm(data.addForm, { validators: valibotClient(placeForm), onUpdated: ({ form }) => focusRefused('add-error', form) });
 	const { form: addData, errors: addErrors, message: addMessage, enhance: addEnhance } = add;
 	const addError = $derived(directoryMessage($addMessage && $addMessage !== 'saved' ? $addMessage : placeError($addErrors)));
 	const addDescribedBy = $derived(addError ? 'add-error' : undefined);

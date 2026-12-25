@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FormError from '#lib/ui/FormError.svelte';
 	import { page } from '$app/state';
+	import { focusRefused } from '#lib/forms/focus-error.ts';
 	import { superForm } from 'sveltekit-superforms';
 	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import { removeBaselineForm } from '#lib/features/records/record-forms.ts';
@@ -24,7 +25,7 @@
 	// Remove: one schema for the action and the page; without script it is a plain post.
 	// superForm reads its initial data once, by design; it tracks later updates itself.
 	// svelte-ignore state_referenced_locally
-	const remove = superForm(data.removeForm, { validators: valibotClient(removeBaselineForm) });
+	const remove = superForm(data.removeForm, { validators: valibotClient(removeBaselineForm), onUpdated: ({ form }) => focusRefused('remove-error', form) });
 	const { form: removeData, errors: removeErrors, message: removeMessage, enhance: removeEnhance } = remove;
 	const removeError = $derived(historyMessage($removeMessage ?? $removeErrors.confirm?.[0]));
 	// Saving is a plain post: its fields are the preview's hidden values, nothing to validate.

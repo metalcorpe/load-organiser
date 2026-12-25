@@ -1,4 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { message, superValidate } from 'sveltekit-superforms';
+import { valibot } from 'sveltekit-superforms/adapters/valibot';
+import { audienceForm, unpublishForm } from '#lib/features/social/social-forms.ts';
 import type { PostOut, SharingOut } from '#lib/contracts/index.ts';
 import { createRequestApi } from '#lib/server/api/client.ts';
 import { isUuid } from '#lib/server/api/transport.ts';
@@ -42,7 +45,16 @@ export const load: PageServerLoad = async (event) => {
 		if (sharing.reason === 'not_found') error(404, 'Not found');
 		error(503, 'Sharing is unavailable right now. Try again later.');
 	}
-	return { emailVerified: viewer.emailVerified, sharing: sharing.value };
+	return {
+		audienceForm: await superValidate(
+			{ audience: sharing.value.post?.audience ?? '' },
+			valibot(audienceForm),
+			{ id: 'audience', errors: false }
+		),
+		unpublishForm: await superValidate(valibot(unpublishForm), { id: 'unpublish' }),
+		emailVerified: viewer.emailVerified,
+		sharing: sharing.value
+	};
 };
 
 export const actions: Actions = {
@@ -83,34 +95,34 @@ export const actions: Actions = {
 	audience: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
+		const form = await superValidate(data, valibot(audienceForm), { id: 'audience' });
+		if (!form.valid) return fail(400, { audienceForm: form });
 		const post = field(data, 'post', { max: 36 });
-		const audience = field(data, 'audience', { max: 16 });
 		const v = version(data);
-		if (!isUuid(post) || v === null) return fail(400, { form: 'audience', error: 'not_found' });
+		if (!isUuid(post) || v === null) return message(form, 'not_found', { status: 400 });
 		const result = await call<null>(createRequestApi(), 'changePostAudience', {
 			bearer: secret,
 			id: post,
-			body: { audience, version: v }
+			body: { audience: form.data.audience, version: v }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'audience', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, `/jumps/${event.params.id}/share?changed=1`);
 	},
 
 	unpublish: async (event) => {
 		const secret = secretFor(event);
 		const data = await event.request.formData();
-		if (field(data, 'confirm', { max: 4 }) !== 'on') {
-			return fail(400, { form: 'unpublish', error: 'confirm_unpublish' });
-		}
+		const form = await superValidate(data, valibot(unpublishForm), { id: 'unpublish' });
+		if (!form.valid) return fail(400, { unpublishForm: form });
 		const post = field(data, 'post', { max: 36 });
 		const v = version(data);
-		if (!isUuid(post)) return fail(400, { form: 'unpublish', error: 'not_found' });
+		if (!isUuid(post)) return message(form, 'not_found', { status: 400 });
 		const result = await call<null>(createRequestApi(), 'unpublishPost', {
 			bearer: secret,
 			id: post,
 			query: { version: v ? String(v) : undefined }
 		});
-		if (!result.ok) return fail(failStatus(result), { form: 'unpublish', error: result.reason });
+		if (!result.ok) return message(form, result.reason, { status: failStatus(result) });
 		redirect(303, `/jumps/${event.params.id}/share?unpublished=1`);
 	}
 };
