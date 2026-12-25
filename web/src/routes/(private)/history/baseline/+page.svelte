@@ -75,7 +75,7 @@
 
 	<form method="GET" action="/history/baseline" class="form" novalidate>
 		{#if based}<input type="hidden" name="version" value={based} />{/if}
-		<div class="pair">
+		<div>
 			<div class="field">
 				<label for="prior_jumps">Jumps completed before the date</label>
 				<input
@@ -108,8 +108,8 @@
 		<FormError id="form-error-2" message={historyMessage(data.preview.error)} />
 	{:else if data.preview?.ok}
 		{@const p = data.preview.value}
-		<table class="compare">
-			<caption>Preview: nothing is saved yet</caption>
+		<table class="mb-2 mt-4 w-full border-collapse [&_:is(th,td)]:border-b [&_:is(th,td)]:border-line [&_:is(th,td)]:py-[0.35rem] [&_:is(th,td)]:pl-0 [&_:is(th,td)]:pr-2 [&_:is(th,td)]:align-top">
+			<caption class="pb-1 text-start font-semibold">Preview: nothing is saved yet</caption>
 			<thead>
 				<tr><th scope="col"></th><th scope="col">Now</th><th scope="col">With this change</th></tr>
 			</thead>
@@ -186,23 +186,3 @@
 		</ul>
 	{/if}
 {/if}
-
-<style>
-	.compare {
-		border-collapse: collapse;
-		margin-block: 1rem 0.5rem;
-		inline-size: 100%;
-	}
-	.compare caption {
-		text-align: start;
-		font-weight: 600;
-		padding-block-end: 0.25rem;
-	}
-	.compare th,
-	.compare td {
-		padding: 0.35rem 0.5rem 0.35rem 0;
-		text-align: start;
-		vertical-align: top;
-		border-block-end: 1px solid var(--border);
-	}
-</style>
