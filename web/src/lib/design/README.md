@@ -74,12 +74,14 @@ everything would restyle those rules and ship unused CSS.
 
 ## Unused custom properties
 
-The build drops custom properties that `app.css` (with what it imports, including
-`skeleton-theme.css` and Tailwind's theme) declares and never reads itself (`postcss-prune-var` in
-`vite.config.ts`). Most Skeleton shades go this way. Component `<style>` blocks, the token files,
-`layout.css` and `node_modules` are not pruned. So a variable that only a component, an inline
-`style` or a script reads must be declared outside `app.css`, for example in `layout.css` or the
-tokens. `--narrow` moved to `layout.css` for this reason.
+The build drops custom properties that `app.css` declares and never reads itself
+(`postcss-prune-var` in `vite.config.ts`). That includes everything `app.css` imports: Tailwind's
+theme, Skeleton and `skeleton-theme.css`, so most Skeleton shades go. Files compiled on their
+own are not pruned: component `<style>` blocks, the token files, `layout.css`, and stylesheets
+imported from elsewhere (Leaflet). So a variable that only a component, an inline `style` or a
+script reads must be declared outside `app.css`, for example in `layout.css` or the tokens
+(`--narrow` moved to `layout.css` for this reason). `npm run budget` fails and names any
+`var(--x)` in `src` or the built CSS that the built CSS does not define.
 
 ## Forms
 

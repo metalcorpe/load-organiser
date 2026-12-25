@@ -1,8 +1,10 @@
 /**
  * Weight budget: first-load JavaScript per page, and all CSS, gzip level 9, against budget.json.
  * Run after `npm run build`: `npm run budget`. Exits 1 when a limit is exceeded.
+ * Also exits 1 when a `var(--x)` in src or the built CSS reads a variable the built CSS never
+ * defines: the build prunes variables app.css does not read itself (vite.config.ts).
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
 const CLIENT = '.svelte-kit/output/client';
@@ -83,7 +85,31 @@ for (const row of rows) {
 const cssOver = totalCss > cssLimit;
 if (cssOver) failed = true;
 console.log(`${'all CSS'.padEnd(14)}${bytes(totalCss)}${bytes(cssLimit)}${cssOver ? '  OVER' : ''}`);
+// Every custom property read must be defined somewhere in the built CSS.
+const ALLOWED = new Map([
+	['--w', 'set by an inline style in BarTable.svelte, next to the rule that reads it'],
+	['--default-transition-property', "Skeleton reads Tailwind's default; unset, transition-property falls back to all"],
+	['--field-placeholder', "Skeleton's globals (not imported) define it; app.css ::placeholder sets the colour"]
+]);
+const builtCss = allCss.map((file) => readFileSync(`${CLIENT}/${file}`, 'utf8')).join('\n');
+const defined = new Set([...builtCss.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+const reads = new Map<string, string>();
+const readsIn = (text: string, where: string) => {
+	for (const m of text.matchAll(/var\(\s*(--[\w-]+)/g)) if (!reads.has(m[1])) reads.set(m[1], where);
+};
+readsIn(builtCss, 'built CSS');
+for (const entry of readdirSync('src', { recursive: true, withFileTypes: true })) {
+	const path = `${entry.parentPath}/${entry.name}`;
+	if (!entry.isFile() || !/\.(svelte|ts|css|mdx)$/.test(entry.name) || path.endsWith('skeleton-theme.css')) continue;
+	readsIn(readFileSync(path, 'utf8'), path);
+}
+const missing = [...reads].filter(([name]) => !defined.has(name) && !ALLOWED.has(name));
+if (missing.length) {
+	failed = true;
+	for (const [name, where] of missing) console.error(`${name} is read (${where}) but not defined in the built CSS`);
+}
+
 if (failed) {
-	console.error('weight budget exceeded');
+	console.error(missing.length ? 'weight budget or variable check failed' : 'weight budget exceeded');
 	process.exit(1);
 }
