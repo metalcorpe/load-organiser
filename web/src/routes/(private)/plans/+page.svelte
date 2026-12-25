@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import FormError from '#lib/ui/FormError.svelte';
+	import PlanEditor from './PlanEditor.svelte';
+	import { planError, planForm } from '#lib/features/explore/plan-form.ts';
 	import PrivacyLabel from '#lib/ui/PrivacyLabel.svelte';
 	import { page } from '$app/state';
 	import { CATEGORY_LABEL, formatRange, listingMessage, statusLabel } from '#lib/features/explore/listings.ts';
@@ -12,12 +17,13 @@
 		form && form.form === name && 'error' in form && (!id || ('id' in form && form.id === id))
 			? listingMessage(form.error)
 			: undefined;
-	// What a refused form sent, so it is shown again as typed (for the plan `id` it was about).
-	const sent = (name: string, id?: string): Record<string, string> | null =>
-		form && form.form === name && 'values' in form && form.values && (!id || ('id' in form && form.id === id))
-			? form.values
-			: null;
-	const draft = $derived(sent('create'));
+	// New plan: one schema for the action and the page; without script it is a plain post.
+	// superForm reads its initial data once, by design; it tracks later updates itself.
+	// svelte-ignore state_referenced_locally
+	const create = superForm(data.createForm, { validators: valibotClient(planForm), resetForm: false });
+	const { form: createData, errors: createErrors, message: createMessage, enhance: createEnhance } = create;
+	const createError = $derived(listingMessage($createMessage ?? planError($createErrors)));
+	const createDescribedBy = $derived(createError ? 'create-error' : undefined);
 	const created = $derived(page.url.searchParams.get('created') === '1');
 	// Where the new plan was started from: an event or a dropzone page on this site.
 	const back = $derived.by(() => {
@@ -27,7 +33,7 @@
 		return null;
 	});
 	// The new-plan form is open when a page sent you here to plan, or it has something to say.
-	const planning = $derived(Boolean(data.start) || Boolean(errorFor('create')));
+	const planning = $derived(Boolean(data.start) || Boolean(createError));
 </script>
 
 <svelte:head>
@@ -54,8 +60,8 @@
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address (see Me) to save plans.</p>
 	{/if}
-	<form method="POST" action="?/create" class="form" novalidate>
-		{#if errorFor('create')}<p class="form-error" role="alert">{errorFor('create')}</p>{/if}
+	<form method="POST" action="?/create" class="form" novalidate use:createEnhance>
+		<FormError id="create-error" message={createError} />
 		{#if data.start?.kind === 'opportunity'}
 			<input type="hidden" name="opportunity_id" value={data.start.id} />
 			<p class="hint">
@@ -72,34 +78,35 @@
 				name="title"
 				required
 				maxlength="120"
-				defaultValue={draft?.title ?? data.start?.title ?? ''}
+				bind:value={$createData.title}
+				aria-describedby={createDescribedBy}
 				autocomplete="off"
 			/>
 		</div>
 		<div class="dates">
 			<div class="field">
 				<label for="new-start">First day</label>
-				<input id="new-start" name="starts_on" type="date" required defaultValue={draft?.starts_on ?? data.start?.startsOn ?? ''} />
+				<input id="new-start" name="starts_on" type="date" required bind:value={$createData.starts_on} aria-describedby={createDescribedBy} />
 			</div>
 			<div class="field">
 				<label for="new-end">Last day</label>
-				<input id="new-end" name="ends_on" type="date" required defaultValue={draft?.ends_on ?? data.start?.endsOn ?? ''} />
+				<input id="new-end" name="ends_on" type="date" required bind:value={$createData.ends_on} aria-describedby={createDescribedBy} />
 			</div>
 		</div>
 		{#if !data.start && data.places.length > 0}
 			<div class="field">
 				<label for="new-place">Private place (optional)</label>
-				<select id="new-place" name="place_id">
+				<select id="new-place" name="place_id" bind:value={$createData.place_id} aria-describedby={createDescribedBy}>
 					<option value="">None</option>
 					{#each data.places as place (place.id)}
-						<option value={place.id} selected={draft?.place_id === place.id}>{place.name}</option>
+						<option value={place.id}>{place.name}</option>
 					{/each}
 				</select>
 			</div>
 		{/if}
 		<div class="field">
 			<label for="new-note">Note (optional, private)</label>
-			<textarea id="new-note" name="note" maxlength="500" rows="2">{draft?.note ?? ''}</textarea>
+			<textarea id="new-note" name="note" maxlength="500" rows="2" bind:value={$createData.note} aria-describedby={createDescribedBy}></textarea>
 		</div>
 		<div class="form-actions"><button class="btn preset-filled-primary-500" type="submit">Save plan</button></div>
 	</form>
@@ -120,9 +127,9 @@
 
 <section class="part" aria-labelledby="plans-heading">
 <h2 id="plans-heading">Visit plans</h2>
-{#if errorFor('remove')}<p class="form-error" role="alert">{errorFor('remove')}</p>{/if}
+<FormError id="remove-error" message={errorFor('remove')} />
 {#if !data.plans.ok}
-	<p class="form-error" role="alert">{listingMessage(data.plans.reason)}</p>
+	<FormError id="plans-error" message={listingMessage(data.plans.reason)} />
 {:else if data.plans.items.length === 0}
 	<p class="hint">
 		No plans yet. Plan a visit from an event or a dropzone page, or add one here.
@@ -131,7 +138,6 @@
 	<ul class="results rows" aria-label="Your plans">
 		{#each data.plans.items as plan (plan.id)}
 			{@const item = plan.opportunity}
-			{@const typed = sent('update', plan.id)}
 			<!-- The Logbook's "Coming up" links here. -->
 			<li id="plan-{plan.id}">
 				<span class="title">{plan.title}</span>
@@ -162,43 +168,13 @@
 						>Add to your calendar<span class="visually-hidden">: {plan.title}</span></a
 					> (.ics file)</span
 				>
-				<!-- Open again after a refused change, with what was typed, so it can be fixed. -->
-				<details open={Boolean(errorFor('update', plan.id))}>
-					<summary>Edit or delete</summary>
-					<form method="POST" action="?/update" class="form" novalidate>
-						{#if errorFor('update', plan.id)}
-							<p class="form-error" role="alert">{errorFor('update', plan.id)}</p>
-						{/if}
-						<input type="hidden" name="id" value={plan.id} />
-						<div class="field">
-							<label for="title-{plan.id}">Title</label>
-							<input id="title-{plan.id}" name="title" maxlength="120" defaultValue={typed?.title ?? plan.title} />
-						</div>
-						<div class="dates">
-							<div class="field">
-								<label for="start-{plan.id}">First day</label>
-								<input id="start-{plan.id}" name="starts_on" type="date" defaultValue={typed?.starts_on ?? plan.starts_on} />
-							</div>
-							<div class="field">
-								<label for="end-{plan.id}">Last day</label>
-								<input id="end-{plan.id}" name="ends_on" type="date" defaultValue={typed?.ends_on ?? plan.ends_on} />
-							</div>
-						</div>
-						<div class="field">
-							<label for="note-{plan.id}">Note</label>
-							<textarea id="note-{plan.id}" name="note" maxlength="500" rows="2"
-								>{typed?.note ?? plan.note ?? ''}</textarea
-							>
-						</div>
-						<div class="form-actions">
-							<button class="btn preset-filled-primary-500" type="submit">Save changes</button>
-						</div>
-					</form>
+				<PlanEditor planId={plan.id} initial={data.planForms[plan.id]}>
+					<!-- A plain one-button post: no fields to validate. -->
 					<form method="POST" action="?/remove">
 						<input type="hidden" name="id" value={plan.id} />
 						<button class="btn preset-filled-error-500" type="submit">Delete plan</button>
 					</form>
-				</details>
+				</PlanEditor>
 			</li>
 		{/each}
 	</ul>
@@ -214,10 +190,10 @@
 
 <section class="part" id="saved" aria-labelledby="saved-heading">
 	<h2 id="saved-heading">Saved events</h2>
-	{#if errorFor('unsave')}<p class="form-error" role="alert">{errorFor('unsave')}</p>
-	{:else if form && form.form === 'unsave' && 'done' in form}<p role="status">Removed from saved.</p>{/if}
+	<FormError id="unsave-error" message={errorFor('unsave')} />
+	{#if form && form.form === 'unsave' && 'done' in form}<p role="status">Removed from saved.</p>{/if}
 	{#if !data.saved.ok}
-		<p class="form-error" role="alert">{listingMessage(data.saved.reason)}</p>
+		<FormError id="saved-error" message={listingMessage(data.saved.reason)} />
 	{:else if data.saved.items.length === 0}
 		<p class="hint">
 			Nothing saved. Save an event from its page to keep it here; saving does not register you.
@@ -282,10 +258,6 @@
 
 	.note {
 		white-space: pre-line;
-	}
-
-	details {
-		flex-basis: 100%;
 	}
 
 	/* The two collections, one after the other, each under its own heading. */

@@ -1,4 +1,5 @@
 /** Labels, date formatting and messages for listings, saves and plans (#150). */
+import type { ErrorStatus } from 'sveltekit-superforms';
 
 export const CATEGORY_LABEL: Record<string, string> = {
 	event: 'Event',
@@ -337,7 +338,7 @@ export function listingMessage(code: string | undefined): string | undefined {
 	return code ? (LISTING_MESSAGES[code] ?? LISTING_MESSAGES.unavailable) : undefined;
 }
 
-export function listingStatus(reason: string): number {
+export function listingStatus(reason: string): ErrorStatus {
 	switch (reason) {
 		case 'not_authenticated':
 			return 401;
