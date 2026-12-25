@@ -40,3 +40,17 @@ export async function focusRefused(errorId: string, form: { message?: unknown; e
 	error.focus({ preventScroll: true });
 	error.scrollIntoView({ block: 'center' });
 }
+
+/**
+ * After a save that stayed on the page (enhanced forms): bring the confirmation into view and
+ * focus it, as FormGuard does after a plain post. `statusId` is the id of the form's status
+ * paragraph; nothing happens when it is not on the page.
+ */
+export async function focusSaved(statusId: string) {
+	await tick();
+	const status = document.getElementById(statusId);
+	if (!status) return;
+	if (!status.hasAttribute('tabindex')) status.setAttribute('tabindex', '-1');
+	status.focus({ preventScroll: true });
+	status.scrollIntoView({ block: 'center' });
+}

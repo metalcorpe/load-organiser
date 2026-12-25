@@ -1,25 +1,32 @@
 <script lang="ts">
+	import { superForm } from 'sveltekit-superforms';
+	import { valibotClient } from 'sveltekit-superforms/adapters/valibot';
+	import FormError from '#lib/ui/FormError.svelte';
+	import { focusRefused, focusSaved } from '#lib/forms/focus-error.ts';
+	import { firstFieldError } from '#lib/forms/first-error.ts';
+	import { exitWeightForm, licenceForm } from '#lib/features/gear/preference-forms.ts';
 	import { LICENCES, LICENCE_LABEL, licenceMessage } from '#lib/currency.ts';
-	import { UNIT_NAME, inUnit, weightMessage } from '#lib/features/gear/wing-loading.ts';
+	import { UNIT_NAME, weightMessage } from '#lib/features/gear/wing-loading.ts';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
-	const doneFor = (name: string) => Boolean(form && form.form === name && 'done' in form && form.done);
-	// A refused weight re-shows what was typed; otherwise the saved weight in its unit.
-	const weightEcho = $derived(
-		form && form.form === 'exitWeight' && 'values' in form && form.values ? form.values : null
+	let { data }: PageProps = $props();
+	// Licence and exit weight: one schema each for the action and the page; without script they
+	// are plain posts. superForm reads its initial data once, by design; it tracks updates itself.
+	// svelte-ignore state_referenced_locally
+	const licence = superForm(data.licenceForm, { validators: valibotClient(licenceForm), resetForm: false, onUpdated: ({ form }) => (form.message === 'saved' ? focusSaved('licence-saved') : focusRefused('licence-error', form)) });
+	const { form: licenceData, errors: licenceErrors, message: licenceMsg, enhance: licenceEnhance } = licence;
+	const licenceError = $derived(
+		licenceMessage($licenceMsg && $licenceMsg !== 'saved' ? $licenceMsg : firstFieldError($licenceErrors, ['licence']))
 	);
+	// svelte-ignore state_referenced_locally
+	const weight = superForm(data.exitWeightForm, { validators: valibotClient(exitWeightForm), resetForm: false, onUpdated: ({ form }) => (form.message === 'saved' || form.message === 'cleared' ? focusSaved('exit-weight-saved') : focusRefused('exit-weight-error', form)) });
+	const { form: weightData, errors: weightErrors, message: weightMsg, enhance: weightEnhance } = weight;
 	const weightError = $derived(
-		form && form.form === 'exitWeight' && 'error' in form ? weightMessage(form.error) : null
-	);
-	const savedWeight = $derived(data.exitWeight?.exit_weight ?? null);
-	const weightUnit = $derived(weightEcho?.exit_weight_unit || data.exitWeight?.unit || 'kg');
-	const weightValue = $derived(
-		weightEcho
-			? weightEcho.exit_weight
-			: savedWeight
-				? String(inUnit(savedWeight.grams, savedWeight.unit))
-				: ''
+		weightMessage(
+			$weightMsg && $weightMsg !== 'saved' && $weightMsg !== 'cleared'
+				? $weightMsg
+				: firstFieldError($weightErrors, ['exit_weight', 'exit_weight_unit'])
+		)
 	);
 </script>
 
@@ -43,20 +50,20 @@
 			next licence (USPA SIM 3-1).
 		</p>
 	</details>
-	<form method="POST" action="?/licence" class="form" novalidate>
-		{#if doneFor('licence')}
-			<p role="status" class="ok">Licence saved.</p>
-		{:else if form && form.form === 'licence' && 'error' in form}
-			<p class="form-error" role="alert">{licenceMessage(form.error)}</p>
+	<form method="POST" action="?/licence" class="form" novalidate use:licenceEnhance>
+		{#if $licenceMsg === 'saved'}
+			<p role="status" class="ok" id="licence-saved">Licence saved.</p>
+		{:else}
+			<FormError id="licence-error" message={licenceError} />
 		{/if}
 		{#if data.licence === null}
 			<p class="hint">Your current licence could not be loaded. Saving sets it again.</p>
 		{/if}
 		<div class="field">
 			<label for="licence">Licence</label>
-			<select id="licence" name="licence">
+			<select id="licence" name="licence" bind:value={$licenceData.licence} aria-describedby={licenceError ? 'licence-error' : undefined}>
 				{#each LICENCES as value (value)}
-					<option {value} selected={(data.licence ?? 'none') === value}>{LICENCE_LABEL[value]}</option>
+					<option {value}>{LICENCE_LABEL[value]}</option>
 				{/each}
 			</select>
 		</div>
@@ -76,13 +83,13 @@
 			A jump can have its own exit weight; this one is used for all your other jumps.
 		</p>
 	</details>
-	<form method="POST" action="?/exitWeight" class="form" novalidate>
-		{#if doneFor('exitWeight')}
-			<p role="status" class="ok">
-				{form && 'cleared' in form && form.cleared ? 'Exit weight removed.' : 'Exit weight saved.'}
+	<form method="POST" action="?/exitWeight" class="form" novalidate use:weightEnhance>
+		{#if $weightMsg === 'saved' || $weightMsg === 'cleared'}
+			<p role="status" class="ok" id="exit-weight-saved">
+				{$weightMsg === 'cleared' ? 'Exit weight removed.' : 'Exit weight saved.'}
 			</p>
-		{:else if weightError}
-			<p class="form-error" role="alert" id="exit-weight-error">{weightError}</p>
+		{:else}
+			<FormError id="exit-weight-error" message={weightError} />
 		{/if}
 		{#if data.exitWeight === null}
 			<p class="hint">Your current exit weight could not be loaded. Saving sets it again.</p>
@@ -96,7 +103,7 @@
 					inputmode="decimal"
 					maxlength="6"
 					autocomplete="off"
-					defaultValue={weightValue}
+					bind:value={$weightData.exit_weight}
 					aria-describedby={weightError ? 'exit-weight-error exit-weight-hint' : 'exit-weight-hint'}
 					aria-invalid={weightError ? 'true' : undefined}
 				/>
@@ -106,7 +113,7 @@
 				<legend>Unit</legend>
 				{#each Object.entries(UNIT_NAME) as [value, name] (value)}
 					<label class="choice"
-						><input type="radio" name="exit_weight_unit" {value} defaultChecked={weightUnit === value} />
+						><input type="radio" name="exit_weight_unit" {value} bind:group={$weightData.exit_weight_unit} />
 						{name}</label
 					>
 				{/each}
