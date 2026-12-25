@@ -2,9 +2,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Components without a story, on purpose: page chrome that depends on navigation state, and
-// FormGuard, which renders nothing and is deleted when the forms move to Superforms.
-const EXEMPT = ['NavigationStatus', 'TabSkeleton', 'AppNav', 'FormGuard'];
+// Components without a story, on purpose: page chrome that depends on navigation state.
+const EXEMPT = ['NavigationStatus', 'TabSkeleton', 'AppNav'];
 
 const dir = import.meta.dirname;
 // Paths relative to lib/ui without the extension, so nested folders are walked too.

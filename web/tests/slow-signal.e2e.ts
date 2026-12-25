@@ -44,9 +44,9 @@ test.describe('Add jump on a slow connection', () => {
 		await page.locator('form details.section:not([open]) > summary').last().click();
 		const notes = page.getByLabel('Notes (optional, private)');
 		await notes.fill('Typed before the app loaded.');
-		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(0);
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(0);
 
-		await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1, { timeout: 60_000 });
+		await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1, { timeout: 60_000 });
 		await openJumpSections(page);
 		await expect(page.getByLabel('Notes (optional, private)')).toHaveValue(
 			'Typed before the app loaded.'

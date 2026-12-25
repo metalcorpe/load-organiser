@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
  * section unfolded before it would fold back.
  */
 export async function openJumpSections(page: Page): Promise<void> {
-	await expect(page.locator('html[data-form-guard="ready"]')).toHaveCount(1);
+	await expect(page.locator('html[data-hydrated="ready"]')).toHaveCount(1);
 	const closed = page.locator('form details.section:not([open]) > summary');
 	while ((await closed.count()) > 0) await closed.first().click();
 }

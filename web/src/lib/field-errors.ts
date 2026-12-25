@@ -1,6 +1,6 @@
 /**
  * Which form field an error code is about, by the field's `name`. Errors are reported
- * per form (one alert naming the field in words); this lets FormGuard also mark the
+ * per form (one alert naming the field in words); this lets focus-error.ts also mark the
  * field itself as invalid and tie it to that alert for screen readers. Candidates are
  * tried in order within the form that showed the error: several names are the same field
  * on different forms, never two fields of one form. A code about the whole form (conflicts,

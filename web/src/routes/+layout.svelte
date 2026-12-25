@@ -17,13 +17,24 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import AppNav from '#lib/ui/AppNav.svelte';
 	import NavigationStatus from '#lib/ui/NavigationStatus.svelte';
-	import FormGuard from '#lib/ui/FormGuard.svelte';
+	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
+	import { focusReturnedError, guardOffline } from '#lib/forms/page-forms.ts';
 	import { pageLayout, tabSwitch } from '#lib/navigation.ts';
 	import TabSkeleton from '#lib/ui/TabSkeleton.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+	onMount(() => {
+		const unguard = guardOffline();
+		focusReturnedError(page.form);
+		// The app is interactive: tests wait for this before using a form.
+		document.documentElement.dataset.hydrated = 'ready';
+		return () => {
+			unguard();
+			delete document.documentElement.dataset.hydrated;
+		};
+	});
 	// Sign in from the header returns to this page, except from the account pages themselves.
 	const onAccountPage = $derived(
 		['/sign-in', '/sign-out', '/auth/'].some((p) =>
@@ -68,7 +79,6 @@
 
 <a class="skip-link" href="#main">Skip to content</a>
 <NavigationStatus />
-<FormGuard />
 
 {#if data.demoData}
 	<p class="demo-note">

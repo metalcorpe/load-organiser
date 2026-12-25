@@ -11,9 +11,9 @@ function codeOf(form: { message?: unknown; errors?: object }): string | undefine
 }
 
 /**
- * After a refused post that stayed on the page (enhanced forms, where FormGuard sees no page
- * load): mark the field the error is about as invalid, tie it to the form's error message for
- * screen readers and focus it; an error about the whole form is focused itself. Call it from
+ * After a refused post that stayed on the page (enhanced forms; a plain post that comes back
+ * as a new page is page-forms.ts's): mark the field the error is about as invalid, tie it to
+ * the form's error message for screen readers and focus it; an error about the whole form is focused itself. Call it from
  * superForm's `onUpdated` with the id of the form's `FormError`. Does nothing when the form
  * shows no error (a saved form, a form that only had a status message).
  */
@@ -54,7 +54,7 @@ export async function focusRefused(errorId: string, form: { message?: unknown; e
 
 /**
  * After a save that stayed on the page (enhanced forms): bring the confirmation into view and
- * focus it, as FormGuard does after a plain post. `statusId` is the id of the form's status
+ * focus it, as a plain post's new page would show it. `statusId` is the id of the form's status
  * paragraph; nothing happens when it is not on the page.
  */
 export async function focusSaved(statusId: string) {
