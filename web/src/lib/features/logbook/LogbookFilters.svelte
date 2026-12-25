@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
-	import SearchRow from '#lib/ui/SearchRow.svelte';
 	import { JUMP_TYPE_LABEL } from '#lib/features/logbook/jumps.ts';
 	import type { JumpFilters } from '#lib/features/logbook/jump-filters.ts';
 
@@ -37,13 +36,20 @@
 	<!-- novalidate: the server checks the dates and explains; WebKit otherwise blocks the
      submit silently on a date field it considers half-filled. -->
 <form method="GET" action="/jumps" class="mb-4" role="search" novalidate>
-		<SearchRow
-			id="q"
-			label="Place, aircraft or notes"
-			placeholder="Search places, aircraft and notes"
-			maxlength={100}
-			defaultValue={f.q}
-		/>
+		<!-- A visible name: the placeholder is cut short on a small phone. -->
+		<label class="search-label" for="q">Place, aircraft or notes</label>
+		<div class="search-row">
+			<input
+				id="q"
+				name="q"
+				type="search"
+				maxlength="100"
+				placeholder="Search places, aircraft and notes"
+				defaultValue={f.q}
+				autocomplete="off"
+			/>
+			<button class="btn preset-tonal" type="submit">Search</button>
+		</div>
 		<!-- Disclosure keeps a Filters tap made before the page became interactive (a slow
 		     phone); the key opens or folds it again when applied filters change. -->
 		{#key moreFilters || refused}
