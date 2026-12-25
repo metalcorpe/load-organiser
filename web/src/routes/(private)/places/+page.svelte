@@ -39,7 +39,7 @@
 </p>
 
 <section class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" aria-labelledby="add-heading">
-	<h2 id="add-heading">Add a place</h2>
+	<h2 id="add-heading" class="mb-1 mt-0 text-[1.1rem]">Add a place</h2>
 	{#if !data.emailVerified}
 		<p class="hint">Confirm your email address on your <a href="/profile">profile</a> to save places.</p>
 	{/if}
@@ -68,11 +68,11 @@
 {:else if data.places.items.length === 0}
 	<p>You have no private places yet.</p>
 {:else}
-	<ul class="places" aria-label="Your private places">
+	<ul class="m-0 list-none p-0" aria-label="Your private places">
 		{#each data.places.items as place (place.id)}
 			<li class="card preset-filled-surface-100-900 p-4 my-4 shadow-[var(--shadow-card)]" data-testid="place">
-				<h2>{place.name}</h2>
-				<p class="meta">
+				<h2 class="mb-1 mt-0 text-[1.1rem]">{place.name}</h2>
+				<p class="mb-2 mt-0 text-muted">
 					{countryName(place.country)}
 					{#if place.venue}
 						· linked to <a href="/dz/{place.venue.id}">{place.venue.name}</a>
@@ -84,7 +84,7 @@
 
 				<PlaceEditor placeId={place.id} initial={data.placeForms[place.id]} />
 
-				<div class="actions">
+				<div class="mt-3 flex flex-wrap gap-2">
 					{#if place.venue}
 						<form method="POST" action="?/unlink">
 							<input type="hidden" name="id" value={place.id} />
@@ -118,9 +118,9 @@
 						{:else if data.matches && data.matches.items.length === 0}
 							<p>No listed dropzone matches. Your place stays private and usable as it is.</p>
 						{:else if data.matches}
-							<ul class="matches">
+							<ul class="m-0 list-none p-0">
 								{#each data.matches.items as venue (venue.id)}
-									<li>
+									<li class="my-2">
 										<form method="POST" action="?/link">
 											<input type="hidden" name="id" value={place.id} />
 											<input type="hidden" name="venue_id" value={venue.id} />
@@ -140,42 +140,3 @@
 {/if}
 
 <p class="hint">Linking only affects your own records. It does not tell the dropzone or anyone else.</p>
-
-<style>
-	.card {
-		border: 1px solid transparent;
-		box-shadow: var(--shadow-card);
-		border-radius: var(--radius);
-		background: var(--surface);
-		padding: 1rem;
-		margin: 1rem 0;
-	}
-
-	h2 {
-		font-size: 1.1rem;
-		margin: 0 0 0.25rem;
-	}
-
-	.places,
-	.matches {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-
-	.meta {
-		color: var(--muted);
-		margin: 0 0 0.5rem;
-	}
-
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		margin-top: 0.75rem;
-	}
-
-	.matches li {
-		margin: 0.5rem 0;
-	}
-</style>
