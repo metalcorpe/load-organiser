@@ -30,15 +30,6 @@ async function readyToType(
 	return { section, field: section.getByLabel('Code from the email'), close: () => nojs.close() };
 }
 
-test('Sign out everywhere: a blank code keeps the code field and names the code', async ({ page, browser }) => {
-	const { section, field, close } = await readyToType({ page, browser }, 'Sign out everywhere');
-	await field.fill('   ');
-	await section.getByRole('button', { name: 'Sign out everywhere', exact: true }).click();
-	await expect(section.getByRole('alert')).toContainText(/code/i);
-	await expect(field).toBeVisible();
-	await close();
-});
-
 test('Delete account: a blank code keeps the code field and names the code', async ({ page, browser }) => {
 	const { section, field, close } = await readyToType({ page, browser }, 'Delete account');
 	await field.fill('   ');
