@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { Combobox, useListCollection, type ComboboxRootProps } from '@skeletonlabs/skeleton-svelte';
 	import { COUNTRY_OPTIONS, countryName } from '#lib/countries.ts';
 	import type { PlaceOut, VenueOut } from '#lib/contracts/index.ts';
 
@@ -38,13 +40,14 @@
 	const recentIds = $derived(new Set(recent.map((r) => r.id)));
 	const otherPlaces = $derived(places.filter((p) => !recentIds.has(p.id)));
 
-	// Search as you type, on top of the plain GET form (which still works without JS).
+	// Search as you type: the server finds the matches, the combobox shows them as options. The
+	// Search button and Enter submit the same GET form, which SvelteKit handles as navigation.
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	// A pending search must never fire after a choice or a submit: it would navigate back.
 	const cancel = () => clearTimeout(timer);
 	$effect(() => cancel);
-	function typed(event: Event & { currentTarget: HTMLInputElement }) {
-		const value = event.currentTarget.value.trim();
+	function search(raw: string) {
+		const value = raw.trim();
 		clearTimeout(timer);
 		if (value.length === 1) return;
 		timer = setTimeout(() => {
@@ -53,6 +56,47 @@
 			goto(`${base}?${params}`, { replace: true, reset: false });
 		}, 300);
 	}
+	const onInputValueChange: ComboboxRootProps['onInputValueChange'] = (event) => {
+		// Only typing searches; picking an option writes its name into the box and must not.
+		if (event.reason === 'input-change' || event.reason === 'clear-trigger') search(event.inputValue);
+	};
+	// Text typed before the app loaded is in the server-rendered box; the combobox would start
+	// from the rendered `q` and wipe it, so it starts from what is there and searches for it.
+	const typedEarly =
+		typeof document === 'undefined'
+			? null
+			: ((document.getElementById('q') as HTMLInputElement | null)?.value ?? null);
+	const startValue = untrack(() => (typedEarly !== null && typedEarly !== q ? typedEarly : q));
+	onMount(() => {
+		if (startValue !== untrack(() => q)) search(startValue);
+		// A box that had focus before hydration never told the combobox: it would not open its list
+		// for the next keystroke. Focus it again so the combobox sees it.
+		const box = document.getElementById('q') as HTMLInputElement | null;
+		if (box && document.activeElement === box) {
+			box.blur();
+			box.focus();
+		}
+	});
+	const onValueChange: ComboboxRootProps['onValueChange'] = (event) => {
+		cancel();
+		const id = event.value[0];
+		if (id) goto(href('venue', id));
+	};
+
+	const options = $derived(matches?.ok ? matches.items : []);
+	const collection = $derived(
+		useListCollection({
+			items: options,
+			itemToString: (venue: VenueOut) => venue.name,
+			itemToValue: (venue: VenueOut) => venue.id
+		})
+	);
+	// While the options are floating over the page, the same matches are not listed again below.
+	let open = $state(false);
+	const venueMeta = (venue: VenueOut) =>
+		`${venue.locality ? `${venue.locality}, ` : ''}${countryName(venue.country)}${
+			venue.status === 'closed' ? ' · closed' : ''
+		}`;
 </script>
 
 <section aria-labelledby="pick-dz">
@@ -76,24 +120,57 @@
 		</ul>
 	{/if}
 
-	<form method="GET" action={base} class="search" role="search" onsubmit={cancel}>
+	<!-- One column no wider than the page, and the button wraps under the box when the box would
+	     be narrower than 8rem: with large text the box narrows instead of pushing the button off. -->
+	<form method="GET" action={base} class="my-3 grid grid-cols-[minmax(0,1fr)] gap-[0.3rem]" role="search" onsubmit={cancel}>
 		{#each Object.entries(keep) as [name, value] (name)}
 			<input type="hidden" {name} {value} />
 		{/each}
-		<label for="q">Search listed dropzones</label>
-		<div class="search-row">
-			<input
-				id="q"
-				name="q"
-				type="search"
-				maxlength="80"
-				defaultValue={q}
-				autocomplete="off"
-				placeholder="Dropzone or town"
-				oninput={typed}
-			/>
-			<button class="btn preset-tonal" type="submit">Search</button>
-		</div>
+		<Combobox
+			name="q"
+			ids={{ input: 'q' }}
+			{collection}
+			defaultInputValue={startValue}
+			placeholder="Dropzone or town"
+			allowCustomValue
+			openOnClick={false}
+			{onInputValueChange}
+			{onValueChange}
+			onOpenChange={(event) => (open = event.open)}
+			class="grid gap-[0.3rem]"
+		>
+			<Combobox.Label class="font-[650]">Search listed dropzones</Combobox.Label>
+			<div class="flex flex-wrap gap-2">
+				<Combobox.Control class="min-w-0 flex-[1_1_8rem]">
+					<Combobox.Input
+						type="search"
+						maxlength={80}
+						autocomplete="off"
+						class="min-h-11 w-full rounded-[9px] border border-field-line bg-field px-3 py-2 text-fg"
+					/>
+				</Combobox.Control>
+				<button class="btn preset-tonal" type="submit">Search</button>
+			</div>
+			<span id="dz-options-name" class="visually-hidden">Dropzone options</span>
+			<Combobox.Positioner class="z-10">
+				<!-- Named apart from the search box, so the label finds the box alone. -->
+				<Combobox.Content
+					aria-labelledby="dz-options-name"
+					class="grid data-[state=closed]:hidden w-(--reference-width) max-w-[calc(100vw-2rem)] gap-1 rounded-card border border-line bg-surface p-1 shadow-lg"
+				>
+					<!-- Rendered only while open, so a closed box leaves no second copy of each name in the page. -->
+					{#each open ? options : [] as venue (venue.id)}
+						<Combobox.Item
+							item={venue}
+							class="grid min-h-11 cursor-pointer gap-[0.1rem] rounded-card px-3 py-2 outline-2 -outline-offset-2 outline-transparent data-highlighted:bg-accent-soft data-highlighted:outline-accent forced-colors:data-highlighted:bg-[Highlight] forced-colors:data-highlighted:text-[HighlightText]"
+						>
+							<Combobox.ItemText class="font-[650] [overflow-wrap:anywhere]">{venue.name}</Combobox.ItemText>
+							<span class="text-[0.9rem] text-muted forced-colors:text-[inherit]">{venueMeta(venue)}</span>
+						</Combobox.Item>
+					{/each}
+				</Combobox.Content>
+			</Combobox.Positioner>
+		</Combobox>
 	</form>
 
 	<div aria-live="polite">
@@ -102,7 +179,7 @@
 				<p class="form-error" role="alert">Search is unavailable right now. Use a private place instead.</p>
 			{:else if matches.items.length === 0}
 				<p class="hint">No listed dropzone matches “{q}”. Add it as a private place below.</p>
-			{:else}
+			{:else if !(open && options.length > 0)}
 				<ul class="picks" aria-label="Matching dropzones">
 					{#each matches.items as venue (venue.id)}
 						<li>
@@ -162,38 +239,6 @@
 </section>
 
 <style>
-	/* One column no wider than the page: with large text the search box narrows beside its
-	   button instead of its natural width pushing the button off the screen. */
-	.search {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.3rem;
-		margin: 0.75rem 0;
-	}
-
-	.search label {
-		font-weight: 650;
-	}
-
-	/* The button wraps under the box when the box would be narrower than 8rem beside it. */
-	.search-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
-	.search-row input {
-		flex: 1 1 8rem;
-		min-width: 0;
-		min-height: 44px;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--field-border);
-		border-radius: 9px;
-		background: var(--field);
-		color: var(--fg);
-		font: inherit;
-	}
-
 	.picks {
 		display: grid;
 		gap: 0.5rem;

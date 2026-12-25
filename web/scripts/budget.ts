@@ -89,6 +89,7 @@ console.log(`${'all CSS'.padEnd(14)}${bytes(totalCss)}${bytes(cssLimit)}${cssOve
 const ALLOWED = new Map([
 	['--w', 'set by an inline style in BarTable.svelte, next to the rule that reads it'],
 	['--default-transition-property', "Skeleton reads Tailwind's default; unset, transition-property falls back to all"],
+	['--reference-width', "Zag's positioner sets it at runtime on the Combobox list (LocationPicker); the list is as wide as its box"],
 	['--field-placeholder', "Skeleton's globals (not imported) define it; app.css ::placeholder sets the colour"]
 ]);
 const builtCss = allCss.map((file) => readFileSync(`${CLIENT}/${file}`, 'utf8')).join('\n');
