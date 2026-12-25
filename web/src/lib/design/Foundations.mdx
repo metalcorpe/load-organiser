@@ -47,6 +47,26 @@ from `src/lib/design/tokens/*.json`, the same files Style Dictionary builds the 
 - Paragraphs and forms keep `--measure` (40rem) in either. The rule lives in `navigation.ts`
   (`pageLayout`).
 
+## Classes: who does what
+
+- **Skeleton** gives the controls: `btn` (with `btn-sm`), `card`, and the presets
+  `preset-filled-primary-500` (main action), `preset-tonal` (other actions),
+  `preset-filled-error-500` (destructive) and `preset-filled-surface-100-900` (a card). Its colours
+  come from our tokens (`skeleton-theme.css`, built by `sd.skeleton.mjs`): `primary` is `accent`,
+  `surface` runs from `bg` to `fg`, `error`, `warning` and `success` are `bad`, `warn` and `ok`.
+- **Tailwind utilities** do layout and spacing in the markup, with token names: `text-muted`,
+  `bg-surface`, `border-line`, `rounded-card`, `font-heading`, and `wide:` for 60rem and up.
+- **`app.css`** keeps the shared patterns that are more than a few utilities: `.columns`,
+  `.empty-state`, `.form`, `.field`, `.results`, `.badge`, `.chip-pill`, focus, print.
+
+Tailwind only scans the folders listed with `@source` in `app.css`; see the design README before
+using utilities in a new folder.
+
+## Weight
+
+All CSS, gzipped together, stays under 20 KB; each primary page has a JavaScript limit
+(`budget.json`). `npm run build && npm run budget` checks both.
+
 ## Empty states
 
 One pattern (`.empty-state` in `app.css`): a heading, a sentence or two about this task, the main

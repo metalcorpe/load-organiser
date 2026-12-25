@@ -5,10 +5,12 @@ Colours, fonts and sizes for design **H** (graphite, light and dark), chosen by 
 
 - Source: `tokens/shared.json`, `tokens/light.json`, `tokens/dark.json`, in the W3C Design Tokens
   Community Group format (`$value`, `$type`, `$description`).
-- Build: `npm run tokens:build` runs Style Dictionary (`sd.light.json`, `sd.dark.json` in `web/`)
-  and writes `tokens-light.css` (`:root`) and `tokens-dark.css` (`:root` inside
-  `@media (prefers-color-scheme: dark)`). Both are committed and imported by the root layout.
-  Never edit them or put token values in `app.css`.
+- Build: `npm run tokens:build` runs Style Dictionary (`sd.light.json`, `sd.dark.json`,
+  `sd.skeleton.mjs` in `web/`) and writes `tokens-light.css` (`:root` and
+  `:root[data-theme="light"]`), `tokens-dark.css` (`:root` inside
+  `@media (prefers-color-scheme: dark)`), `tokens-dark-forced.css` (`:root[data-theme="dark"]`)
+  and `skeleton-theme.css`. All are committed. Never edit them or put token values in `app.css`.
+- Layout widths (`--frame`, `--narrow`, `--measure`) are in `layout.css`, not tokens.
 - Checks (`tokens.spec.ts`, part of `npm run test:unit`):
   - the committed CSS equals a fresh Style Dictionary build;
   - every text and icon colour pair meets WCAG 2.1 contrast (4.5:1 text, 3:1 large numbers and
@@ -35,9 +37,71 @@ Rules the tokens carry:
 - Stories live next to their components (`*.stories.ts`, CSF with `@storybook/sveltekit`); shared
   fixtures in `src/lib/stories/fixtures.ts`. `Design/Foundations` (`Foundations.mdx`) shows every
   token from the JSON files with the rules above.
-- The toolbar's theme switch sets `data-theme` on the page; Style Dictionary also builds
-  `tokens-*-forced.css` for that. The app loads them too: it follows the system setting unless someone
+- The toolbar's theme switch sets `data-theme` on the page; the `[data-theme]` selectors in the
+  token files serve it. The app loads them too: it follows the system setting unless someone
   picks Light or Dark with the header's theme button (`ThemeToggle`, guests and members alike;
   `src/lib/theme.ts`), a cookie on that device that `hooks.server.ts` renders into
   `<html data-theme>`.
 - Add a story with every new or restyled component.
+
+## Skeleton theme
+
+Skeleton 5 reads its colours from `--color-<name>-<shade>` variables. `sd.skeleton.mjs` builds
+them from our tokens into `skeleton-theme.css`, so the tokens stay the only source:
+
+- `primary` from `accent`, `success` from `ok.fg`, `warning` from `warn.fg`, `error` from `bad.fg`.
+  Shade 500 is the token; the other shades are mixed towards white or black in OKLCH.
+- `surface` 50-950 from `bg`, `surface`, `surface-soft`, `border`, `muted` and `fg`, so that
+  `surface-100-900` is the card in both themes.
+- `radius-base` and `radius-container` from `radius`.
+
+`app.css` maps the tokens to Tailwind names in `@theme inline` (`text-muted`, `bg-surface`,
+`rounded-card`, `wide:`), so a utility follows light, dark, forced colours and print.
+
+## Tailwind: `source(none)` and `@source`
+
+Tailwind does not scan the whole project (`source(none)` on the utilities import in `app.css`).
+The app has its own `.card`, `.badge`, `.chip` and table rules that share names with Skeleton's,
+and many words in code (`hidden`, `filter`, `container`) are also utility names. Scanning
+everything would restyle those rules and ship unused CSS.
+
+- A folder that uses utility classes is listed with `@source "./path"` in `app.css`. Add a line
+  when you add utility classes in a folder that is not listed; otherwise the classes do nothing.
+- A class built at runtime (not written out in a file) goes in `@source inline("...")`.
+- `@source not inline("...")` lists names that must never be generated: Skeleton classes the app
+  overrides, and plain words the scanned files use. A name in that list cannot be used with
+  `@apply`; take it off the list first.
+
+## Unused custom properties
+
+The build drops custom properties that `app.css` (with what it imports, including
+`skeleton-theme.css` and Tailwind's theme) declares and never reads itself (`postcss-prune-var` in
+`vite.config.ts`). Most Skeleton shades go this way. Component `<style>` blocks, the token files,
+`layout.css` and `node_modules` are not pruned. So a variable that only a component, an inline
+`style` or a script reads must be declared outside `app.css`, for example in `layout.css` or the
+tokens. `--narrow` moved to `layout.css` for this reason.
+
+## Forms
+
+- Superforms (`sveltekit-superforms`) with a Valibot schema. Every form works without JavaScript:
+  it is a plain post, and Superforms enhances it.
+- Field rules come from the generated API contract: `contractRule(schema, 'field')`
+  (`src/lib/forms/contract-rule.ts`) returns the contract's rule without its optional wrapper.
+- A field component takes its value as a `$bindable()` prop, so the page binds it to the form
+  store (`bind:value={$form.notes}`), or the field starts from `initial` and keeps its own text
+  (`TextArea`).
+- The form's message goes in `FormError` (`role="alert"`), one slot per form, for schema errors
+  and server errors alike.
+- Choices made before hydration: Svelte keeps typed text, but would reset selects, checkboxes and
+  radios bound to a store. The root layout calls `rememberChoices()`
+  (`src/lib/forms/early-choices.ts`) to put them back.
+
+## Weight budgets
+
+`budget.json` sets the limits, gzip level 9: first-load JavaScript per listed route, and `css`
+(20480 B) for all stylesheets joined and compressed together, Leaflet's included.
+
+- Run `npm run build && npm run budget` in `web/`. It prints a table and exits 1 when a limit is
+  exceeded. `scripts/verify.sh` runs it in the web stage.
+- Do not raise a limit to make a change fit. Find the bytes: unused classes (check the `@source`
+  lists), duplicated rules, arbitrary values that a scale step would cover.
